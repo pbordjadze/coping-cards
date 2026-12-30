@@ -63,6 +63,8 @@ struct HandoutView: View {
     @State private var chosen: PhotosPickerItem?
     @State private var browsing = false
     @State private var drawing: Block?
+    /// The lines or table last touched, which shows its rows control.
+    @State private var touched: UUID?
 
     var body: some View {
         Group {
@@ -142,8 +144,8 @@ struct HandoutView: View {
     }
 
     private struct Look: Equatable {
-        var letters: Handout.Letters?, large: Bool?, dress: UUID?, trims: Int
-        init(_ h: Handout?, _ trims: Int) { letters = h?.letters; large = h?.large; dress = h?.dress; self.trims = trims }
+        var letters: Handout.Letters?, large: Bool?, dress: UUID?, tape: Tape.Pattern?, trims: Int
+        init(_ h: Handout?, _ trims: Int) { letters = h?.letters; large = h?.large; dress = h?.dress; tape = h?.tape; self.trims = trims }
     }
 
     private func sheetOfPaper(_ h: Binding<Handout>, _ dress: Dress) -> some View {
@@ -154,10 +156,16 @@ struct HandoutView: View {
                     .id(block.wrappedValue.kind.isPicture ? "\(block.wrappedValue.id) \(library.pictures)" : "\(block.wrappedValue.id)")
                     .overlay { if block.wrappedValue.kind == .drawing { Color.clear.contentShape(.rect).onTapGesture { drawing = block.wrappedValue }.accessibilityLabel("Draw on it again").accessibilityAddTraits(.isButton) } }
                     .plain()
-                    .overlay(alignment: .bottomTrailing) { if block.wrappedValue.kind.hasRows { rows(block) } }
+                    .overlay(alignment: .bottomTrailing) { if block.wrappedValue.kind.hasRows, touched == block.wrappedValue.id { rows(block).transition(.opacity) } }
+                    .contentShape(.rect)
+                    .simultaneousGesture(TapGesture().onEnded { withAnimation(.snappy) { touched = block.wrappedValue.id } })
                     .swipeActions { Button("Remove", systemImage: "trash", role: .destructive) { remove(block.wrappedValue) } }
                     .contextMenu {
                         Button("Duplicate", systemImage: "plus.square.on.square") { duplicate(block.wrappedValue) }
+                        if block.wrappedValue.kind.hasRows {
+                            Button(block.wrappedValue.kind == .table ? "Add a row" : "Add a line", systemImage: "plus") { block.wrappedValue.rows += 1 }.disabled(block.wrappedValue.rows >= 14)
+                            Button(block.wrappedValue.kind == .table ? "Remove a row" : "Remove a line", systemImage: "minus") { block.wrappedValue.rows -= 1 }.disabled(block.wrappedValue.rows <= 1)
+                        }
                         if block.wrappedValue.kind == .table { columns(block) }
                         if block.wrappedValue.kind.isPicture {
                             Picker("Size", selection: block.width) { Text("Small").tag(Block.Width.small); Text("Medium").tag(Block.Width.medium); Text("Large").tag(Block.Width.large) }
@@ -168,6 +176,7 @@ struct HandoutView: View {
             .onMove { h.wrappedValue.blocks.move(fromOffsets: $0, toOffset: $1) }
         }
         .listStyle(.plain)
+        .contentMargins(.bottom, 72, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .background(.white)
         // the page is paper: white, with dark words, by night too
@@ -299,16 +308,15 @@ struct DressView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if !library.cards.isEmpty {
-                    Section("Match a card") {
+                Section(library.cards.isEmpty ? "Tape" : "Tape, or match a card") {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 14) {
-                                choice(nil) { Image(systemName: "circle.slash").font(.title2).foregroundStyle(.secondary) }.accessibilityLabel("None")
+                                choice(nil) { Image(systemName: "circle.slash").font(.title2).foregroundStyle(.secondary) }.accessibilityLabel("Plain")
+                                ForEach(Tape.Pattern.allCases, id: \.self) { t in choice(nil, t) { Tape(t, seed: 3).frame(width: 66, height: 18).rotationEffect(.degrees(-4)) }.accessibilityLabel(t.name) }
                                 ForEach(library.cards) { card in choice(card.id) { CardPicture(card: card, side: .front).padding(8) }.accessibilityLabel(card.title) }
                             }
                             .padding(.vertical, 4)
                         }
-                    }
                 }
                 Section {
                     Picker("Lettering", selection: $handout.letters) { ForEach(Handout.Letters.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
@@ -324,12 +332,13 @@ struct DressView: View {
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
     }
 
-    private func choice(_ id: UUID?, @ViewBuilder _ picture: () -> some View) -> some View {
-        Button { handout.dress = id } label: {
+    private func choice(_ id: UUID?, _ tape: Tape.Pattern? = nil, @ViewBuilder _ picture: () -> some View) -> some View {
+        let on = handout.dress == id && (id != nil || handout.tape == tape)
+        return Button { handout.dress = id; if id == nil { handout.tape = tape } } label: {
             picture().frame(width: 92, height: 72).background(Theme.paper, in: .rect(cornerRadius: 12))
-                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(handout.dress == id ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), lineWidth: 3) }
+                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), lineWidth: 3) }
         }
         .buttonStyle(Pressable())
-        .accessibilityAddTraits(handout.dress == id ? .isSelected : [])
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }

@@ -13,6 +13,8 @@ struct Handout: Codable, Identifiable, Equatable {
     var large = false
     /// The card it borrows its trim, picture and colour from.
     var dress: UUID?
+    /// The tape along its top, when it doesn't match a card. Nothing leaves it plain.
+    var tape: Tape.Pattern? = .waves
     var made = Date.now
     var changed = Date.now
 
@@ -48,6 +50,8 @@ struct Block: Codable, Identifiable, Equatable {
     var kind: Kind
     /// The words, the question above the lines or scale, or nothing.
     var text = ""
+    /// What to write there, shown only while the page is being made.
+    var hint: String?
     /// A list's items, a table's headings, or the words at a scale's two ends.
     var items: [String] = []
     /// What a table's rows are called, where they have names.

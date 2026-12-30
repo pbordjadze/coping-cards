@@ -29,6 +29,7 @@ struct DecorateView: View {
             .padding()
         }
         .background(Theme.paper)
+        .toolbar(.hidden, for: .tabBar)
         .navigationTitle("Decorate your phone")
         .navigationBarTitleDisplayMode(.inline)
         .task { await open() }

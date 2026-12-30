@@ -15,7 +15,12 @@ enum Craft {
 
 /// A torn piece of washi tape.
 struct Tape: View {
-    enum Pattern: CaseIterable { case waves, lattice, suns }
+    enum Pattern: String, Codable, CaseIterable {
+        case waves, lattice, suns
+        /// The colour of words beside it.
+        var ink: Color { switch self { case .waves: Craft.blue; case .lattice: Craft.berry; case .suns: Craft.teal } }
+        var name: String { switch self { case .waves: "Blue tape"; case .lattice: "Berry tape"; case .suns: "Green tape" } }
+    }
     var pattern: Pattern
     var seed = 0
 

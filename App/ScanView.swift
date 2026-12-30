@@ -77,11 +77,11 @@ struct ScanView: View {
                 Section {
                     Picker("Look", selection: s.look) { Text("True").tag(Look.photo); Text("Clean").tag(Look.clean); Text("Flat").tag(Look.graphic); Text("Ink").tag(Look.ink) }.pickerStyle(.segmented)
                     Picker("Paper", selection: s.paper) { Text("White").tag(Paper.white); Text("Cream").tag(Paper.cream); Text("As it was").tag(Paper.own) }.pickerStyle(.segmented).disabled(s.wrappedValue.unruled)
-                    Toggle("Erase printed lines", isOn: s.unruled)
-                }
-                Section {
-                    LabeledContent("Brightness") { Slider(value: s.bright, in: -1...1).accessibilityLabel("Brightness") }
-                    LabeledContent("Color") { Slider(value: s.colour, in: -1...1).accessibilityLabel("Color") }
+                    DisclosureGroup("Adjust") {
+                        LabeledContent("Brightness") { Slider(value: s.bright, in: -1...1).accessibilityLabel("Brightness") }
+                        LabeledContent("Color") { Slider(value: s.colour, in: -1...1).accessibilityLabel("Color") }
+                        Toggle("Erase printed lines", isOn: s.unruled)
+                    }
                 }
                 Section {
                     artButton(.shine, art.shots.count < 2 ? "Take out shine" : "Take out more shine", "sparkles")

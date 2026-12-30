@@ -1,0 +1,5 @@
+# What each fresh critic said
+
+## Round 1 · 2026-12-30 3:40 PM ET · build 9d61010
+First: warm, native, the taped card on the shelf is lovely; then stock forms and white worksheets. | Weakest: the decorated phone, whose card is cut up without understanding (a stray sun ray, "breathe in 4" without the rest). | Change: carry the taped-card feeling through everything the owner opens and gives away, and keep each drawing whole. | Couldn't judge: motion, touch, the camera, real cards with tape and gems, the QR page, the Scattered and Whole card layouts. | Ship: no.
+Maker's answer: taken. The whole card is what a wallpaper and widgets start from. The card's own page is taped; handouts wear a strip of tape (three to choose from, or none). The name shows once and Delete is in the menu; the tab bar leaves inner pages; the lines' steppers show only where touched; sliders fold away; QR opens on what can be printed offline; short pages are set larger; the session note's prompts no longer print. Left: the speck of shadow in the made-up sample's box, which a real card hasn't shown.

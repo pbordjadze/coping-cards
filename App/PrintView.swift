@@ -31,8 +31,11 @@ struct PrintView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.paper)
-            .navigationTitle("QR code and printing")
+            .toolbar(.hidden, for: .tabBar)
+            .navigationTitle("QR code")
             .navigationBarTitleDisplayMode(.inline)
+            // offline, only copies of the card can be printed
+            .onChange(of: card.online == nil, initial: true) { _, offline in sheet = offline ? .copies : .handouts }
             .task(id: Wanted(sheet: sheet, changed: library[id]?.changed, link: card.online?.url)) { await draw(card) }
             .alert("Password for putting cards online", isPresented: $asking) {
                 SecureField("Password", text: $password)

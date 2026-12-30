@@ -12,9 +12,9 @@ enum Template: String, CaseIterable, Identifiable {
     var handout: Handout {
         switch self {
         case .session: Handout(title: "After today", blocks: [
-            head("What we talked about"), words("Write a few sentences here."),
+            head("What we talked about"), ask("A few sentences"),
             head("To try before next time"), checks("", "", ""),
-            head("Worth remembering"), words("One thing to hold on to."),
+            head("Worth remembering"), ask("One thing to hold on to"),
         ])
         case .copingCard: Handout(title: "Coping card", blocks: [
             lines("When this happens", 2), lines("I can remind myself", 2),
@@ -58,6 +58,7 @@ enum Template: String, CaseIterable, Identifiable {
 
     private func head(_ s: String) -> Block { Block(kind: .heading, text: s) }
     private func words(_ s: String) -> Block { Block(kind: .words, text: s) }
+    private func ask(_ s: String) -> Block { Block(kind: .words, hint: s) }
     private func bullets(_ s: String...) -> Block { Block(kind: .bullets, items: s) }
     private func checks(_ s: String...) -> Block { Block(kind: .checks, items: s) }
     private func lines(_ s: String, _ n: Int) -> Block { Block(kind: .lines, text: s, rows: n) }

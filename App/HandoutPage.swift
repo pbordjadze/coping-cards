@@ -8,12 +8,17 @@ struct Dress {
     var size: CGFloat = 13
     var accent = Craft.blue
     var trim: UIImage?
+    var tape: Tape.Pattern?
     var emblem: UIImage?
 
     @MainActor init(_ h: Handout, on page: Medium) {
         letters = h.letters
         size = (page == .paper ? 13 : 17) * (h.large ? 1.35 : 1)
-        guard let id = h.dress else { return }
+        guard let id = h.dress else {
+            tape = h.tape
+            if let tape { accent = tape.ink }
+            return
+        }
         trim = UIImage(contentsOfFile: Shelf.trim(id).path)
         emblem = UIImage(contentsOfFile: Shelf.emblem(id).path)
         if let data = try? Data(contentsOf: Shelf.accent(id)), let c = try? JSONDecoder().decode(Tint.self, from: data) { accent = c.color }
@@ -48,6 +53,7 @@ struct PageTop: View {
     var body: some View {
         VStack(alignment: .leading, spacing: dress.size) {
             if let trim = dress.trim { Image(uiImage: trim).resizable().scaledToFit().accessibilityHidden(true) }
+            if let tape = dress.tape { Tape(tape, seed: 3).frame(width: dress.size * 9, height: dress.size * 1.7).rotationEffect(.degrees(-1.6)).padding(.vertical, 2) }
             HStack(alignment: .center, spacing: dress.size) {
                 Words(text: $title, hint: "Title", editing: editing).font(dress.font(2, .bold)).foregroundStyle(dress.accent).accessibilityAddTraits(.isHeader)
                 if let emblem = dress.emblem { Image(uiImage: emblem).resizable().scaledToFit().frame(width: dress.size * 5, height: dress.size * 5).accessibilityHidden(true) }
@@ -72,7 +78,7 @@ struct BlockView: View {
         Group {
             switch block.kind {
             case .heading: words("Heading").font(dress.font(1.3, .semibold)).foregroundStyle(dress.accent).accessibilityAddTraits(.isHeader)
-            case .words: words("Text").font(dress.font()).lineSpacing(dress.size * 0.25)
+            case .words: words(block.hint ?? "Text").font(dress.font()).lineSpacing(dress.size * 0.25)
             case .bullets, .checks: list
             case .lines:
                 VStack(alignment: .leading, spacing: 0) {
@@ -231,7 +237,8 @@ struct BlockView: View {
 
     /// Draws a handout's pages into a PDF.
     static func print(_ h: Handout, into c: CGContext) {
-        let dress = Dress(h, on: .paper), page = paper, wide = page.width - 2 * margin
+        var dress = Dress(h, on: .paper)
+        let page = paper, wide = page.width - 2 * margin
         let foot = UserDefaults.standard.string(forKey: footKey) ?? ""
         let bottom = page.height - margin - 18
         var y = margin, number = 0
@@ -243,11 +250,24 @@ struct BlockView: View {
             if !line.isEmpty { draw(Text(line).font(dress.font(0.75)).foregroundStyle(.black.opacity(0.6)).frame(width: wide, alignment: .leading), at: page.height - margin + 4, c) }
         }
         open()
-        let all = parts(h, dress, .paper).map { p in (block: p.block, drawn: ImageRenderer(content: AnyView(p.view.frame(width: wide)))) }
-        let sizes = all.map { size($0.drawn) }
+        func lay() -> (all: [(block: Block?, drawn: ImageRenderer<AnyView>)], sizes: [CGSize], tall: CGFloat) {
+            let all = parts(h, dress, .paper).map { p in (block: p.block, drawn: ImageRenderer(content: AnyView(p.view.frame(width: wide)))) }
+            let sizes = all.map { size($0.drawn) }
+            return (all, sizes, sizes.indices.reduce(0) { $0 + sizes[$1].height + ($1 == 0 ? 0 : gap(all[$1].block)) })
+        }
+        func gap(_ b: Block?) -> CGFloat { b?.kind == .heading ? dress.size * 1.6 : dress.size }
+        // a short page is set larger, so it doesn't huddle at the top of the paper
+        let plain = dress.size
+        var laid = lay()
+        for k: CGFloat in [1.6, 1.4, 1.2] where laid.tall < (bottom - margin) * 0.62 && dress.size == plain {
+            dress.size = plain * k
+            let larger = lay()
+            if larger.tall <= (bottom - margin) * 0.92 { laid = larger } else { dress.size = plain }
+        }
+        let (all, sizes, _) = laid
         for i in all.indices {
             let block = all[i].block, s = sizes[i]
-            let gap = i == 0 ? 0 : block?.kind == .heading ? dress.size * 1.6 : dress.size
+            let gap = i == 0 ? 0 : gap(block)
             // a heading never stands alone at the foot of a page
             let need = s.height + (block?.kind == .heading && i + 1 < all.count ? min(sizes[i + 1].height, 120) + dress.size : 0)
             if y > margin, y + gap + need > bottom { c.endPDFPage(); open() } else { y += gap }

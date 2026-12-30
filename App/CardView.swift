@@ -15,6 +15,7 @@ struct CardView: View {
     @State private var chosen: PhotosPickerItem?
     @State private var deleting = false
     @State private var sending = false
+    @State private var renaming = false
     @State private var next: Next?
     #if DEBUG
     @State private var shown = false
@@ -31,28 +32,40 @@ struct CardView: View {
         List {
             Section {
                 VStack(spacing: 12) {
-                    CardPicture(card: card, side: side).frame(maxWidth: .infinity).frame(height: 260)
+                    CardPicture(card: card, side: side, taped: true).frame(maxWidth: .infinity).frame(height: 250).padding(.top, 14)
                     if card.back != nil { Picker("Side", selection: $side) { Text("Front").tag(Side.front); Text("Back").tag(Side.back) }.pickerStyle(.segmented) }
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(.init())
             }
-            Section { TextField("Name this card", text: $name).onSubmit { rename() }.submitLabel(.done) }
             Section {
-                Button { rename(); sending = true } label: { Label("Send or print", systemImage: "square.and.arrow.up") }
+                Button { sending = true } label: { Label("Send or print", systemImage: "square.and.arrow.up") }
                 Button { next = .decorate } label: { Label("Decorate your phone", systemImage: "iphone.gen3") }
-                Button { next = .print } label: { Label("QR code and printing", systemImage: "qrcode") }
+                Button { next = .print } label: { Label("Make a QR code", systemImage: "qrcode") }
             }
             Section {
                 Button("Change how it looks", systemImage: "slider.horizontal.3") { reopen(side) }
                 if card.back == nil { Menu { backSources } label: { Label("Add the back", systemImage: "rectangle.on.rectangle") } }
-                Button("Delete this card", systemImage: "trash", role: .destructive) { deleting = true }
             }
         }
         .scrollContentBackground(.hidden)
         .background(Theme.paper)
         .navigationTitle(card.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu("More", systemImage: "ellipsis") {
+                    Button("Rename", systemImage: "pencil") { name = card.name; renaming = true }
+                    Button("Delete…", systemImage: "trash", role: .destructive) { deleting = true }
+                }
+            }
+        }
+        .alert("Name this card", isPresented: $renaming) {
+            TextField("Name", text: $name)
+            Button("Save") { rename() }
+            Button("Cancel", role: .cancel) {}
+        }
         .navigationDestination(item: $next) { n in switch n { case .decorate: DecorateView(id: id); case .print: PrintView(id: id) } }
         .confirmationDialog(card.key == nil ? "Delete this card?" : "Delete this card, here and online? Printed codes will stop working.", isPresented: $deleting, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { Task { await library.delete(card) } }
@@ -66,13 +79,11 @@ struct CardView: View {
             Task { if let d = try? await item.loadTransferable(type: Data.self), let photo = UIImage(data: d) { edit = Editing(side: .back, photo: photo) } else { library.problem = "That photo couldn't be opened." } }
         }
         .onAppear {
-            name = card.name
             #if DEBUG
             if !shown { shown = true; next = UserDefaults.standard.string(forKey: "show").flatMap(Next.init) }
             #endif
         }
         .sheet(isPresented: $sending) { SendView(pages: [.card(id)], name: card.title) }
-        .onDisappear { rename() }
     }
 
     @ViewBuilder private var backSources: some View {
