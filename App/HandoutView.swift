@@ -40,7 +40,7 @@ struct TemplatesView: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18)], spacing: 26) {
                 ForEach(all) { t in
                     Button { pick(t.handout) } label: {
-                        Tile(title: t.handout.title) { Color.white.overlay(alignment: .top) { if let p = pictures[t] { Image(uiImage: p).resizable().scaledToFit() } } }
+                        Tile(title: t.handout.title) { Color.white.overlay(alignment: .top) { if let p = pictures[t] { Image(uiImage: p).resizable().scaledToFill() } } }
                     }
                     .buttonStyle(Pressable())
                 }

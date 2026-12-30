@@ -32,10 +32,11 @@ struct Words: View {
     @Binding var text: String
     var hint: String
     var editing: Bool
+    var side = Alignment.leading
     var body: some View {
         if editing {
             TextField(hint, text: $text, prompt: Text(hint).foregroundStyle(.black.opacity(0.35)), axis: .vertical)
-        } else { Text(text).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true) }
+        } else { Text(text).frame(maxWidth: .infinity, alignment: side).fixedSize(horizontal: false, vertical: true) }
     }
 }
 
@@ -64,7 +65,8 @@ struct BlockView: View {
     var editing = false
     @FocusState private var item: Int?
 
-    private let pale = Color.black.opacity(0.35)
+    // rules are a whole point: thinner ones are rounded away on some lines of a printed page
+    private let pale = Color.black.opacity(0.3)
 
     var body: some View {
         Group {
@@ -78,7 +80,7 @@ struct BlockView: View {
                     ForEach(0..<max(1, block.rows), id: \.self) { _ in rule.frame(height: dress.size * 2.1, alignment: .bottom) }
                 }
             case .scale: scale
-            case .table: if medium == .phone && block.items.count > 2 { boxes } else { table }
+            case .table: if medium == .phone && block.items.count > 4 { boxes } else { table }
             case .card, .picture, .drawing:
                 if let picture = UIImage(contentsOfFile: (block.kind == .card ? block.card.map { Shelf.clean($0, .front) } : Papers.picture(block.id))?.path ?? "") {
                     // the space it is given is measured by a shape, since a printed page has no screen to measure
@@ -95,7 +97,7 @@ struct BlockView: View {
     }
 
     private func words(_ hint: String) -> some View { Words(text: $block.text, hint: hint, editing: editing) }
-    private var rule: some View { Rectangle().fill(pale).frame(height: 0.75) }
+    private var rule: some View { Rectangle().fill(pale).frame(height: 1) }
     @ViewBuilder private var question: some View {
         if editing || !block.text.isEmpty { words("What to ask").font(dress.font(1, .semibold)) }
     }
@@ -142,29 +144,42 @@ struct BlockView: View {
         VStack(alignment: .leading, spacing: dress.size * 0.6) {
             question
             HStack(spacing: 0) {
+                let d = medium == .paper ? dress.size * 2.1 : 27
                 ForEach(0..<11, id: \.self) { n in
-                    Text("\(n)").font(dress.font(0.85, .medium)).minimumScaleFactor(0.6).lineLimit(1)
-                        .frame(maxWidth: .infinity).aspectRatio(1, contentMode: .fit).frame(maxHeight: dress.size * 2.2)
-                        .overlay { Circle().stroke(dress.accent, lineWidth: 1).padding(1.5) }
+                    if n > 0 { Spacer(minLength: 1) }
+                    Text("\(n)").font(dress.font(medium == .paper ? 0.9 : 0.75, .medium)).minimumScaleFactor(0.5).lineLimit(1).padding(3)
+                        .frame(width: d, height: d)
+                        .overlay { Circle().strokeBorder(dress.accent, lineWidth: 1) }
                 }
             }
             .accessibilityElement(children: .ignore).accessibilityLabel("0 to 10")
             HStack(alignment: .top) {
                 Words(text: at(0), hint: "Low end", editing: editing)
-                Words(text: at(1), hint: "High end", editing: editing).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+                Words(text: at(1), hint: "High end", editing: editing, side: .trailing).multilineTextAlignment(.trailing)
             }
             .font(dress.font(0.85)).foregroundStyle(.black.opacity(0.65))
         }
     }
+
+    /// What a row is called, in its first box.
+    private func name(_ row: Int) -> Binding<String> {
+        Binding { row < block.names.count ? block.names[row] : "" } set: { new in
+            while block.names.count <= row { block.names.append("") }
+            block.names[row] = new
+        }
+    }
+    private var small: Bool { medium == .phone && block.items.count > 2 }
 
     private var table: some View {
         VStack(spacing: 0) {
             ForEach(0...max(1, block.rows), id: \.self) { row in
                 HStack(spacing: 0) {
                     ForEach(block.items.indices, id: \.self) { i in
-                        if i > 0 { Rectangle().fill(pale).frame(width: 0.75) }
+                        if i > 0 { Rectangle().fill(pale).frame(width: 1) }
                         Group {
-                            if row == 0 { Words(text: at(i), hint: "Heading", editing: editing).font(dress.font(0.95, .semibold)).padding(dress.size * 0.6) } else { Color.clear.frame(height: dress.size * 2.8) }
+                            if row == 0 { Words(text: at(i), hint: "Heading", editing: editing).font(dress.font(small ? 0.72 : 0.95, .semibold)).padding(dress.size * (small ? 0.4 : 0.6)) } else if i == 0 {
+                                Words(text: name(row - 1), hint: "", editing: editing).font(dress.font(small ? 0.72 : 0.95)).padding(.horizontal, dress.size * (small ? 0.4 : 0.6)).frame(minHeight: dress.size * 2.8)
+                            } else { Color.clear.frame(height: dress.size * 2.8) }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }

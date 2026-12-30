@@ -50,6 +50,8 @@ struct Block: Codable, Identifiable, Equatable {
     var text = ""
     /// A list's items, a table's headings, or the words at a scale's two ends.
     var items: [String] = []
+    /// What a table's rows are called, where they have names.
+    var names: [String] = []
     /// Lines to write on, or empty rows in a table.
     var rows = 0
     var card: UUID?

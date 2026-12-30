@@ -49,7 +49,8 @@ enum Template: String, CaseIterable, Identifiable {
         ])
         case .week: Handout(title: "My week", blocks: [
             lines("This week I want more of", 1),
-            table(["Day", "What I'll do, and when", "Mood before, 0 to 10", "Mood after, 0 to 10"], 7),
+            Block(kind: .table, items: ["Day", "What I'll do, and when", "Mood before", "Mood after"], names: Calendar.current.shortWeekdaySymbols, rows: 7),
+            words("Mood goes from 0, very low, to 10, very good."),
             lines("What I noticed", 2),
         ])
         }

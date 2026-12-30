@@ -48,7 +48,7 @@ struct ClientsView: View {
             Button("Cancel", role: .cancel) { name = "" }
         } message: { Text("It stays on this iPhone and is never on what you send.") }
         #if DEBUG
-        .onChange(of: library.filled) { if UserDefaults.standard.string(forKey: "show") == "client", let c = library.clients.first { path = [c.id] } }
+        .onChange(of: library.filled, initial: true) { if library.filled, UserDefaults.standard.string(forKey: "show") == "client", let c = library.clients.first { path = [c.id] } }
         #endif
     }
 }

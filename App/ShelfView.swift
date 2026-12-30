@@ -65,19 +65,19 @@ struct ShelfView: View {
             if library[id] != nil { path = [.card(id)] }
         }
         #if DEBUG
-        .onChange(of: library.filled) { showForPictures() }
+        .onChange(of: library.filled, initial: true) { if library.filled { showForPictures() } }
         #endif
     }
 
     private var empty: some View {
         ScrollView {
-            VStack(spacing: 28) {
+            VStack(spacing: 22) {
                 if let sample = NewScan.sample?.photo {
                     Button { scan = NewScan.sample } label: {
                         Image(uiImage: sample).resizable().scaledToFit().clipShape(.rect(cornerRadius: Theme.corner, style: .continuous))
                             .shadow(color: .black.opacity(0.15), radius: 16, y: 8)
                     }
-                    .buttonStyle(Pressable()).frame(maxWidth: 230).accessibilityLabel("Try a sample card")
+                    .buttonStyle(Pressable()).frame(maxWidth: 168).accessibilityLabel("Try a sample card")
                 }
                 VStack(spacing: 10) {
                     Text("Start with something you made").font(.display(.title))
@@ -90,7 +90,7 @@ struct ShelfView: View {
                     Button("New handout") { templates = true }.buttonStyle(.glass).controlSize(.large)
                 }
             }
-            .padding(32)
+            .padding(.horizontal, 32).padding(.vertical, 12)
             .containerRelativeFrame(.horizontal)
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -103,6 +103,7 @@ struct ShelfView: View {
                 if !handouts.isEmpty { section("Handouts") { ForEach(handouts) { h in tile(.handout(h.id)) { HandoutTile(handout: h) } } } }
             }
             .padding(.horizontal, 20)
+            .padding(.top, 10)
             .padding(.bottom, 40)
         }
         .overlay { if cards.isEmpty, handouts.isEmpty { ContentUnavailableView.search(text: search) } }
@@ -121,7 +122,7 @@ struct ShelfView: View {
     private func tile(_ page: Client.Page, @ViewBuilder _ label: () -> some View) -> some View {
         NavigationLink(value: page, label: label)
             .buttonStyle(Pressable())
-            .matchedTransitionSource(id: page, in: zoom) { $0.clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)) }
+            .matchedTransitionSource(id: page, in: zoom)
             .contextMenu {
                 if case .handout(let id) = page, let h = library.handout(id) {
                     Button("Duplicate", systemImage: "plus.square.on.square") {
@@ -177,7 +178,7 @@ struct HandoutTile: View {
 
     var body: some View {
         Tile(title: handout.name) {
-            Color.white.overlay(alignment: .top) { if let image { Image(uiImage: image).resizable().scaledToFit() } }
+            Color.white.overlay(alignment: .top) { if let image { Image(uiImage: image).resizable().scaledToFill() } }
         }
         .task(id: Look(handout: handout, trims: library.trims, pictures: library.pictures)) { image = Press.picture(handout, scale: 1.5) }
     }

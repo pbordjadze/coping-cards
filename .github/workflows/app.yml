@@ -38,6 +38,12 @@ jobs:
             sleep $([ $show = shelf ] && echo 40 || echo 9)
             xcrun simctl io "$PHONE" screenshot out/app-$show.png
           done
+          xcrun simctl ui "$PHONE" appearance dark
+          for show in shelf card handout clients; do
+            xcrun simctl launch --terminate-running-process "$PHONE" com.pbordjadze.copingcards -show $show
+            sleep 9
+            xcrun simctl io "$PHONE" screenshot out/night-$show.png
+          done
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: pictures, path: out, if-no-files-found: ignore }

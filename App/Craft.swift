@@ -124,7 +124,7 @@ struct Taped: ViewModifier {
     func body(content: Content) -> some View {
         let n = Craft.number(id), tilt = Double(n % 7 - 3) * 0.55
         content
-            .overlay(alignment: .top) { Tape(for: id).frame(width: 58, height: 17).rotationEffect(.degrees(Double(n % 5 - 2) * 2.5)).offset(y: -8) }
+            .overlay(alignment: .top) { Tape(for: id).frame(width: 50, height: 15).rotationEffect(.degrees(Double(n % 5 - 2) * 2.5)).offset(y: -11) }
             .rotationEffect(.degrees(down || still ? tilt : tilt * 3))
             .onAppear { withAnimation(still ? nil : .spring(response: 0.45, dampingFraction: 0.6)) { down = true } }
     }
