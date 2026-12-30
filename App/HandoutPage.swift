@@ -193,12 +193,21 @@ struct BlockView: View {
     private static let margin: CGFloat = 54
     static let footKey = "foot"
 
-    private static func parts(_ h: Handout, _ dress: Dress, _ medium: Medium) -> [(block: Block?, view: AnyView)] {
-        [(nil, AnyView(PageTop(title: .constant(h.title), dress: dress)))] + h.blocks.filter { !($0.kind == .words || $0.kind == .heading) || !$0.text.isEmpty }.flatMap { b -> [(Block?, AnyView)] in
+    private struct Part { var block: Block?; var view: AnyView }
+
+    private static func parts(_ h: Handout, _ dress: Dress, _ medium: Medium) -> [Part] {
+        var out = [Part(block: nil, view: AnyView(PageTop(title: .constant(h.title), dress: dress)))]
+        for b in h.blocks {
+            if b.kind == .words || b.kind == .heading, b.text.isEmpty { continue }
             // a long text may run over the page between its paragraphs
-            let pieces = b.kind == .words ? b.text.components(separatedBy: "\n").filter { !$0.isEmpty }.map { t in var c = b; c.text = t; return c } : [b]
-            return pieces.map { ($0, AnyView(BlockView(block: .constant($0), dress: dress, medium: medium))) }
+            let texts = b.kind == .words ? b.text.components(separatedBy: "\n").filter { !$0.isEmpty } : [b.text]
+            for t in texts {
+                var c = b
+                c.text = t
+                out.append(Part(block: c, view: AnyView(BlockView(block: .constant(c), dress: dress, medium: medium))))
+            }
         }
+        return out
     }
 
     /// Draws a handout's pages into a PDF.
@@ -215,14 +224,16 @@ struct BlockView: View {
             if !line.isEmpty { draw(Text(line).font(dress.font(0.75)).foregroundStyle(.black.opacity(0.6)).frame(width: wide, alignment: .leading), at: page.height - margin + 4, c) }
         }
         open()
-        let all = parts(h, dress, .paper).map { p in let r = ImageRenderer(content: p.view.frame(width: wide)); return (p.block, r, size(r)) }
-        for (i, (block, r, s)) in all.enumerated() {
+        let all = parts(h, dress, .paper).map { p in (block: p.block, drawn: ImageRenderer(content: AnyView(p.view.frame(width: wide)))) }
+        let sizes = all.map { size($0.drawn) }
+        for i in all.indices {
+            let block = all[i].block, s = sizes[i]
             let gap = i == 0 ? 0 : block?.kind == .heading ? dress.size * 1.6 : dress.size
             // a heading never stands alone at the foot of a page
-            let need = s.height + (block?.kind == .heading && i + 1 < all.count ? min(all[i + 1].2.height, 120) + dress.size : 0)
+            let need = s.height + (block?.kind == .heading && i + 1 < all.count ? min(sizes[i + 1].height, 120) + dress.size : 0)
             if y > margin, y + gap + need > bottom { c.endPDFPage(); open() } else { y += gap }
             let k = min(1, (bottom - margin) / s.height)
-            r.render { _, paint in
+            all[i].drawn.render { _, paint in
                 c.saveGState()
                 c.translateBy(x: margin, y: page.height - y - s.height * k)
                 c.scaleBy(x: k, y: k)
@@ -243,7 +254,7 @@ struct BlockView: View {
         }
     }
 
-    private static func size(_ r: ImageRenderer<some View>) -> CGSize {
+    private static func size(_ r: ImageRenderer<AnyView>) -> CGSize {
         var s = CGSize.zero
         r.render { size, _ in s = size }
         return s

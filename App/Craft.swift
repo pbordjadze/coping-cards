@@ -33,7 +33,7 @@ struct Tape: View {
                 for row in 0..<4 {
                     for i in -1...Int(size.width / (2 * r)) + 1 {
                         let x = (CGFloat(i) * 2 + (row % 2 == 0 ? 0 : 1)) * r, y = CGFloat(row) * r * 1.05
-                        for k in [1, 0.62] { c.stroke(Path { $0.addArc(center: CGPoint(x: x, y: y), radius: r * k, startAngle: .zero, endAngle: .degrees(180), clockwise: false) }, with: .color(.white.opacity(k == 1 ? 0.95 : 0.55)), lineWidth: h * 0.045) }
+                        for k: CGFloat in [1, 0.62] { c.stroke(Path { $0.addArc(center: CGPoint(x: x, y: y), radius: r * k, startAngle: .zero, endAngle: .degrees(180), clockwise: false) }, with: .color(.white.opacity(k == 1 ? 0.95 : 0.55)), lineWidth: h * 0.045) }
                     }
                 }
             case .lattice:
@@ -41,10 +41,9 @@ struct Tape: View {
                 let s = h / 2
                 for row in 0...2 {
                     for i in 0...Int(size.width / s) + 1 {
-                        let at = CGPoint(x: CGFloat(i) * s, y: CGFloat(row) * s)
-                        for (dx, dy) in [(0.27, 0.0), (-0.27, 0.0), (0.0, 0.27), (0.0, -0.27)] {
-                            c.stroke(Path(ellipseIn: CGRect(x: at.x + dx * s - s * 0.23, y: at.y + dy * s - s * 0.23, width: s * 0.46, height: s * 0.46)), with: .color(Craft.gold), lineWidth: h * 0.035)
-                        }
+                        let x = CGFloat(i) * s, y = CGFloat(row) * s, d = s * 0.46
+                        let petals = [CGPoint(x: x + s * 0.27, y: y), CGPoint(x: x - s * 0.27, y: y), CGPoint(x: x, y: y + s * 0.27), CGPoint(x: x, y: y - s * 0.27)]
+                        for p in petals { c.stroke(Path(ellipseIn: CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d)), with: .color(Craft.gold), lineWidth: h * 0.035) }
                     }
                 }
             case .suns:
@@ -55,7 +54,7 @@ struct Tape: View {
                     func dot(_ p: CGPoint, _ r: CGFloat, _ color: Color) { c.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)), with: .color(color)) }
                     dot(at, h * 0.24, Craft.teal)
                     dot(at, h * 0.11, Color(red: 0.35, green: 0.68, blue: 0.72))
-                    for k in 0..<12 { let a = Double(k) * .pi / 6; dot(CGPoint(x: at.x + cos(a) * h * 0.37, y: at.y + sin(a) * h * 0.37), h * 0.035, Craft.teal) }
+                    for k in 0..<12 { let a = CGFloat(k) * .pi / 6; dot(CGPoint(x: at.x + cos(a) * h * 0.37, y: at.y + sin(a) * h * 0.37), h * 0.035, Craft.teal) }
                 }
             }
         }
@@ -83,14 +82,14 @@ struct Gem: View {
     var body: some View {
         Canvas { c, s in
             let r = min(s.width, s.height) / 2, at = CGPoint(x: s.width / 2, y: s.height / 2)
-            func spot(_ k: CGFloat, _ a: Double) -> CGPoint { CGPoint(x: at.x + cos(a) * r * k, y: at.y + sin(a) * r * k) }
+            func spot(_ k: CGFloat, _ a: CGFloat) -> CGPoint { CGPoint(x: at.x + cos(a) * r * k, y: at.y + sin(a) * r * k) }
             c.fill(Path(ellipseIn: CGRect(x: at.x - r, y: at.y - r, width: 2 * r, height: 2 * r)), with: .color(Color(red: 0.03, green: 0.16, blue: 0.55)))
             for i in 0..<8 {
-                let a = Double(i) * .pi / 4 + 0.2, light = 0.5 + 0.5 * cos(a + 2.2)
+                let a = CGFloat(i) * .pi / 4 + 0.2, light = Double(0.5 + 0.5 * cos(a + 2.2))
                 c.fill(Path { p in p.move(to: spot(0.58, a)); p.addLine(to: spot(0.95, a + 0.05)); p.addLine(to: spot(0.95, a + .pi / 4 - 0.05)); p.addLine(to: spot(0.58, a + .pi / 4)); p.closeSubpath() },
                        with: .color(Color(red: 0.05 + 0.3 * light, green: 0.25 + 0.4 * light, blue: 0.75 + 0.25 * light)))
             }
-            c.fill(Path { p in for i in 0..<8 { let q = spot(0.55, Double(i) * .pi / 4 + 0.2); if i == 0 { p.move(to: q) } else { p.addLine(to: q) } }; p.closeSubpath() },
+            c.fill(Path { p in for i in 0..<8 { let q = spot(0.55, CGFloat(i) * .pi / 4 + 0.2); if i == 0 { p.move(to: q) } else { p.addLine(to: q) } }; p.closeSubpath() },
                    with: .linearGradient(Gradient(colors: [Color(red: 0.35, green: 0.62, blue: 1), Color(red: 0.05, green: 0.25, blue: 0.8)]), startPoint: spot(0.6, -2.2), endPoint: spot(0.6, 0.9)))
             c.fill(Path(ellipseIn: CGRect(x: at.x - r * 0.42, y: at.y - r * 0.48, width: r * 0.3, height: r * 0.2)), with: .color(.white.opacity(0.9)))
         }

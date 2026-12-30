@@ -59,7 +59,11 @@ struct ShelfView: View {
         }
         .fullScreenCover(item: $scan) { new in ScanView(photo: new.photo) { id in scan = nil; if let id { path = [.card(id)] } } }
         .sheet(isPresented: $templates) { TemplatesView { h in templates = false; library.keep(h); path = [.handout(h.id)] } }
-        .onOpenURL { url in if let id = UUID(uuidString: url.lastPathComponent), library[id] != nil { path = [.card(id)] } }
+        .onChange(of: library.asked, initial: true) { _, id in
+            guard let id else { return }
+            library.asked = nil
+            if library[id] != nil { path = [.card(id)] }
+        }
         #if DEBUG
         .onChange(of: library.filled) { showForPictures() }
         #endif
@@ -117,7 +121,7 @@ struct ShelfView: View {
     private func tile(_ page: Client.Page, @ViewBuilder _ label: () -> some View) -> some View {
         NavigationLink(value: page, label: label)
             .buttonStyle(Pressable())
-            .matchedTransitionSource(id: page, in: zoom) { $0.clipShape(.rect(cornerRadius: Theme.corner)) }
+            .matchedTransitionSource(id: page, in: zoom) { $0.clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)) }
             .contextMenu {
                 if case .handout(let id) = page, let h = library.handout(id) {
                     Button("Duplicate", systemImage: "plus.square.on.square") {

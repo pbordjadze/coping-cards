@@ -59,7 +59,7 @@ struct HandoutView: View {
 
     var body: some View {
         Group {
-            if let binding = Binding($page), let dress { sheet(binding, dress) } else { Color.white }
+            if let binding = Binding($page), let dress { sheetOfPaper(binding, dress) } else { Color.white }
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -103,7 +103,7 @@ struct HandoutView: View {
         init(_ h: Handout?, _ trims: Int) { letters = h?.letters; large = h?.large; dress = h?.dress; self.trims = trims }
     }
 
-    private func sheet(_ h: Binding<Handout>, _ dress: Dress) -> some View {
+    private func sheetOfPaper(_ h: Binding<Handout>, _ dress: Dress) -> some View {
         List {
             PageTop(title: h.title, dress: dress, editing: true).plain()
             ForEach(h.blocks) { block in

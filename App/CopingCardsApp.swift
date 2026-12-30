@@ -26,7 +26,7 @@ struct HomeView: View {
             Tab("Library", systemImage: "square.grid.2x2", value: Place.library) { ShelfView() }
             Tab("Clients", systemImage: "person.2", value: Place.clients) { ClientsView() }
         }
-        .onOpenURL { _ in place = .library }
+        .onOpenURL { url in place = .library; library.asked = UUID(uuidString: url.lastPathComponent) }
         .alert("Something went wrong", isPresented: Binding { library.problem != nil } set: { if !$0 { library.problem = nil } }) {} message: { Text(library.problem ?? "") }
         #if DEBUG
         .task { await library.fillForPictures() }

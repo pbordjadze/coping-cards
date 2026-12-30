@@ -72,6 +72,8 @@ final class Library {
     /// Goes up when a card's trim has been drawn again, for the handouts that wear it.
     private(set) var trims = 0
     var problem: String?
+    /// The card a widget was tapped for.
+    var asked: UUID?
     /// The latest drawing asked for each card, so an older one can't land on top of it.
     private var drawing: [UUID: Task<Void, Never>] = [:]
 
@@ -171,10 +173,10 @@ final class Library {
         } catch { problem = "That couldn't be saved. \(error.localizedDescription)" }
     }
 
-    #if DEBUG
     /// Turns true once the made-up things for the tests' pictures are in.
     private(set) var filled = false
 
+    #if DEBUG
     /// The tests' pictures (`-show <screen>`) start with a sample card, a handout in its trim, and a client.
     func fillForPictures() async {
         guard UserDefaults.standard.string(forKey: "show") != nil, !filled else { return }
