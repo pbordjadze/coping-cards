@@ -175,6 +175,7 @@ struct SendView: View {
     var name: String
     @State private var pictures: [URL] = []
     @State private var pdf: URL?
+    @State private var parcel: URL?
     @State private var ready = false
 
     var body: some View {
@@ -184,6 +185,7 @@ struct SendView: View {
                     ShareLink(items: pictures) { row("Send to a phone", "Pictures that read well in Messages", "message") }.disabled(pictures.isEmpty)
                     if let pdf { ShareLink(item: pdf) { row("Send as a PDF", "Full pages, to keep or email", "doc.richtext") } }
                     Button { if let pdf { print(pdf) } } label: { row("Print", "On \(Press.paper.width == 612 ? "letter" : "A4") paper", "printer") }.disabled(pdf == nil)
+                    if let parcel { ShareLink(item: parcel) { row("Send to someone with the app", "To keep, and make wallpapers and widgets from", "shippingbox") } }
                 } footer: { if ready, pictures.isEmpty, pdf == nil { Text("These couldn't be made. Is the iPhone full?") } }
             }
             .overlay { if !ready { GemWait() } }
@@ -191,12 +193,13 @@ struct SendView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
         .task {
             // let the sheet arrive before the drawing starts
             try? await Task.sleep(for: .milliseconds(350))
             pictures = Press.pictures(pages, library)
             pdf = Press.pdf(pages, named: name, library)
+            parcel = Parcel(pages, library).write(named: name)
             ready = true
         }
     }

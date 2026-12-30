@@ -18,6 +18,8 @@ struct HomeView: View {
     @Environment(Library.self) private var library
     @State private var place = UserDefaults.standard.string(forKey: "show")?.hasPrefix("client") == true ? Place.clients : .library
 
+    @State private var parcel: Parcel?
+
     private enum Place: Hashable { case library, clients }
 
     var body: some View {
@@ -26,7 +28,12 @@ struct HomeView: View {
             Tab("Library", systemImage: "square.grid.2x2", value: Place.library) { ShelfView() }
             Tab("Clients", systemImage: "person.2", value: Place.clients) { ClientsView() }
         }
-        .onOpenURL { url in place = .library; library.asked = UUID(uuidString: url.lastPathComponent) }
+        .onOpenURL { url in
+            place = .library
+            guard url.isFileURL else { library.asked = UUID(uuidString: url.lastPathComponent); return }
+            if let p = Parcel.read(url) { parcel = p } else { library.problem = "That file couldn't be opened." }
+        }
+        .sheet(item: $parcel) { ParcelView(parcel: $0) }
         .alert("Something went wrong", isPresented: Binding { library.problem != nil } set: { if !$0 { library.problem = nil } }) {} message: { Text(library.problem ?? "") }
         #if DEBUG
         .task { await library.fillForPictures() }

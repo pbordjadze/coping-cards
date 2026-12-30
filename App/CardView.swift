@@ -14,6 +14,7 @@ struct CardView: View {
     @State private var choosing = false
     @State private var chosen: PhotosPickerItem?
     @State private var deleting = false
+    @State private var sending = false
     @State private var next: Next?
     #if DEBUG
     @State private var shown = false
@@ -38,7 +39,7 @@ struct CardView: View {
             }
             Section { TextField("Name this card", text: $name).onSubmit { rename() }.submitLabel(.done) }
             Section {
-                ShareLink(item: Shelf.clean(id, side), preview: SharePreview(card.title)) { Label("Share the picture", systemImage: "square.and.arrow.up") }
+                Button { rename(); sending = true } label: { Label("Send or print", systemImage: "square.and.arrow.up") }
                 Button { next = .decorate } label: { Label("Decorate your phone", systemImage: "iphone.gen3") }
                 Button { next = .print } label: { Label("QR code and printing", systemImage: "qrcode") }
             }
@@ -70,6 +71,7 @@ struct CardView: View {
             if !shown { shown = true; next = UserDefaults.standard.string(forKey: "show").flatMap(Next.init) }
             #endif
         }
+        .sheet(isPresented: $sending) { SendView(pages: [.card(id)], name: card.title) }
         .onDisappear { rename() }
     }
 

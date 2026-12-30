@@ -34,6 +34,17 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: Takes the photo of your card. It stays on this iPhone unless you share it.
         NSPhotoLibraryAddUsageDescription: Saves your wallpapers and cards to Photos.
+        LSSupportsOpeningDocumentsInPlace: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Cards and handouts
+            LSHandlerRank: Owner
+            LSItemContentTypes: [com.pbordjadze.copingcards.set]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.pbordjadze.copingcards.set
+            UTTypeDescription: Cards and handouts
+            UTTypeConformsTo: [public.data, public.content]
+            UTTypeTagSpecification:
+              public.filename-extension: [copingset]
         CFBundleURLTypes:
           - CFBundleURLName: com.pbordjadze.copingcards
             CFBundleURLSchemes: [copingcards]

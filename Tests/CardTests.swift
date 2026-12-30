@@ -111,4 +111,30 @@ final class CardTests: XCTestCase {
         c.closePDF()
         XCTAssertGreaterThan(try XCTUnwrap(CGPDFDocument(XCTUnwrap(CGDataProvider(data: data as CFData)))).numberOfPages, 2)
     }
+
+    /// What a therapist sends opens on a client's phone as cards of their own, ready to dress it.
+    @MainActor func testAParcelArrivesWhole() async throws {
+        let library = CopingCards.Library(), photo = try sample(), s = CopingCards.Studio.find(photo).scan, clean = CopingCards.Studio.clean(CopingCards.Studio.straighten(photo, s), s)
+        let card = CopingCards.SavedCard(name: "Box breathing", front: s)
+        let kept = await library.keep(card, .front, photo: photo.image, clean: clean)
+        XCTAssertTrue(kept)
+        var h = CopingCards.Template.senses.handout
+        h.dress = card.id
+        library.keep(h)
+        let url = try XCTUnwrap(CopingCards.Parcel([.handout(h.id)], library).write(named: "Test"))
+        let parcel = try XCTUnwrap(CopingCards.Parcel.read(url))
+        XCTAssertEqual(parcel.cards.count, 1)
+        let before = Set(library.cards.map(\.id)), added = await library.add(parcel)
+        XCTAssertTrue(added)
+        let new = try XCTUnwrap(library.cards.first { !before.contains($0.id) }), page = try XCTUnwrap(library.handouts.first)
+        XCTAssertEqual(new.name, "Box breathing")
+        XCTAssertEqual(page.dress, new.id)
+        XCTAssertNotEqual(page.id, h.id)
+        XCTAssertNotNil(CopingCards.Studio.kit(new))
+        let picture = try XCTUnwrap(Pixels(XCTUnwrap(UIImage(contentsOfFile: CopingCards.Shelf.clean(new.id, .front).path)), long: 3600))
+        XCTAssertEqual(picture.width, clean.width)
+        for c in [card, new] { await library.delete(c) }
+        for x in [h, page] { library.delete(x) }
+        XCTAssertNil(CopingCards.Parcel.read(try XCTUnwrap(Bundle.main.url(forResource: "Sample", withExtension: "jpg"))))
+    }
 }

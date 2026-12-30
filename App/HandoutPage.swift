@@ -333,7 +333,7 @@ struct BlockView: View {
         }
     }
 
-    private static func file(_ name: String, _ kind: String) -> URL {
+    static func file(_ name: String, _ kind: String) -> URL {
         let plain = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-").prefix(80)
         return URL.temporaryDirectory.appending(path: "\(plain.isEmpty ? "Handout" : String(plain)).\(kind)")
     }
