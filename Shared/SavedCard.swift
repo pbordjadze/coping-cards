@@ -1,6 +1,10 @@
 import CardKit
 import Foundation
 
+// Apple's old Mac headers have a Point and a Style too; ours are meant everywhere
+typealias Point = CardKit.Point
+typealias Style = CardKit.Style
+
 /// How one side was scanned. The photo is kept, so any of it can be changed later.
 struct Scanned: Codable, Equatable {
     var quad: [Point]

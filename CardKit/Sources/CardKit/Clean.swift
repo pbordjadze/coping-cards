@@ -109,10 +109,13 @@ extension Scan {
         // step back from anything drawn, so ink does not darken the estimate beside it
         let er = box(mask, 1).map { $0 > 0.99 ? 1 : 0 }, keep = er.v.reduce(0, +) > Float(n) * 0.03 ? er : mask
         let m1 = box(box(keep, 3), 3), m2 = box(box(keep, 14), 14)
-        let bg = (0..<3).map { j in
+        let bg = (0..<3).map { j -> Plane in
             // blur the ratio to the prior rather than the light itself, so gaps follow the prior's slope
             let q = Plane((0..<n).map { keep.v[$0] * P[j].v[$0] / prior[j].v[$0] }, w, h), a = box(box(q, 3), 3), b = box(box(q, 14), 14)
-            return Plane((0..<n).map { i in prior[j].v[i] * (a.v[i] + 0.04 * (b.v[i] + 0.03) / (m2.v[i] + 0.03)) / (m1.v[i] + 0.04) }, w, h)
+            return Plane((0..<n).map { i -> Float in
+                let far: Float = (b.v[i] + 0.03) / (m2.v[i] + 0.03), top: Float = a.v[i] + 0.04 * far, under: Float = m1.v[i] + 0.04
+                return prior[j].v[i] * top / under
+            }, w, h)
         }
         return PaperLight(bg: bg, paper: Tint(mid(bg[0].v), mid(bg[1].v), mid(bg[2].v)), share: share)
     }

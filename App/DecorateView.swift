@@ -118,6 +118,11 @@ struct DecorateView: View {
 
     private func redraw() async {
         guard let kit else { return }
+        if var card = library[id], card.style != style || card.leaving != leaving {
+            card.style = style
+            card.leaving = leaving
+            library.keep(card)
+        }
         try? await Task.sleep(for: .milliseconds(60))
         if Task.isCancelled { return }
         let use = kit.without(leaving), style = style
@@ -130,11 +135,6 @@ struct DecorateView: View {
         lock = a
         home = b
         widgets = c.map { (face: $0.0, image: $0.1) }
-        if var card = library[id], card.style != style || card.leaving != leaving {
-            card.style = style
-            card.leaving = leaving
-            library.keep(card)
-        }
     }
 
     private func saveWallpapers() async {

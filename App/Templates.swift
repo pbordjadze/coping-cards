@@ -35,7 +35,7 @@ enum Template: String, CaseIterable, Identifiable {
             lines("What happened?", 2), lines("What went through my mind?", 2),
             scale("How strongly did I believe it?", "Not at all", "Completely"),
             lines("What supports it?", 2), lines("What doesn't?", 2),
-            lines("A more balanced way to see it", 3),
+            lines("A more balanced way to see it", 2),
             scale("How strongly do I believe the first thought now?", "Not at all", "Completely"),
         ])
         case .control: Handout(title: "What I can control", blocks: [

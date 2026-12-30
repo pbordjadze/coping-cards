@@ -80,17 +80,18 @@ final class Library {
     subscript(id: UUID) -> SavedCard? { cards.first { $0.id == id } }
 
     /// Keeps a change to a card; its widgets follow when what they show changed.
-    func keep(_ card: SavedCard) {
+    @discardableResult func keep(_ card: SavedCard) -> Bool {
         var card = card
         let old = self[card.id]
         card.changed = .now
-        do { try Shelf.write(card) } catch { problem = "This card couldn't be saved. \(error.localizedDescription)"; return }
+        do { try Shelf.write(card) } catch { problem = "This card couldn't be saved. \(error.localizedDescription)"; return false }
         if let i = cards.firstIndex(where: { $0.id == card.id }) { cards[i] = card } else { cards.insert(card, at: 0) }
         if old?.front != card.front || old?.style != card.style || old?.leaving != card.leaving { dress(card) } else if old?.name != card.name { WidgetCenter.shared.reloadAllTimelines() }
+        return true
     }
 
     /// Keeps a scanned side: the photo it came from and the clean picture.
-    func keep(_ card: SavedCard, _ side: Side, photo: UIImage, clean: Pixels) async {
+    @discardableResult func keep(_ card: SavedCard, _ side: Side, photo: UIImage, clean: Pixels) async -> Bool {
         let id = card.id
         let done = await Studio.off { () -> Bool in
             try? FileManager.default.createDirectory(at: Shelf.folder(id), withIntermediateDirectories: true)
@@ -101,8 +102,8 @@ final class Library {
                 return true
             } catch { return false }
         }
-        guard done else { problem = "This card couldn't be saved. Is the iPhone full?"; return }
-        keep(card)
+        guard done else { return false }
+        return keep(card)
     }
 
     private func dress(_ card: SavedCard) {
@@ -110,7 +111,7 @@ final class Library {
         drawing[card.id] = Task { [weak self] in
             _ = await before?.value
             // changed again meanwhile: the later one draws
-            guard self?[card.id]?.changed == card.changed else { return }
+            guard let now = self?[card.id], now.front == card.front, now.style == card.style, now.leaving == card.leaving else { return }
             await Studio.off { if let kit = Studio.kit(card) { Studio.drawWidgets(kit, card) } }
             self?.trims += 1
             WidgetCenter.shared.reloadAllTimelines()
@@ -160,9 +161,8 @@ final class Library {
 
     func delete(_ handout: Handout) {
         handouts.removeAll { $0.id == handout.id }
-        Papers.tidy(handouts)
         for i in clients.indices { clients[i].pages.removeAll { $0 == .handout(handout.id) } }
-        write()
+        if write() { Papers.drop(handout.blocks) }
     }
 
     func delete(_ client: Client) {
@@ -170,11 +170,12 @@ final class Library {
         write()
     }
 
-    private func write() {
+    @discardableResult private func write() -> Bool {
         do {
             try Papers.write(handouts, "handouts")
             try Papers.write(clients, "clients")
-        } catch { problem = "That couldn't be saved. \(error.localizedDescription)" }
+            return true
+        } catch { problem = "That couldn't be saved. \(error.localizedDescription)"; return false }
     }
 
     /// Turns true once the made-up things for the tests' pictures are in.
@@ -189,10 +190,10 @@ final class Library {
             let (s, clean) = await Studio.off { let s = Studio.find(photo).scan; return (s, Studio.clean(Studio.straighten(photo, s), s)) }
             let card = SavedCard(name: "Box breathing", front: s)
             await keep(card, .front, photo: sample.photo, clean: clean)
-            await drawing[card.id]?.value
             for t in [Template.senses, .copingCard, .thoughts] { var h = t.handout; if t != .thoughts { h.dress = card.id }; keep(h) }
             keep(Client(name: "J.", pages: [.card(card.id)] + handouts.prefix(2).map { .handout($0.id) }))
             keep(Client(name: "Sunflower", pages: [.card(card.id)]))
+            await drawing[card.id]?.value
         }
         filled = true
     }

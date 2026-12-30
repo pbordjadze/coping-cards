@@ -39,8 +39,8 @@ struct CardView: View {
             Section { TextField("Name this card", text: $name).onSubmit { rename() }.submitLabel(.done) }
             Section {
                 ShareLink(item: Shelf.clean(id, side), preview: SharePreview(card.title)) { Label("Share the picture", systemImage: "square.and.arrow.up") }
-                NavigationLink(value: Next.decorate) { Label("Decorate your phone", systemImage: "iphone.gen3") }
-                NavigationLink(value: Next.print) { Label("QR code and printing", systemImage: "qrcode") }
+                Button { next = .decorate } label: { Label("Decorate your phone", systemImage: "iphone.gen3") }
+                Button { next = .print } label: { Label("QR code and printing", systemImage: "qrcode") }
             }
             Section {
                 Button("Change how it looks", systemImage: "slider.horizontal.3") { reopen(side) }
@@ -52,7 +52,6 @@ struct CardView: View {
         .background(Theme.paper)
         .navigationTitle(card.title)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(for: Next.self) { n in switch n { case .decorate: DecorateView(id: id); case .print: PrintView(id: id) } }
         .navigationDestination(item: $next) { n in switch n { case .decorate: DecorateView(id: id); case .print: PrintView(id: id) } }
         .confirmationDialog(card.key == nil ? "Delete this card?" : "Delete this card, here and online? Printed codes will stop working.", isPresented: $deleting, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { Task { await library.delete(card) } }

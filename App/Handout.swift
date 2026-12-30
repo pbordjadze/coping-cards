@@ -100,12 +100,9 @@ struct Client: Codable, Identifiable, Equatable {
         for f in [picture, strokes] { try? FileManager.default.copyItem(at: f(from), to: f(to)) }
     }
 
-    /// Lets go of pictures no handout has any more.
-    static func tidy(_ handouts: [Handout]) {
-        let used = Set(handouts.flatMap(\.blocks).map(\.id.uuidString))
-        for f in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where !used.contains(f.deletingPathExtension().lastPathComponent) {
-            try? FileManager.default.removeItem(at: f)
-        }
+    /// Lets go of a deleted handout's pictures: only those, by name, so a list that couldn't be read never costs one.
+    static func drop(_ blocks: [Block]) {
+        for b in blocks where b.kind == .picture || b.kind == .drawing { for f in [picture, strokes] { try? FileManager.default.removeItem(at: f(b.id)) } }
     }
 
     private static func file(_ name: String) -> URL { URL.applicationSupportDirectory.appending(path: "\(name).json") }

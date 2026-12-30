@@ -121,6 +121,7 @@ struct HandoutView: View {
             DrawView(block: block.id) { made in
                 drawing = nil
                 guard made else { return }
+                if !FileManager.default.fileExists(atPath: Papers.picture(block.id).path) { page?.blocks.removeAll { $0.id == block.id }; return }
                 if page?.blocks.contains(where: { $0.id == block.id }) == false { page?.blocks.append(block) }
                 library.pictures += 1
             }
@@ -255,7 +256,8 @@ struct DrawView: View {
     /// Kept as a picture trimmed to its strokes, and as the strokes, to change later.
     private func save() -> Bool {
         let drawing = canvas.drawing, bounds = drawing.bounds.insetBy(dx: -6, dy: -6)
-        guard !drawing.strokes.isEmpty, !bounds.isNull, !bounds.isEmpty else { return false }
+        if drawing.strokes.isEmpty { try? FileManager.default.removeItem(at: Papers.picture(block)); try? FileManager.default.removeItem(at: Papers.strokes(block)); return true }
+        guard !bounds.isNull, !bounds.isEmpty else { return false }
         var image: UIImage?
         // always for white paper, whatever the phone's appearance
         UITraitCollection(userInterfaceStyle: .light).performAsCurrent { image = drawing.image(from: bounds, scale: 3) }

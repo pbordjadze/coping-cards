@@ -73,6 +73,8 @@ struct PrintView: View {
                 now.online = on
                 library.keep(now)
             } catch let e as Online.Failure where e.status == 401 {
+                // never got in, so nothing is online under this key
+                if var now = library[id], now.online == nil { now.key = nil; library.keep(now) }
                 if password != nil { told = e.errorDescription }
                 asking = true
             } catch let e as Online.Failure where e.status == 404 && card.online != nil {
@@ -89,7 +91,7 @@ struct PrintView: View {
         Task {
             defer { busy = false }
             do { try await Online.remove(key: key) } catch let e as Online.Failure where e.status == 404 {} catch { told = error.localizedDescription; return }
-            if var now = library[id] { now.online = nil; library.keep(now) }
+            if var now = library[id] { now.online = nil; now.key = nil; library.keep(now) }
         }
     }
 

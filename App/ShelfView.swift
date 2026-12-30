@@ -194,6 +194,7 @@ struct CardPicture: View {
     var card: SavedCard
     var side: Side
     var taped = false
+    private struct Seen: Equatable { var changed: Date; var side: Side }
     @State private var image: UIImage?
     var body: some View {
         ZStack {
@@ -203,7 +204,7 @@ struct CardPicture: View {
             } else { Color.clear }
         }
         .accessibilityLabel(side == .front ? card.title : "\(card.title), back")
-        .task(id: card.changed) { let url = Shelf.clean(card.id, side); image = await Studio.off { UIImage(contentsOfFile: url.path)?.preparingForDisplay() } }
+        .task(id: Seen(changed: card.changed, side: side)) { let url = Shelf.clean(card.id, side); image = await Studio.off { UIImage(contentsOfFile: url.path)?.preparingForDisplay() } }
     }
 }
 

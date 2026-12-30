@@ -11,7 +11,7 @@ jobs:
   cards:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    container: swift:6.2-noble
+    container: swift:6.3-noble
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
@@ -34,7 +34,8 @@ jobs:
           xcrun simctl install "$PHONE" build/Build/Products/Debug-iphonesimulator/CopingCards.app
           for show in empty shelf card decorate print scan templates handout dress clients client; do
             xcrun simctl launch --terminate-running-process "$PHONE" com.pbordjadze.copingcards -show $show
-            sleep 9
+            # the first one with things in it also makes them
+            sleep $([ $show = shelf ] && echo 40 || echo 9)
             xcrun simctl io "$PHONE" screenshot out/app-$show.png
           done
       - uses: actions/upload-artifact@v5

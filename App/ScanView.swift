@@ -28,6 +28,9 @@ struct ScanView: View {
 
     /// What the straightened card depends on; the look alone doesn't need it again.
     private struct Shape: Equatable { var quad: [Point]; var size: CardSize; var upright: Bool; var turn: Int }
+    /// Everything the picture on screen depends on. `round` goes up when art mode puts a new photo in place.
+    private struct Drawn: Equatable { var scan: Scanned?; var corners: Bool; var round: Int }
+    @State private var round = 0
     private var shape: Shape? { scan.map { Shape(quad: $0.quad, size: $0.size, upright: $0.upright, turn: $0.turn) } }
 
     var body: some View {
@@ -45,7 +48,7 @@ struct ScanView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { if !corners { Button("Cancel") { done(nil) }.disabled(saving) } }
                 ToolbarItem(placement: .confirmationAction) {
-                    if saving { ProgressView() } else if corners { Button("Done") { settleCorners() } } else { Button("Save") { save() }.disabled(clean == nil || saving) }
+                    if saving { ProgressView() } else if corners { Button("Done") { settleCorners() } } else { Button("Save") { save() }.disabled(clean == nil || saving || art.busy) }
                 }
             }
         }
@@ -59,7 +62,7 @@ struct ScanView: View {
         }
         .alert(told ?? "", isPresented: Binding { told != nil } set: { if !$0 { told = nil } }) {}
         .task { await open() }
-        .task(id: scan) { await redraw() }
+        .task(id: Drawn(scan: scan, corners: corners, round: round)) { await redraw() }
     }
 
     private func look(_ s: Binding<Scanned>) -> some View {
@@ -82,7 +85,8 @@ struct ScanView: View {
                 }
                 Section {
                     artButton(.shine, art.shots.count < 2 ? "Take out shine" : "Take out more shine", "sparkles")
-                    artButton(.blank, s.wrappedValue.evened ? "Even the light again" : "Even the light", "sun.max")
+                    // once put together and saved, the blank sheet's place is no longer known
+                    if !(art.shots.isEmpty && s.wrappedValue.quad == Art.whole) { artButton(.blank, s.wrappedValue.evened ? "Even the light again" : "Even the light", "sun.max") }
                 } header: { Text("For paintings, foil and gems") } footer: {
                     Text("Shine: take the card again from a little to one side. Light: put a blank white sheet where the card is and take that, from the same place.")
                 }
@@ -127,6 +131,7 @@ struct ScanView: View {
         s.quad = Art.whole
         s.evened = now.blank != nil || s.evened
         scan = s
+        round += 1
     }
 
     private func open() async {
@@ -180,8 +185,10 @@ struct ScanView: View {
         Task {
             // chosen on a quick picture, kept in full detail
             let full = await Studio.off { Studio.clean(Studio.straighten(pixels, scan, full: true), scan) }
-            await library.keep(c, side, photo: joined ?? photo, clean: full)
-            done(c.id)
+            if await library.keep(c, side, photo: joined ?? photo, clean: full) { done(c.id) } else {
+                saving = false
+                told = "This card couldn't be saved. Is the iPhone full?"
+            }
         }
     }
 }
