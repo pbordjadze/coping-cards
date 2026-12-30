@@ -6,7 +6,7 @@ on:
     inputs:
       upload: { description: 'Upload to TestFlight (otherwise sign only)', type: boolean, default: false }
 permissions: { contents: read }
-concurrency: { group: 'app-${{ github.event_name }}-${{ github.ref }}', cancel-in-progress: ${{ github.event_name == 'push' }} }
+concurrency: { group: 'app-${{ github.event_name }}-${{ github.ref }}', cancel-in-progress: "${{ github.event_name == 'push' }}" }
 jobs:
   cards:
     if: github.event_name == 'push'
