@@ -29,6 +29,8 @@ struct PrintView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.paper)
             .navigationTitle("QR code and printing")
             .navigationBarTitleDisplayMode(.inline)
             .task(id: Wanted(sheet: sheet, changed: library[id]?.changed, link: card.online?.url)) { await draw(card) }

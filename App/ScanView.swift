@@ -97,6 +97,7 @@ struct ScanView: View {
                     Button("Fix the corners", systemImage: "crop") { corners = true }
                 }
             }
+            .scrollContentBackground(.hidden)
             .frame(height: 330)
         }
     }

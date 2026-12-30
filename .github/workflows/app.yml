@@ -88,6 +88,13 @@ jobs:
           xcodebuild -exportArchive -archivePath build/CopingCards.xcarchive -exportOptionsPlist build/export.plist \
             -exportPath build/export -allowProvisioningUpdates -authenticationKeyPath "$KEY" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Why signing failed
+        if: failure()
+        run: |
+          # Xcode's own account of what Apple answered, without the requests' headers
+          find "$TMPDIR" /var/folders -path '*xcdistributionlogs*' -type f 2>/dev/null | sort -u | while read -r f; do
+            grep -hiE 'status ?code|http.*(40[0-9]|50[0-9])|"(title|detail|code|resultString|userString)"|not authorized|permission|forbidden|failed|app.?group' "$f" | grep -viE 'bearer|authorization|eyJ' | cut -c1-400
+          done | sort | uniq -c | sort -rn | head -60
       - name: Upload
         if: inputs.upload
         run: xcrun altool --upload-app -f build/export/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
