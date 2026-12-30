@@ -29,7 +29,7 @@ enum Studio {
     }
 
     static func clean(_ flat: Pixels, _ s: Scanned) -> Pixels {
-        let out = Scan.clean(flat, look: s.look, paper: s.unruled ? .white : s.paper, bright: s.bright, colour: s.colour).image
+        let out = Scan.clean(flat, look: s.look, paper: s.unruled ? .white : s.paper, bright: s.bright, colour: s.colour, evened: s.evened).image
         return s.unruled ? Scan.unruled(out) : out
     }
 
@@ -139,6 +139,9 @@ final class Library {
 
     // MARK: Handouts and clients
 
+    /// Counts changes to pictures on handouts, which are files beside them.
+    var pictures = 0
+
     func handout(_ id: UUID) -> Handout? { handouts.first { $0.id == id } }
     func client(_ id: UUID) -> Client? { clients.first { $0.id == id } }
 
@@ -157,6 +160,7 @@ final class Library {
 
     func delete(_ handout: Handout) {
         handouts.removeAll { $0.id == handout.id }
+        Papers.tidy(handouts)
         for i in clients.indices { clients[i].pages.removeAll { $0 == .handout(handout.id) } }
         write()
     }

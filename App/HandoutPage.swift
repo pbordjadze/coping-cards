@@ -79,10 +79,14 @@ struct BlockView: View {
                 }
             case .scale: scale
             case .table: if medium == .phone && block.items.count > 2 { boxes } else { table }
-            case .card:
-                if let id = block.card, let picture = UIImage(contentsOfFile: Shelf.clean(id, .front).path) {
-                    Image(uiImage: picture).resizable().scaledToFit().clipShape(.rect(cornerRadius: 8))
-                        .frame(maxWidth: .infinity, maxHeight: medium == .paper ? 260 : 300)
+            case .card, .picture, .drawing:
+                if let picture = UIImage(contentsOfFile: (block.kind == .card ? block.card.map { Shelf.clean($0, .front) } : Papers.picture(block.id))?.path ?? "") {
+                    // the space it is given is measured by a shape, since a printed page has no screen to measure
+                    let shape = picture.size.width / max(1, picture.size.height), page: CGFloat = medium == .paper ? Press.paper.width - 108 : 342
+                    let wide = min(page * block.width.rawValue, (medium == .paper ? 420 : 460) * shape)
+                    Image(uiImage: picture).resizable().frame(width: wide, height: wide / shape).clipShape(.rect(cornerRadius: block.kind == .card ? 6 : 0))
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel(block.kind == .drawing ? "Drawing" : "Picture")
                 }
             }
         }

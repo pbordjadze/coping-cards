@@ -1,4 +1,7 @@
+import PencilKit
+import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Ready-made starting points, each shown as the page it makes.
 struct TemplatesView: View {
@@ -56,6 +59,10 @@ struct HandoutView: View {
     @State private var dressing = false
     @State private var pickingCard = false
     @State private var sending = false
+    @State private var choosing = false
+    @State private var chosen: PhotosPickerItem?
+    @State private var browsing = false
+    @State private var drawing: Block?
 
     var body: some View {
         Group {
@@ -69,7 +76,16 @@ struct HandoutView: View {
             }
             ToolbarItem(placement: .bottomBar) {
                 Menu("Add", systemImage: "plus") {
-                    ForEach(Block.Kind.allCases, id: \.self) { kind in Button(kind.rawValue, systemImage: kind.icon) { add(kind) }.disabled(kind == .card && library.cards.isEmpty) }
+                    Section { ForEach([Block.Kind.heading, .words, .bullets, .checks], id: \.self, content: adder) }
+                    Section { ForEach([Block.Kind.lines, .scale, .table], id: \.self, content: adder) }
+                    Section {
+                        adder(.card).disabled(library.cards.isEmpty)
+                        adder(.drawing)
+                        Menu("Picture", systemImage: "photo") {
+                            Button("From Photos", systemImage: "photo.on.rectangle") { choosing = true }
+                            Button("From Files", systemImage: "folder") { browsing = true }
+                        }
+                    }
                 }
                 .menuOrder(.fixed)
             }
@@ -81,6 +97,32 @@ struct HandoutView: View {
             PickView(title: "Add a card", taken: [], cardsOnly: true) { picked in
                 if case .card(let card) = picked { page?.blocks.append(Block(kind: .card, card: card)) }
                 pickingCard = false
+            }
+        }
+        .photosPicker(isPresented: $choosing, selection: $chosen, matching: .images)
+        .onChange(of: chosen) { _, item in
+            guard let item else { return }
+            chosen = nil
+            Task { place(try? await item.loadTransferable(type: Data.self)) }
+        }
+        .fileImporter(isPresented: $browsing, allowedContentTypes: [.image]) { picked in
+            guard case .success(let url) = picked else { return }
+            let opened = url.startAccessingSecurityScopedResource()
+            place(try? Data(contentsOf: url))
+            if opened { url.stopAccessingSecurityScopedResource() }
+        }
+        // art dragged in from another app lands on the page
+        .dropDestination(for: Data.self) { all, _ in
+            let art = all.filter { UIImage(data: $0) != nil }
+            art.forEach { place($0) }
+            return !art.isEmpty
+        }
+        .fullScreenCover(item: $drawing) { block in
+            DrawView(block: block.id) { made in
+                drawing = nil
+                guard made else { return }
+                if page?.blocks.contains(where: { $0.id == block.id }) == false { page?.blocks.append(block) }
+                library.pictures += 1
             }
         }
         .onAppear {
@@ -108,12 +150,17 @@ struct HandoutView: View {
             PageTop(title: h.title, dress: dress, editing: true).plain()
             ForEach(h.blocks) { block in
                 BlockView(block: block, dress: dress, editing: true)
+                    .id(block.wrappedValue.kind.isPicture ? "\(block.wrappedValue.id) \(library.pictures)" : "\(block.wrappedValue.id)")
+                    .overlay { if block.wrappedValue.kind == .drawing { Color.clear.contentShape(.rect).onTapGesture { drawing = block.wrappedValue }.accessibilityLabel("Draw on it again").accessibilityAddTraits(.isButton) } }
                     .plain()
                     .overlay(alignment: .bottomTrailing) { if block.wrappedValue.kind.hasRows { rows(block) } }
                     .swipeActions { Button("Remove", systemImage: "trash", role: .destructive) { remove(block.wrappedValue) } }
                     .contextMenu {
                         Button("Duplicate", systemImage: "plus.square.on.square") { duplicate(block.wrappedValue) }
                         if block.wrappedValue.kind == .table { columns(block) }
+                        if block.wrappedValue.kind.isPicture {
+                            Picker("Size", selection: block.width) { Text("Small").tag(Block.Width.small); Text("Medium").tag(Block.Width.medium); Text("Large").tag(Block.Width.large) }
+                        }
                         Button("Remove", systemImage: "trash", role: .destructive) { remove(block.wrappedValue) }
                     }
             }
@@ -138,12 +185,33 @@ struct HandoutView: View {
         Button("Remove the last column", systemImage: "rectangle") { block.wrappedValue.items.removeLast() }.disabled(block.wrappedValue.items.count <= 1)
     }
 
-    private func add(_ kind: Block.Kind) { if kind == .card { pickingCard = true } else { page?.blocks.append(.blank(kind)) } }
+    private func adder(_ kind: Block.Kind) -> some View { Button(kind.rawValue, systemImage: kind.icon) { add(kind) } }
+
+    private func add(_ kind: Block.Kind) {
+        switch kind {
+        case .card: pickingCard = true
+        case .drawing: drawing = .blank(.drawing)
+        default: page?.blocks.append(.blank(kind))
+        }
+    }
+
+    /// Puts a picture on the page, no larger than a page can show.
+    private func place(_ data: Data?) {
+        guard let data, let image = UIImage(data: data) else { library.problem = "That picture couldn't be opened."; return }
+        let block = Block.blank(.picture), k = min(1, 2200 / max(image.size.width * image.scale, image.size.height * image.scale))
+        let size = CGSize(width: image.size.width * image.scale * k, height: image.size.height * image.scale * k), format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let small = UIGraphicsImageRenderer(size: size, format: format).pngData { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        do { try small.write(to: Papers.picture(block.id), options: .atomic) } catch { library.problem = "That picture couldn't be saved. \(error.localizedDescription)"; return }
+        page?.blocks.append(block)
+    }
+
     private func remove(_ block: Block) { page?.blocks.removeAll { $0.id == block.id } }
     private func duplicate(_ block: Block) {
         guard let i = page?.blocks.firstIndex(where: { $0.id == block.id }) else { return }
         var copy = block
         copy.id = UUID()
+        Papers.copyPicture(block.id, copy.id)
         page?.blocks.insert(copy, at: i + 1)
     }
 
@@ -159,6 +227,64 @@ private extension View {
     func plain() -> some View {
         listRowSeparator(.hidden).listRowBackground(Color.white).listRowInsets(EdgeInsets(top: 10, leading: 24, bottom: 10, trailing: 24))
     }
+}
+
+/// Drawing with a finger or Apple Pencil, with the system's own tools.
+struct DrawView: View {
+    let block: UUID
+    var done: (Bool) -> Void
+    @State private var canvas = PKCanvasView()
+
+    var body: some View {
+        NavigationStack {
+            DrawCanvas(canvas: canvas, strokes: Papers.strokes(block))
+                .ignoresSafeArea(edges: .bottom)
+                .background(.white)
+                .navigationTitle("Draw")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark") { done(false) } }
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        Button("Undo", systemImage: "arrow.uturn.backward") { canvas.undoManager?.undo() }
+                        Button("Done", systemImage: "checkmark") { done(save()) }
+                    }
+                }
+        }
+    }
+
+    /// Kept as a picture trimmed to its strokes, and as the strokes, to change later.
+    private func save() -> Bool {
+        let drawing = canvas.drawing, bounds = drawing.bounds.insetBy(dx: -6, dy: -6)
+        guard !drawing.strokes.isEmpty, !bounds.isNull, !bounds.isEmpty else { return false }
+        var image: UIImage?
+        // always for white paper, whatever the phone's appearance
+        UITraitCollection(userInterfaceStyle: .light).performAsCurrent { image = drawing.image(from: bounds, scale: 3) }
+        guard let png = image?.pngData(), (try? png.write(to: Papers.picture(block), options: .atomic)) != nil else { return false }
+        try? drawing.dataRepresentation().write(to: Papers.strokes(block), options: .atomic)
+        return true
+    }
+}
+
+private struct DrawCanvas: UIViewRepresentable {
+    let canvas: PKCanvasView
+    let strokes: URL
+
+    func makeUIView(context: Context) -> PKCanvasView {
+        canvas.drawingPolicy = .anyInput
+        canvas.overrideUserInterfaceStyle = .light
+        canvas.backgroundColor = .white
+        if let data = try? Data(contentsOf: strokes), let old = try? PKDrawing(data: data) { canvas.drawing = old }
+        let tools = context.coordinator.tools
+        tools.colorUserInterfaceStyle = .light
+        tools.addObserver(canvas)
+        tools.setVisible(true, forFirstResponder: canvas)
+        Task { canvas.becomeFirstResponder() }
+        return canvas
+    }
+
+    func updateUIView(_ view: PKCanvasView, context: Context) {}
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    final class Coordinator { let tools = PKToolPicker() }
 }
 
 /// Lettering, size, and the card a handout matches.

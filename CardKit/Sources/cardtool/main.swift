@@ -47,6 +47,11 @@ case "scan":
     }
     print("\n\(g.size.rawValue) upright \(g.upright) ratio \(g.ratio) sure \(d.sure)")
     print(d.quad.map { "\($0.x),\($0.y)" }.joined(separator: " "))
+case "art":  // <a.ppm> <out.pam> <blank.ppm or -> [more shots]: straightened pictures of one size
+    var s = timed("shine") { Scan.withoutShine([img] + a.dropFirst(5).map(read)) }
+    if a[4] != "-" { s = timed("even") { Scan.evened(s, by: read(a[4])) } }
+    write(s, a[3])
+    print()
 case "lift":  // a cleaned card in, its pieces out
     write(Scan.unruled(img), a[3] + "-unruled.pam")
     let p = timed("lift") { Lift.pieces(img) }

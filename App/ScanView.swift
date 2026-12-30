@@ -1,4 +1,5 @@
 import CardKit
+import PhotosUI
 import SwiftUI
 
 /// From a photo to a clean card: check the corners, then choose how it looks. Also reopens a saved side.
@@ -16,6 +17,13 @@ struct ScanView: View {
     @State private var clean: Pixels?
     @State private var shown: UIImage?
     @State private var corners = false
+    /// The photo in use, once art mode has put several together.
+    @State private var joined: UIImage?
+    @State private var art = Art()
+    @State private var taking: Art.Step?
+    @State private var picking = false
+    @State private var picked: PhotosPickerItem?
+    @State private var told: String?
     @State private var saving = false
 
     /// What the straightened card depends on; the look alone doesn't need it again.
@@ -26,7 +34,7 @@ struct ScanView: View {
         NavigationStack {
             Group {
                 if let binding = Binding($scan) {
-                    if corners { CornerView(photo: photo, quad: binding.quad).padding() } else { look(binding) }
+                    if corners { CornerView(photo: joined ?? photo, quad: binding.quad).padding() } else { look(binding) }
                 } else {
                     GemWait(words: "Finding the card").frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -42,6 +50,14 @@ struct ScanView: View {
             }
         }
         .interactiveDismissDisabled()
+        .fullScreenCover(item: $taking) { step in Camera { p in taking = nil; if let p { Task { await add(p, step) } } }.ignoresSafeArea() }
+        .photosPicker(isPresented: $picking, selection: $picked, matching: .images)
+        .onChange(of: picked) { _, item in
+            guard let item, let step = art.step else { return }
+            picked = nil
+            Task { if let d = try? await item.loadTransferable(type: Data.self), let p = UIImage(data: d) { await add(p, step) } else { told = "That photo couldn't be opened." } }
+        }
+        .alert(told ?? "", isPresented: Binding { told != nil } set: { if !$0 { told = nil } }) {}
         .task { await open() }
         .task(id: scan) { await redraw() }
     }
@@ -65,6 +81,13 @@ struct ScanView: View {
                     LabeledContent("Color") { Slider(value: s.colour, in: -1...1).accessibilityLabel("Color") }
                 }
                 Section {
+                    artButton(.shine, art.shots.count < 2 ? "Take out shine" : "Take out more shine", "sparkles")
+                    artButton(.blank, s.wrappedValue.evened ? "Even the light again" : "Even the light", "sun.max")
+                } header: { Text("For paintings, foil and gems") } footer: {
+                    Text("Shine: take the card again from a little to one side. Light: put a blank white sheet where the card is and take that, from the same place.")
+                }
+                .disabled(art.busy || clean == nil)
+                Section {
                     Picker("Card size", selection: s.size) { ForEach(CardSize.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
                     Button("Turn it", systemImage: "rotate.right") { s.wrappedValue.turn = (s.wrappedValue.turn + 1) % 4 }
                     Button("Fix the corners", systemImage: "crop") { corners = true }
@@ -72,6 +95,38 @@ struct ScanView: View {
             }
             .frame(height: 330)
         }
+    }
+
+    private func artButton(_ step: Art.Step, _ title: String, _ icon: String) -> some View {
+        Menu {
+            if Camera.ready { Button("Take a photo", systemImage: "camera") { taking = step } }
+            Button("Choose a photo", systemImage: "photo") { art.step = step; picking = true }
+        } label: {
+            HStack { Label(title, systemImage: icon); Spacer(); if art.busy, art.step == step { GemWait() } }
+        }
+    }
+
+    /// Joins another photo to this one: the same card again, or a blank sheet in its place.
+    private func add(_ photo: UIImage, _ step: Art.Step) async {
+        guard let first = pixels, let s = scan, !art.busy else { return }
+        art.busy = true
+        art.step = step
+        defer { art.busy = false }
+        let before = art
+        let made = await Studio.off { () -> (Art, Pixels)? in
+            var work = before
+            return work.join(photo, to: first, s, step) ? work.result.map { (work, $0) } : nil
+        }
+        guard let (now, result) = made else { told = "The card couldn't be found in that photo. Keep all four corners in view."; return }
+        art = now
+        // what was put together is the photo from here on, the card filling it
+        joined = result.image
+        pixels = result
+        flat = nil
+        guard var s = scan else { return }
+        s.quad = Art.whole
+        s.evened = now.blank != nil || s.evened
+        scan = s
     }
 
     private func open() async {
@@ -125,9 +180,49 @@ struct ScanView: View {
         Task {
             // chosen on a quick picture, kept in full detail
             let full = await Studio.off { Studio.clean(Studio.straighten(pixels, scan, full: true), scan) }
-            await library.keep(c, side, photo: photo, clean: full)
+            await library.keep(c, side, photo: joined ?? photo, clean: full)
             done(c.id)
         }
+    }
+}
+
+/// Several photos of one card, put together: see CardKit's Art.swift for how.
+struct Art: Sendable {
+    enum Step: String, Identifiable, Sendable { case shine, blank; var id: String { rawValue } }
+    /// The card filling its photo, just past the hair's breadth that straightening trims.
+    static let whole = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)].map { Point(($0.0 - 0.0075) / 0.985, ($0.1 - 0.0075) / 0.985) }
+
+    private var quad: [Point] = []
+    private var size = CardSize.threeByFive
+    private var upright = false
+    private var long = 0
+    /// The card straightened from each photo, the first one first.
+    private(set) var shots: [Pixels] = []
+    private(set) var blank: Pixels?
+    private(set) var result: Pixels?
+    var busy = false
+    var step: Step?
+
+    /// False when the card can't be found in the new photo.
+    mutating func join(_ photo: UIImage, to first: Pixels, _ s: Scanned, _ step: Step) -> Bool {
+        if shots.isEmpty {
+            quad = s.quad
+            size = s.size
+            upright = s.upright
+            long = Scan.fullLong(quad, width: first.width, height: first.height)
+            shots = [Scan.straighten(first, quad, size: size, long: long, upright: upright)]
+        }
+        guard let p = Pixels(photo, long: Studio.photoLong) else { return false }
+        switch step {
+        case .shine:
+            guard let found = Scan.detect(p) else { return false }
+            shots.append(Scan.straighten(p, found.quad, size: size, long: long, upright: upright))
+        case .blank: blank = Scan.straighten(p, quad, size: size, long: long, upright: upright)
+        }
+        var out = Scan.withoutShine(shots)
+        if let blank { out = Scan.evened(out, by: blank) }
+        result = out
+        return true
     }
 }
 

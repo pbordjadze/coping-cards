@@ -125,9 +125,12 @@ extension Scan {
         return lit.share >= 0.22 && c > (warm ? 0.36 : 0.13) ? .own : .white
     }
 
-    /// bright and colour: -1...1
-    public static func clean(_ img: Pixels, look: Look = .clean, paper: Paper = .white, bright: Double = 0, colour: Double = 0) -> Cleaned {
-        let W = img.width, H = img.height, n = W * H, lit = paperLight(img), w = lit.bg[0].w, h = lit.bg[0].h
+    /// For a card whose light was evened with a blank sheet: there is nothing left to measure or guess.
+    private static var even: PaperLight { PaperLight(bg: [Plane](repeating: Plane(8, 8, fill: 0.98), count: 3), paper: Tint(0.98, 0.98, 0.98), share: 1) }
+
+    /// bright and colour: -1...1. `evened` says a blank sheet already did the light.
+    public static func clean(_ img: Pixels, look: Look = .clean, paper: Paper = .white, bright: Double = 0, colour: Double = 0, evened: Bool = false) -> Cleaned {
+        let W = img.width, H = img.height, n = W * H, lit = evened ? even : paperLight(img), w = lit.bg[0].w, h = lit.bg[0].h
         /* The paper's own colour, for a card that keeps it: put back while evening the light rather than at the end,
            so a white strip on blue paper stays white. Scaled to leave room for what is brighter than the paper. */
         var own: [Float] = [1, 1, 1]

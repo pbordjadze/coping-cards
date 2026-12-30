@@ -288,9 +288,27 @@ extension Scan {
         var out = Pixels(width: w, height: h)
         img.data.withUnsafeBufferPointer { data in
             out.data.withUnsafeMutableBufferPointer { out in
+                @inline(__always) func at(_ x: Int, _ y: Int) -> SIMD4<Float> {
+                    let i = (clamp(y, 0, H - 1) * W + clamp(x, 0, W - 1)) * 4
+                    return SIMD4(Float(data[i]), Float(data[i + 1]), Float(data[i + 2]), 255)
+                }
+                // Catmull-Rom, which keeps a pen line's edge where a straight blend would soften it
+                @inline(__always) func curve(_ a: SIMD4<Float>, _ b: SIMD4<Float>, _ c: SIMD4<Float>, _ d: SIMD4<Float>, _ t: Float) -> SIMD4<Float> {
+                    let p = c - a, q = 2 * a - 5 * b + 4 * c - d, r = 3 * (b - c) + d - a
+                    return b + 0.5 * t * (p + t * (q + t * r))
+                }
                 for y in 0..<h {
                     for x in 0..<w {
                         var s = SIMD4<Float>(repeating: 0)
+                        if ss == 1 {
+                            let u = Double(x) + 0.5, v = Double(y) + 0.5, z = M[6] * u + M[7] * v + 1
+                            let X = (M[0] * u + M[1] * v + M[2]) / z - 0.5, Y = (M[3] * u + M[4] * v + M[5]) / z - 0.5, xi = Int(X.rounded(.down)), yi = Int(Y.rounded(.down)), fx = Float(X - Double(xi)), fy = Float(Y - Double(yi))
+                            @inline(__always) func row(_ v: Int) -> SIMD4<Float> { curve(at(xi - 1, v), at(xi, v), at(xi + 1, v), at(xi + 2, v), fx) }
+                            s = curve(row(yi - 1), row(yi), row(yi + 1), row(yi + 2), fy)
+                            let o = (y * w + x) * 4
+                            for j in 0..<4 { out[o + j] = UInt8(clamp(s[j] + 0.5, 0, 255)) }
+                            continue
+                        }
                         for sy in 0..<ss {
                             for sx in 0..<ss {
                                 let u = Double(x) + (Double(sx) + 0.5) / Double(ss), v = Double(y) + (Double(sy) + 0.5) / Double(ss)

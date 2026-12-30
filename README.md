@@ -1,16 +1,23 @@
 # Coping Cards
 
-One iPhone app: photograph a hand-decorated index card, get a clean picture of it, share it, print it
-with a QR code, and dress the phone in it (wallpapers and real widgets). The scanning and drawing happen
-on the phone; a card leaves it only when it is shared or put online for its QR code.
+One iPhone app for therapists who make things by hand. Scan a card into a clean, true picture; type a handout or
+worksheet on the page it will be; put a set together for a client; send it, print it, or dress a phone in it
+(wallpapers and real widgets). Everything happens on the phone; a thing leaves it only when it is shared, or put
+online for its QR code.
 
-- `CardKit/`: everything done to pixels, in plain Swift with no Apple framework, so it builds and is
-  looked at on Linux. `Detect`, `Clean`, `Flatten` are the web scanner's `scan.js` step for step
-  (`compare.sh` in the painting-company copy measures the two against each other); `Ruled` takes printed lines off;
-  `Pieces` lifts tape, gems, stickers and lettering off a card; `Decorate` lays them out.
-  `cardtool scan|lift|dress` and `sheet.py` show the results as pictures.
-- `App/`: the screens. `Shared/`: what a card is and where it is kept (an app group). `Widgets/`: the
-  Home Screen widget and the Lock Screen one. The app draws every widget's picture ahead of time.
+- `CardKit/`: everything done to pixels, in plain Swift with no Apple framework, so it builds and is looked at on
+  Linux. `Detect` finds the card, `Clean` evens the light and keeps coloured paper its colour, `Flatten` is the flat
+  look, `Ruled` takes printed lines off, `Art` joins several photos (shine moves, paint doesn't; a blank sheet shows
+  the light), `Pieces` lifts tape, gems, stickers and lettering, `Decorate` lays them out.
+  `cardtool scan|art|lift|dress` and `sheet.py` show the results as pictures; `arttest.py` measures `Art` against the truth.
+- `App/`: the screens. `Theme` and `Craft` are the look (iOS's own controls, New York titles, tape and gems);
+  `Handout` is what a page holds, `Templates` the starting points, `HandoutPage` the one view that is typed into,
+  printed and sent, `ClientsView` the sets.
+- `Shared/`: what a card is and where it is kept (an app group). `Widgets/`: the Home Screen widget and the Lock
+  Screen one. The app draws every widget's picture ahead of time.
+- Handouts and clients stay in the app's own folder, unreadable while the phone is locked, and a client's name is
+  never on what is sent. People's own photos never go in this repository; `Sample.jpg` is made up.
+- `tools/icon.py` draws the icon.
 - `App/Online.swift` puts cards at paulbordjadze.com/cards, with the password from that site.
 - `project.yml` makes the Xcode project: `xcodegen generate`, then open `CopingCards.xcodeproj`.
 - `.github/workflows/app.yml`: a push builds, tests and pictures every screen in the simulator. Run workflow with

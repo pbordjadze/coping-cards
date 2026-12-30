@@ -127,6 +127,11 @@ struct ShelfView: View {
                     Button("Duplicate", systemImage: "plus.square.on.square") {
                         var copy = h
                         copy.id = UUID()
+                        for i in copy.blocks.indices {
+                            let old = copy.blocks[i].id
+                            copy.blocks[i].id = UUID()
+                            Papers.copyPicture(old, copy.blocks[i].id)
+                        }
                         copy.title = h.title.isEmpty ? "" : "\(h.title) copy"
                         copy.made = .now
                         library.keep(copy)
@@ -168,13 +173,13 @@ struct HandoutTile: View {
     @Environment(Library.self) private var library
     var handout: Handout
     @State private var image: UIImage?
-    private struct Look: Equatable { var handout: Handout; var trims: Int }
+    private struct Look: Equatable { var handout: Handout; var trims: Int; var pictures: Int }
 
     var body: some View {
         Tile(title: handout.name) {
             Color.white.overlay(alignment: .top) { if let image { Image(uiImage: image).resizable().scaledToFit() } }
         }
-        .task(id: Look(handout: handout, trims: library.trims)) { image = Press.picture(handout, scale: 1.5) }
+        .task(id: Look(handout: handout, trims: library.trims, pictures: library.pictures)) { image = Press.picture(handout, scale: 1.5) }
     }
 }
 

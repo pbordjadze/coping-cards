@@ -12,6 +12,8 @@ struct Scanned: Codable, Equatable {
     var bright = 0.0
     var colour = 0.0
     var unruled = false
+    /// A blank sheet already took the light and shadows out.
+    var evened = false
 }
 
 struct SavedCard: Codable, Identifiable, Equatable {

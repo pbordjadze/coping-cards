@@ -23,7 +23,7 @@ struct Handout: Codable, Identifiable, Equatable {
 struct Block: Codable, Identifiable, Equatable {
     enum Kind: String, Codable, CaseIterable {
         case heading = "Heading", words = "Text", bullets = "List", checks = "Checklist"
-        case lines = "Lines to write on", scale = "0 to 10 scale", table = "Table", card = "Card"
+        case lines = "Lines to write on", scale = "0 to 10 scale", table = "Table", card = "Card", picture = "Picture", drawing = "Drawing"
         var icon: String {
             switch self {
             case .heading: "textformat.size"
@@ -34,10 +34,14 @@ struct Block: Codable, Identifiable, Equatable {
             case .scale: "slider.horizontal.below.rectangle"
             case .table: "tablecells"
             case .card: "rectangle.portrait.on.rectangle.portrait"
+            case .picture: "photo"
+            case .drawing: "pencil.and.scribble"
             }
         }
         /// Whether it has rows a person can add to.
         var hasRows: Bool { self == .lines || self == .table }
+        /// Whether it is a picture, which can be made smaller.
+        var isPicture: Bool { self == .card || self == .picture || self == .drawing }
     }
 
     var id = UUID()
@@ -49,6 +53,10 @@ struct Block: Codable, Identifiable, Equatable {
     /// Lines to write on, or empty rows in a table.
     var rows = 0
     var card: UUID?
+    /// How much of the page's width a picture takes.
+    var width = Width.large
+
+    enum Width: Double, Codable, CaseIterable { case small = 0.34, medium = 0.6, large = 1 }
 
     static func blank(_ kind: Kind) -> Block {
         switch kind {
@@ -56,7 +64,7 @@ struct Block: Codable, Identifiable, Equatable {
         case .lines: Block(kind: kind, rows: 3)
         case .scale: Block(kind: kind, items: ["Not at all", "Completely"])
         case .table: Block(kind: kind, items: ["", ""], rows: 3)
-        case .heading, .words, .card: Block(kind: kind)
+        case .heading, .words, .card, .picture, .drawing: Block(kind: kind)
         }
     }
 }
@@ -77,6 +85,28 @@ struct Client: Codable, Identifiable, Equatable {
     /// What was read, or wasn't there yet. Anything else is never written over.
     private static var opened: Set<String> = []
     private struct Locked: LocalizedError { var errorDescription: String? { "Unlock the iPhone, then open the app again." } }
+
+    /// A block's picture, its clear parts kept: art made in another app usually comes as a PNG with no background.
+    static func picture(_ block: UUID) -> URL { folder.appending(path: "\(block.uuidString).png") }
+    /// The strokes behind a drawing, so it can be drawn on again.
+    static func strokes(_ block: UUID) -> URL { folder.appending(path: "\(block.uuidString).drawing") }
+    private static let folder: URL = {
+        let at = URL.applicationSupportDirectory.appending(path: "Pictures", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: at, withIntermediateDirectories: true)
+        return at
+    }()
+
+    static func copyPicture(_ from: UUID, _ to: UUID) {
+        for f in [picture, strokes] { try? FileManager.default.copyItem(at: f(from), to: f(to)) }
+    }
+
+    /// Lets go of pictures no handout has any more.
+    static func tidy(_ handouts: [Handout]) {
+        let used = Set(handouts.flatMap(\.blocks).map(\.id.uuidString))
+        for f in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where !used.contains(f.deletingPathExtension().lastPathComponent) {
+            try? FileManager.default.removeItem(at: f)
+        }
+    }
 
     private static func file(_ name: String) -> URL { URL.applicationSupportDirectory.appending(path: "\(name).json") }
 
