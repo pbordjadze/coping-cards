@@ -196,6 +196,40 @@ public struct Kit: Sendable {
         return c.out
     }
 
+    // MARK: Handouts
+
+    /// A trim for the top of a page, clear where there is nothing; nil when the card has no rows or patterns.
+    public func trim(width: Int) -> Pixels? {
+        let w = Double(width)
+        if let t = textures.first {
+            var c = Canvas(width, Int(w * 0.075))
+            c.band(t.image, x: w / 2, y: c.h / 2, width: w, height: c.h, tall: c.h)
+            return c.out
+        }
+        if let r = strips.first {
+            var c = Canvas(width, Int(w * 0.035))
+            c.band(r.image, x: w / 2, y: c.h / 2, width: w, height: c.h, tall: c.h)
+            return c.out
+        }
+        guard let r = beads.first else { return nil }
+        let tall = w * Double(r.image.height) / Double(r.image.width)
+        var c = Canvas(width, Int(min(tall, w * 0.09).rounded(.up)))
+        c.draw(r.image, x: w / 2, y: c.h / 2, width: w * min(1, c.h / tall))
+        return c.out
+    }
+
+    /// The card's largest picture, to sit beside a title.
+    public var emblem: Pixels? { stickers.first?.image }
+
+    /// The card's strongest colour, dark enough to read as lettering on white (WCAG's 4.5 to 1).
+    public var accent: Tint? {
+        func strength(_ c: Tint) -> Float { max(c.r, c.g, c.b) - min(c.r, c.g, c.b) }
+        func linear(_ v: Float) -> Float { v <= 0.04045 ? v / 12.92 : powf((v + 0.055) / 1.055, 2.4) }
+        guard var c = lifted.colours.max(by: { strength($0) < strength($1) }), strength(c) > 0.15 else { return nil }
+        while 1.05 / (0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b) + 0.05) < 4.6 { c = Tint(c.r * 0.96, c.g * 0.96, c.b * 0.96) }
+        return c
+    }
+
     // MARK: Laying out
 
     /// Lettering and beads in the order they come on the card.

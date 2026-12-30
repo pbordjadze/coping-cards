@@ -31,7 +31,7 @@ struct ScanView: View {
                     ProgressView("Finding the card…").frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Theme.paper)
             .navigationTitle(corners ? "Drag the corners" : side == .front ? "How it looks" : "Back of the card")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

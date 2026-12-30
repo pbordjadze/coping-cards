@@ -28,7 +28,7 @@ struct DecorateView: View {
             }
             .padding()
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Theme.paper)
         .navigationTitle("Decorate your phone")
         .navigationBarTitleDisplayMode(.inline)
         .task { await open() }
@@ -66,7 +66,7 @@ struct DecorateView: View {
     private var save: some View {
         VStack(alignment: .leading, spacing: 10) {
             Button { Task { await saveWallpapers() } } label: { Label("Save both wallpapers", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).controlSize(.large).disabled(saving || lock == nil)
+                .buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large).disabled(saving || lock == nil)
             if let told { Text(told).font(.callout) }
             Text("Then, in Photos, open one and tap Share, Use as Wallpaper. iPhone asks you to do this part yourself.").font(.footnote).foregroundStyle(.secondary)
         }
@@ -74,7 +74,7 @@ struct DecorateView: View {
 
     private var widgetPart: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Widgets").font(.title2.bold())
+            Text("Widgets").font(.display(.title2))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 14) {
                     ForEach(widgets, id: \.face) { w in
@@ -90,7 +90,7 @@ struct DecorateView: View {
 
     private func pieces(_ kit: Kit) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Pieces").font(.title2.bold())
+            Text("Pieces").font(.display(.title2))
             Text("Tap one to leave it out.").font(.footnote).foregroundStyle(.secondary)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
                 ForEach(Array(kit.lifted.all.enumerated()), id: \.offset) { i, piece in

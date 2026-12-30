@@ -44,13 +44,27 @@ enum Studio {
                 if kit.faces.contains(face) { try? kit.widget(face, shape, card.style).image.pngData()?.write(to: at, options: .atomic) } else { try? FileManager.default.removeItem(at: at) }
             }
         }
+        // what a handout borrows from the card
+        keep(kit.trim(width: 1600)?.image.pngData(), at: Shelf.trim(card.id))
+        keep(kit.emblem?.image.pngData(), at: Shelf.emblem(card.id))
+        keep(kit.accent.flatMap { try? JSONEncoder().encode($0) }, at: Shelf.accent(card.id))
         if let lock = kit.lockWidget() { try? lock.image.pngData()?.write(to: Shelf.lockWidget(card.id), options: .atomic) } else { try? FileManager.default.removeItem(at: Shelf.lockWidget(card.id)) }
+    }
+}
+
+extension Studio {
+    private static func keep(_ data: Data?, at url: URL) {
+        if let data { try? data.write(to: url, options: .atomic) } else { try? FileManager.default.removeItem(at: url) }
     }
 }
 
 @MainActor @Observable
 final class Library {
     private(set) var cards = Shelf.cards()
+    private(set) var handouts: [Handout] = Papers.read("handouts")
+    private(set) var clients: [Client] = Papers.read("clients")
+    /// Goes up when a card's trim has been drawn again, for the handouts that wear it.
+    private(set) var trims = 0
     var problem: String?
     /// The latest drawing asked for each card, so an older one can't land on top of it.
     private var drawing: [UUID: Task<Void, Never>] = [:]
@@ -90,6 +104,7 @@ final class Library {
             // changed again meanwhile: the later one draws
             guard self?[card.id]?.changed == card.changed else { return }
             await Studio.off { if let kit = Studio.kit(card) { Studio.drawWidgets(kit, card) } }
+            self?.trims += 1
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
@@ -105,6 +120,69 @@ final class Library {
         drawing[card.id] = nil
         Shelf.delete(card.id)
         cards.removeAll { $0.id == card.id }
+        for i in handouts.indices {
+            handouts[i].blocks.removeAll { $0.card == card.id }
+            if handouts[i].dress == card.id { handouts[i].dress = nil }
+        }
+        for i in clients.indices { clients[i].pages.removeAll { $0 == .card(card.id) } }
+        write()
         WidgetCenter.shared.reloadAllTimelines()
     }
+
+    // MARK: Handouts and clients
+
+    func handout(_ id: UUID) -> Handout? { handouts.first { $0.id == id } }
+    func client(_ id: UUID) -> Client? { clients.first { $0.id == id } }
+
+    func keep(_ handout: Handout) {
+        var handout = handout
+        handout.changed = .now
+        if let i = handouts.firstIndex(where: { $0.id == handout.id }) { handouts[i] = handout } else { handouts.insert(handout, at: 0) }
+        write()
+    }
+
+    func keep(_ client: Client) {
+        if let i = clients.firstIndex(where: { $0.id == client.id }) { clients[i] = client } else { clients.append(client) }
+        clients.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        write()
+    }
+
+    func delete(_ handout: Handout) {
+        handouts.removeAll { $0.id == handout.id }
+        for i in clients.indices { clients[i].pages.removeAll { $0 == .handout(handout.id) } }
+        write()
+    }
+
+    func delete(_ client: Client) {
+        clients.removeAll { $0.id == client.id }
+        write()
+    }
+
+    private func write() {
+        do {
+            try Papers.write(handouts, "handouts")
+            try Papers.write(clients, "clients")
+        } catch { problem = "That couldn't be saved. \(error.localizedDescription)" }
+    }
+
+    #if DEBUG
+    /// Turns true once the made-up things for the tests' pictures are in.
+    private(set) var filled = false
+
+    /// The tests' pictures (`-show <screen>`) start with a sample card, a handout in its trim, and a client.
+    func fillForPictures() async {
+        guard UserDefaults.standard.string(forKey: "show") != nil, !filled else { return }
+        if UserDefaults.standard.string(forKey: "show") == "empty" { return }
+        if cards.isEmpty, let sample = NewScan.sample, let photo = Pixels(sample.photo, long: 3000) {
+            let (s, clean) = await Studio.off { let s = Studio.find(photo).scan; return (s, Studio.clean(Studio.straighten(photo, s), s)) }
+            let card = SavedCard(name: "Box breathing", front: s)
+            await keep(card, .front, photo: sample.photo, clean: clean)
+            await drawing[card.id]?.value
+            for t in [Template.senses, .hardDay, .thoughts] { var h = t.handout; if t != .hardDay { h.dress = card.id }; keep(h) }
+            keep(Client(name: "J.", pages: [.card(card.id)] + handouts.prefix(2).map { .handout($0.id) }))
+            keep(Client(name: "Sunflower", pages: [.card(card.id)]))
+        }
+        filled = true
+    }
+    #endif
 }

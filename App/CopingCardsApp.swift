@@ -3,11 +3,33 @@ import SwiftUI
 @main
 struct CopingCardsApp: App {
     @State private var library = Library()
+    init() { Theme.styleTitles() }
     var body: some Scene {
         WindowGroup {
-            ShelfView()
+            HomeView()
                 .environment(library)
-                .tint(Color(red: 0.36, green: 0.27, blue: 0.62))
+                .tint(Theme.accent)
         }
+    }
+}
+
+/// The app's two places: what you've made, and who it's for.
+struct HomeView: View {
+    @Environment(Library.self) private var library
+    @State private var place = UserDefaults.standard.string(forKey: "show")?.hasPrefix("client") == true ? Place.clients : .library
+
+    private enum Place: Hashable { case library, clients }
+
+    var body: some View {
+        @Bindable var library = library
+        TabView(selection: $place) {
+            Tab("Library", systemImage: "square.grid.2x2", value: Place.library) { ShelfView() }
+            Tab("Clients", systemImage: "person.2", value: Place.clients) { ClientsView() }
+        }
+        .onOpenURL { _ in place = .library }
+        .alert("Something went wrong", isPresented: Binding { library.problem != nil } set: { if !$0 { library.problem = nil } }) {} message: { Text(library.problem ?? "") }
+        #if DEBUG
+        .task { await library.fillForPictures() }
+        #endif
     }
 }

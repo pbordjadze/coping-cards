@@ -1,0 +1,310 @@
+import CardKit
+import SwiftUI
+
+/// What a handout wears: its lettering, and what it borrowed from a card.
+struct Dress {
+    var letters = Handout.Letters.serif
+    /// The size of its plain text, in points.
+    var size: CGFloat = 13
+    var accent = Color(red: 0.36, green: 0.27, blue: 0.59)
+    var trim: UIImage?
+    var emblem: UIImage?
+
+    @MainActor init(_ h: Handout, on page: Medium) {
+        letters = h.letters
+        size = (page == .paper ? 13 : 17) * (h.large ? 1.35 : 1)
+        guard let id = h.dress else { return }
+        trim = UIImage(contentsOfFile: Shelf.trim(id).path)
+        emblem = UIImage(contentsOfFile: Shelf.emblem(id).path)
+        if let data = try? Data(contentsOf: Shelf.accent(id)), let c = try? JSONDecoder().decode(Tint.self, from: data) { accent = c.color }
+    }
+
+    func font(_ k: CGFloat = 1, _ weight: Font.Weight = .regular) -> Font {
+        .system(size: size * k, weight: weight, design: letters == .serif ? .serif : letters == .rounded ? .rounded : .default)
+    }
+}
+
+/// Where a page is read: on paper, or on a phone, where a wide table can't be.
+enum Medium { case paper, phone }
+
+/// Words on a page, typed in place when the page is being made.
+struct Words: View {
+    @Binding var text: String
+    var hint: String
+    var editing: Bool
+    var body: some View {
+        if editing {
+            TextField(hint, text: $text, prompt: Text(hint).foregroundStyle(.black.opacity(0.35)), axis: .vertical)
+        } else { Text(text).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true) }
+    }
+}
+
+/// The top of a handout.
+struct PageTop: View {
+    @Binding var title: String
+    var dress: Dress
+    var editing = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: dress.size) {
+            if let trim = dress.trim { Image(uiImage: trim).resizable().scaledToFit().accessibilityHidden(true) }
+            HStack(alignment: .center, spacing: dress.size) {
+                Words(text: $title, hint: "Title", editing: editing).font(dress.font(2, .bold)).foregroundStyle(dress.accent).accessibilityAddTraits(.isHeader)
+                if let emblem = dress.emblem { Image(uiImage: emblem).resizable().scaledToFit().frame(width: dress.size * 5, height: dress.size * 5).accessibilityHidden(true) }
+            }
+        }
+        .foregroundStyle(.black)
+    }
+}
+
+/// One block as it looks on the page. The same view is typed into, printed and sent.
+struct BlockView: View {
+    @Binding var block: Block
+    var dress: Dress
+    var medium = Medium.phone
+    var editing = false
+    @FocusState private var item: Int?
+
+    private let pale = Color.black.opacity(0.35)
+
+    var body: some View {
+        Group {
+            switch block.kind {
+            case .heading: words("Heading").font(dress.font(1.3, .semibold)).foregroundStyle(dress.accent).accessibilityAddTraits(.isHeader)
+            case .words: words("Text").font(dress.font()).lineSpacing(dress.size * 0.25)
+            case .bullets, .checks: list
+            case .lines:
+                VStack(alignment: .leading, spacing: 0) {
+                    question
+                    ForEach(0..<max(1, block.rows), id: \.self) { _ in rule.frame(height: dress.size * 2.1, alignment: .bottom) }
+                }
+            case .scale: scale
+            case .table: if medium == .phone && block.items.count > 2 { boxes } else { table }
+            case .card:
+                if let id = block.card, let picture = UIImage(contentsOfFile: Shelf.clean(id, .front).path) {
+                    Image(uiImage: picture).resizable().scaledToFit().clipShape(.rect(cornerRadius: 8))
+                        .frame(maxWidth: .infinity, maxHeight: medium == .paper ? 260 : 300)
+                }
+            }
+        }
+        .foregroundStyle(.black)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func words(_ hint: String) -> some View { Words(text: $block.text, hint: hint, editing: editing) }
+    private var rule: some View { Rectangle().fill(pale).frame(height: 0.75) }
+    @ViewBuilder private var question: some View {
+        if editing || !block.text.isEmpty { words("What to ask").font(dress.font(1, .semibold)) }
+    }
+
+    /// An item by its place, safe while the list is changing under it.
+    private func at(_ i: Int) -> Binding<String> {
+        Binding { i < block.items.count ? block.items[i] : "" } set: { if i < block.items.count { block.items[i] = $0 } }
+    }
+
+    private var list: some View {
+        VStack(alignment: .leading, spacing: dress.size * 0.6) {
+            ForEach(block.items.indices, id: \.self) { i in
+                if editing || block.kind == .checks || !block.items[i].isEmpty {
+                    HStack(alignment: .firstTextBaseline, spacing: dress.size * 0.7) {
+                        if block.kind == .checks {
+                            RoundedRectangle(cornerRadius: 3).stroke(dress.accent, lineWidth: 1.2).frame(width: dress.size, height: dress.size).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+                        } else {
+                            Circle().fill(dress.accent).frame(width: dress.size * 0.38, height: dress.size * 0.38).alignmentGuide(.firstTextBaseline) { $0[.bottom] + dress.size * 0.14 }
+                        }
+                        if !editing, block.items[i].isEmpty { rule } else {
+                            Words(text: at(i), hint: "Item", editing: editing).font(dress.font()).focused($item, equals: i)
+                                .onChange(of: at(i).wrappedValue) { _, new in split(i, new) }
+                        }
+                    }
+                }
+            }
+        }
+        .onChange(of: item) { _, now in
+            // items left empty go when the list is left, but a checklist may keep blanks to fill in
+            if now == nil, block.kind == .bullets, block.items.contains(where: { !$0.isEmpty }) { block.items.removeAll { $0.isEmpty } }
+        }
+    }
+
+    /// Return makes the next item, and a pasted list becomes one.
+    private func split(_ i: Int, _ new: String) {
+        guard new.contains("\n"), i < block.items.count else { return }
+        let parts = new.components(separatedBy: "\n")
+        if parts.count == 2, parts.allSatisfy(\.isEmpty) { block.items[i] = ""; item = nil; return }
+        block.items.replaceSubrange(i...i, with: parts)
+        Task { item = i + parts.count - 1 }
+    }
+
+    private var scale: some View {
+        VStack(alignment: .leading, spacing: dress.size * 0.6) {
+            question
+            HStack(spacing: 0) {
+                ForEach(0..<11, id: \.self) { n in
+                    Text("\(n)").font(dress.font(0.85, .medium)).minimumScaleFactor(0.6).lineLimit(1)
+                        .frame(maxWidth: .infinity).aspectRatio(1, contentMode: .fit).frame(maxHeight: dress.size * 2.2)
+                        .overlay { Circle().stroke(dress.accent, lineWidth: 1).padding(1.5) }
+                }
+            }
+            .accessibilityElement(children: .ignore).accessibilityLabel("0 to 10")
+            HStack(alignment: .top) {
+                Words(text: at(0), hint: "Low end", editing: editing)
+                Words(text: at(1), hint: "High end", editing: editing).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .font(dress.font(0.85)).foregroundStyle(.black.opacity(0.65))
+        }
+    }
+
+    private var table: some View {
+        VStack(spacing: 0) {
+            ForEach(0...max(1, block.rows), id: \.self) { row in
+                HStack(spacing: 0) {
+                    ForEach(block.items.indices, id: \.self) { i in
+                        if i > 0 { Rectangle().fill(pale).frame(width: 0.75) }
+                        Group {
+                            if row == 0 { Words(text: at(i), hint: "Heading", editing: editing).font(dress.font(0.95, .semibold)).padding(dress.size * 0.6) } else { Color.clear.frame(height: dress.size * 2.8) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .background(row == 0 ? dress.accent.opacity(0.1) : .clear)
+                if row < max(1, block.rows) { rule }
+            }
+        }
+        .clipShape(.rect(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).stroke(pale, lineWidth: 0.75) }
+    }
+
+    /// A wide table on a narrow phone: one box under each heading.
+    private var boxes: some View {
+        VStack(alignment: .leading, spacing: dress.size) {
+            ForEach(block.items.indices, id: \.self) { i in
+                VStack(alignment: .leading, spacing: dress.size * 0.4) {
+                    Words(text: at(i), hint: "Heading", editing: editing).font(dress.font(0.95, .semibold))
+                    RoundedRectangle(cornerRadius: 8).stroke(pale, lineWidth: 0.75).frame(height: dress.size * 1.5 * CGFloat(max(2, block.rows)))
+                }
+            }
+        }
+    }
+}
+
+/// Handouts as files: a printable PDF, and one tall picture that reads well on a phone.
+@MainActor enum Press {
+    static var paper: CGSize { Locale.current.measurementSystem == .us || Locale.current.region == "CA" ? CGSize(width: 612, height: 792) : CGSize(width: 595, height: 842) }
+    private static let margin: CGFloat = 54
+    static let footKey = "foot"
+
+    private static func parts(_ h: Handout, _ dress: Dress, _ medium: Medium) -> [(block: Block?, view: AnyView)] {
+        [(nil, AnyView(PageTop(title: .constant(h.title), dress: dress)))] + h.blocks.filter { !($0.kind == .words || $0.kind == .heading) || !$0.text.isEmpty }.flatMap { b -> [(Block?, AnyView)] in
+            // a long text may run over the page between its paragraphs
+            let pieces = b.kind == .words ? b.text.components(separatedBy: "\n").filter { !$0.isEmpty }.map { t in var c = b; c.text = t; return c } : [b]
+            return pieces.map { ($0, AnyView(BlockView(block: .constant($0), dress: dress, medium: medium))) }
+        }
+    }
+
+    /// Draws a handout's pages into a PDF.
+    static func print(_ h: Handout, into c: CGContext) {
+        let dress = Dress(h, on: .paper), page = paper, wide = page.width - 2 * margin
+        let foot = UserDefaults.standard.string(forKey: footKey) ?? ""
+        let bottom = page.height - margin - 18
+        var y = margin, number = 0
+        func open() {
+            c.beginPDFPage(nil)
+            number += 1
+            y = margin
+            let line = [foot, number > 1 ? "\(h.name), page \(number)" : ""].filter { !$0.isEmpty }.joined(separator: "   ")
+            if !line.isEmpty { draw(Text(line).font(dress.font(0.75)).foregroundStyle(.black.opacity(0.6)).frame(width: wide, alignment: .leading), at: page.height - margin + 4, c) }
+        }
+        open()
+        let all = parts(h, dress, .paper).map { p in let r = ImageRenderer(content: p.view.frame(width: wide)); return (p.block, r, size(r)) }
+        for (i, (block, r, s)) in all.enumerated() {
+            let gap = i == 0 ? 0 : block?.kind == .heading ? dress.size * 1.6 : dress.size
+            // a heading never stands alone at the foot of a page
+            let need = s.height + (block?.kind == .heading && i + 1 < all.count ? min(all[i + 1].2.height, 120) + dress.size : 0)
+            if y > margin, y + gap + need > bottom { c.endPDFPage(); open() } else { y += gap }
+            let k = min(1, (bottom - margin) / s.height)
+            r.render { _, paint in
+                c.saveGState()
+                c.translateBy(x: margin, y: page.height - y - s.height * k)
+                c.scaleBy(x: k, y: k)
+                paint(c)
+                c.restoreGState()
+            }
+            y += s.height * k
+        }
+        c.endPDFPage()
+
+        func draw(_ v: some View, at top: CGFloat, _ c: CGContext) {
+            ImageRenderer(content: v).render { s, paint in
+                c.saveGState()
+                c.translateBy(x: margin, y: page.height - top - s.height)
+                paint(c)
+                c.restoreGState()
+            }
+        }
+    }
+
+    private static func size(_ r: ImageRenderer<some View>) -> CGSize {
+        var s = CGSize.zero
+        r.render { size, _ in s = size }
+        return s
+    }
+
+    /// A card on a page of its own.
+    private static func print(_ card: SavedCard, into c: CGContext) {
+        let page = paper, sides: [Side] = card.back == nil ? [.front] : [.front, .back]
+        let room = (page.height - 2 * margin - CGFloat(sides.count - 1) * 24) / CGFloat(sides.count)
+        c.beginPDFPage(nil)
+        for (i, side) in sides.enumerated() {
+            guard let picture = UIImage(contentsOfFile: Shelf.clean(card.id, side).path)?.cgImage else { continue }
+            let k = min((page.width - 2 * margin) / CGFloat(picture.width), room / CGFloat(picture.height)), w = CGFloat(picture.width) * k, h = CGFloat(picture.height) * k
+            c.draw(picture, in: CGRect(x: (page.width - w) / 2, y: page.height - margin - CGFloat(i) * (room + 24) - (room + h) / 2, width: w, height: h))
+        }
+        c.endPDFPage()
+    }
+
+    /// Everything named, in order, as one PDF.
+    static func pdf(_ pages: [Client.Page], named name: String, _ library: Library) -> URL? {
+        let at = file(name, "pdf")
+        var box = CGRect(origin: .zero, size: paper)
+        guard let c = CGContext(at as CFURL, mediaBox: &box, [kCGPDFContextTitle: name] as CFDictionary) else { return nil }
+        for p in pages {
+            switch p {
+            case .card(let id): if let card = library[id] { print(card, into: c) }
+            case .handout(let id): if let h = library.handout(id) { print(h, into: c) }
+            }
+        }
+        c.closePDF()
+        return at
+    }
+
+    /// One tall picture, as wide as a phone.
+    static func picture(_ h: Handout, scale: CGFloat = 3) -> UIImage? {
+        let dress = Dress(h, on: .phone)
+        let r = ImageRenderer(content: VStack(alignment: .leading, spacing: dress.size * 1.2) {
+            ForEach(Array(parts(h, dress, .phone).enumerated()), id: \.offset) { $0.element.view }
+        }.padding(24).frame(width: 390).background(.white))
+        r.scale = scale
+        r.isOpaque = true
+        return r.uiImage
+    }
+
+    /// Pictures of everything named, for a message.
+    static func pictures(_ pages: [Client.Page], _ library: Library) -> [URL] {
+        pages.enumerated().flatMap { i, p -> [URL] in
+            switch p {
+            case .card(let id):
+                guard let card = library[id] else { return [] }
+                return card.back == nil ? [Shelf.clean(id, .front)] : [Shelf.clean(id, .front), Shelf.clean(id, .back)]
+            case .handout(let id):
+                guard let h = library.handout(id), let png = picture(h)?.pngData() else { return [] }
+                let at = file("\(i + 1) \(h.name)", "png")
+                return (try? png.write(to: at, options: .atomic)) == nil ? [] : [at]
+            }
+        }
+    }
+
+    private static func file(_ name: String, _ kind: String) -> URL {
+        let plain = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-").prefix(80)
+        return URL.temporaryDirectory.appending(path: "\(plain.isEmpty ? "Handout" : String(plain)).\(kind)")
+    }
+}

@@ -15,6 +15,9 @@ struct CardView: View {
     @State private var chosen: PhotosPickerItem?
     @State private var deleting = false
     @State private var next: Next?
+    #if DEBUG
+    @State private var shown = false
+    #endif
 
     private enum Next: String, Hashable { case decorate, print }
     private struct Editing: Identifiable { let id = UUID(); var side: Side; var photo: UIImage }
@@ -45,6 +48,8 @@ struct CardView: View {
                 Button("Delete this card", systemImage: "trash", role: .destructive) { deleting = true }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.paper)
         .navigationTitle(card.title)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: Next.self) { n in switch n { case .decorate: DecorateView(id: id); case .print: PrintView(id: id) } }
@@ -62,7 +67,9 @@ struct CardView: View {
         }
         .onAppear {
             name = card.name
-            next = UserDefaults.standard.string(forKey: "show").flatMap(Next.init)
+            #if DEBUG
+            if !shown { shown = true; next = UserDefaults.standard.string(forKey: "show").flatMap(Next.init) }
+            #endif
         }
         .onDisappear { rename() }
     }

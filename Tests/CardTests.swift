@@ -78,4 +78,37 @@ final class CardTests: XCTestCase {
         lock.scale = 3
         try write(lock.uiImage, "widget-lock")
     }
+
+    /// Every template, as the page that prints and the picture that is sent.
+    @MainActor func testEveryTemplateFillsItsPages() throws {
+        for t in Template.allCases {
+            let h = t.handout, data = NSMutableData()
+            var box = CGRect(origin: .zero, size: Press.paper)
+            let c = try XCTUnwrap(CGContext(consumer: XCTUnwrap(CGDataConsumer(data: data)), mediaBox: &box, nil))
+            Press.print(h, into: c)
+            c.closePDF()
+            let pdf = try XCTUnwrap(CGPDFDocument(XCTUnwrap(CGDataProvider(data: data))))
+            XCTAssertEqual(pdf.numberOfPages, 1, h.name)
+            let page = try XCTUnwrap(pdf.page(at: 1))
+            try write(UIGraphicsImageRenderer(bounds: box).image { r in
+                UIColor.white.setFill()
+                r.fill(box)
+                r.cgContext.translateBy(x: 0, y: box.height)
+                r.cgContext.scaleBy(x: 1, y: -1)
+                r.cgContext.drawPDFPage(page)
+            }, "page-\(t.rawValue)")
+            try write(XCTUnwrap(Press.picture(h, scale: 2)), "phone-\(t.rawValue)")
+        }
+    }
+
+    @MainActor func testALongHandoutRunsOntoMorePages() throws {
+        var h = Handout(title: "Long")
+        h.blocks = (0..<30).map { Block(kind: .lines, text: "Question \($0)", rows: 3) }
+        let data = NSMutableData()
+        var box = CGRect(origin: .zero, size: Press.paper)
+        let c = try XCTUnwrap(CGContext(consumer: XCTUnwrap(CGDataConsumer(data: data)), mediaBox: &box, nil))
+        Press.print(h, into: c)
+        c.closePDF()
+        XCTAssertGreaterThan(try XCTUnwrap(CGPDFDocument(XCTUnwrap(CGDataProvider(data: data)))).numberOfPages, 2)
+    }
 }

@@ -2,24 +2,49 @@ import CardKit
 import PhotosUI
 import SwiftUI
 
-/// Every card, and the way to a new one.
+/// Everything made so far, and the way to the next thing.
 struct ShelfView: View {
     @Environment(Library.self) private var library
-    @State private var path: [UUID] = []
+    @Namespace private var zoom
+    @State private var path: [Client.Page] = []
+    @State private var search = ""
     @State private var camera = false
     @State private var choosing = false
+    @State private var templates = false
     @State private var chosen: PhotosPickerItem?
     @State private var scan: NewScan?
+    @State private var deleting: Client.Page?
+
+    private var cards: [SavedCard] { search.isEmpty ? library.cards : library.cards.filter { $0.title.localizedStandardContains(search) } }
+    private var handouts: [Handout] {
+        search.isEmpty ? library.handouts : library.handouts.filter { h in h.name.localizedStandardContains(search) || h.blocks.contains { ([$0.text] + $0.items).contains { $0.localizedStandardContains(search) } } }
+    }
+    private var bare: Bool { library.cards.isEmpty && library.handouts.isEmpty }
 
     var body: some View {
-        @Bindable var library = library
         NavigationStack(path: $path) {
-            Group { if library.cards.isEmpty { empty } else { grid } }
+            Group { if bare { empty } else { grid } }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.paper)
                 .navigationTitle("Coping Cards")
-                .navigationDestination(for: UUID.self) { CardView(id: $0) }
+                .navigationDestination(for: Client.Page.self) { page in
+                    Group {
+                        switch page {
+                        case .card(let id): CardView(id: id)
+                        case .handout(let id): HandoutView(id: id)
+                        }
+                    }
+                    .navigationTransition(.zoom(sourceID: page, in: zoom))
+                }
                 .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Menu("Add a card", systemImage: "plus") { sources }
+                    if !bare {
+                        ToolbarItem(placement: .primaryAction) {
+                            Menu("New", systemImage: "plus") {
+                                if Camera.ready { Button("Scan a card", systemImage: "camera") { camera = true } }
+                                Button("Card from a photo", systemImage: "photo") { choosing = true }
+                                Button("Handout", systemImage: "doc.text") { templates = true }
+                            }
+                        }
                     }
                 }
         }
@@ -32,57 +57,120 @@ struct ShelfView: View {
                 if let data = try? await item.loadTransferable(type: Data.self), let photo = UIImage(data: data) { scan = NewScan(photo: photo) } else { library.problem = "That photo couldn't be opened." }
             }
         }
-        .fullScreenCover(item: $scan) { new in ScanView(photo: new.photo) { id in scan = nil; if let id { path = [id] } } }
-        .alert("Something went wrong", isPresented: Binding { library.problem != nil } set: { if !$0 { library.problem = nil } }) {} message: { Text(library.problem ?? "") }
-        .onOpenURL { url in if let id = UUID(uuidString: url.lastPathComponent), library[id] != nil { path = [id] } }
-        .task { await showForPictures() }
-    }
-
-    @ViewBuilder private var sources: some View {
-        if UIImagePickerController.isSourceTypeAvailable(.camera) { Button("Take a photo", systemImage: "camera") { camera = true } }
-        Button("Choose a photo", systemImage: "photo") { choosing = true }
+        .fullScreenCover(item: $scan) { new in ScanView(photo: new.photo) { id in scan = nil; if let id { path = [.card(id)] } } }
+        .sheet(isPresented: $templates) { TemplatesView { h in templates = false; library.keep(h); path = [.handout(h.id)] } }
+        .onOpenURL { url in if let id = UUID(uuidString: url.lastPathComponent), library[id] != nil { path = [.card(id)] } }
+        #if DEBUG
+        .onChange(of: library.filled) { showForPictures() }
+        #endif
     }
 
     private var empty: some View {
-        ContentUnavailableView {
-            Label("Your cards go here", systemImage: "rectangle.portrait.on.rectangle.portrait.angled")
-        } description: {
-            Text("Lay an index card on a plain, darker surface and take its photo.")
-        } actions: {
-            Button { if UIImagePickerController.isSourceTypeAvailable(.camera) { camera = true } else { choosing = true } } label: { Text("Scan a card").frame(minWidth: 180) }
-                .buttonStyle(.borderedProminent).controlSize(.large)
-            Button("Choose a photo") { choosing = true }
-            Button("Try a sample card") { scan = NewScan.sample }
+        ScrollView {
+            VStack(spacing: 28) {
+                if let sample = NewScan.sample?.photo {
+                    Button { scan = NewScan.sample } label: {
+                        Image(uiImage: sample).resizable().scaledToFit().clipShape(.rect(cornerRadius: Theme.corner, style: .continuous))
+                            .shadow(color: .black.opacity(0.15), radius: 16, y: 8)
+                    }
+                    .buttonStyle(Pressable()).frame(maxWidth: 230).accessibilityLabel("Try a sample card")
+                }
+                VStack(spacing: 10) {
+                    Text("Start with something you made").font(.display(.title))
+                    Text("Photograph a card you drew, or start a handout from a template.").foregroundStyle(Theme.quiet)
+                }
+                .multilineTextAlignment(.center)
+                VStack(spacing: 14) {
+                    Button { if Camera.ready { camera = true } else { choosing = true } } label: { Text("Scan a card").font(.headline).frame(minWidth: 200).padding(.vertical, 4) }
+                        .buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large)
+                    Button("New handout") { templates = true }.buttonStyle(.glass).controlSize(.large)
+                }
+            }
+            .padding(32)
+            .containerRelativeFrame(.horizontal)
         }
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     private var grid: some View {
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 16)], spacing: 20) {
-                ForEach(library.cards) { card in
-                    NavigationLink(value: card.id) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            CardPicture(card: card, side: .front).frame(maxWidth: .infinity, minHeight: 110, maxHeight: 200)
-                            Text(card.title).font(.subheadline.weight(.medium)).lineLimit(1).foregroundStyle(.primary)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
+            VStack(alignment: .leading, spacing: 36) {
+                if !cards.isEmpty { section("Cards") { ForEach(cards) { card in tile(.card(card.id)) { CardTile(card: card) } } } }
+                if !handouts.isEmpty { section("Handouts") { ForEach(handouts) { h in tile(.handout(h.id)) { HandoutTile(handout: h) } } } }
             }
-            .padding()
+            .padding(.horizontal, 20)
+            .padding(.bottom, 40)
         }
-        .background(Color(.systemGroupedBackground))
+        .overlay { if cards.isEmpty, handouts.isEmpty { ContentUnavailableView.search(text: search) } }
+        .searchable(text: $search, prompt: "Search")
+        .animation(.snappy, value: library.cards.map(\.id))
+        .animation(.snappy, value: library.handouts.map(\.id))
     }
 
-    /// The tests' pictures: `-show card|decorate|print|scan` opens there with the sample card.
-    private func showForPictures() async {
-        guard let show = UserDefaults.standard.string(forKey: "show"), let sample = NewScan.sample else { return }
-        if show == "scan" { scan = sample; return }
-        if library.cards.isEmpty, let photo = Pixels(sample.photo, long: 3000) {
-            let (s, clean) = await Studio.off { let s = Studio.find(photo).scan; return (s, Studio.clean(Studio.straighten(photo, s), s)) }
-            await library.keep(SavedCard(name: "Box breathing", front: s), .front, photo: sample.photo, clean: clean)
+    private func section(_ title: String, @ViewBuilder _ tiles: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            GridHeading(text: title)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18)], spacing: 26, content: tiles)
         }
-        if show != "shelf", let id = library.cards.first?.id { path = [id] }
+    }
+
+    private func tile(_ page: Client.Page, @ViewBuilder _ label: () -> some View) -> some View {
+        NavigationLink(value: page, label: label)
+            .buttonStyle(Pressable())
+            .matchedTransitionSource(id: page, in: zoom) { $0.clipShape(.rect(cornerRadius: Theme.corner)) }
+            .contextMenu {
+                if case .handout(let id) = page, let h = library.handout(id) {
+                    Button("Duplicate", systemImage: "plus.square.on.square") {
+                        var copy = h
+                        copy.id = UUID()
+                        copy.title = h.title.isEmpty ? "" : "\(h.title) copy"
+                        copy.made = .now
+                        library.keep(copy)
+                    }
+                }
+                Button("Delete…", systemImage: "trash", role: .destructive) { deleting = page }
+            }
+            .confirmationDialog("Delete it? This can't be undone.", isPresented: Binding { deleting == page } set: { if !$0 { deleting = nil } }, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) {
+                    switch page {
+                    case .card(let id): if let card = library[id] { Task { await library.delete(card) } }
+                    case .handout(let id): if let h = library.handout(id) { library.delete(h) }
+                    }
+                }
+            } message: { if case .card(let id) = page, library[id]?.key != nil { Text("It goes from its web page too, so printed codes stop working.") } }
+    }
+
+    #if DEBUG
+    /// The tests' pictures: `-show <screen>` opens there with made-up things.
+    private func showForPictures() {
+        switch UserDefaults.standard.string(forKey: "show") {
+        case "scan": scan = NewScan.sample
+        case "templates": templates = true
+        case "handout", "dress": if let h = library.handouts.first { path = [.handout(h.id)] }
+        case "card", "decorate", "print": if let c = library.cards.first { path = [.card(c.id)] }
+        default: break
+        }
+    }
+    #endif
+}
+
+struct CardTile: View {
+    var card: SavedCard
+    var body: some View { Tile(title: card.title) { CardPicture(card: card, side: .front).padding(14) } }
+}
+
+/// The top of a handout, small.
+struct HandoutTile: View {
+    @Environment(Library.self) private var library
+    var handout: Handout
+    @State private var image: UIImage?
+    private struct Look: Equatable { var handout: Handout; var trims: Int }
+
+    var body: some View {
+        Tile(title: handout.name) {
+            Color.white.overlay(alignment: .top) { if let image { Image(uiImage: image).resizable().scaledToFit() } }
+        }
+        .task(id: Look(handout: handout, trims: library.trims)) { image = Press.picture(handout, scale: 1.5) }
     }
 }
 
@@ -100,7 +188,7 @@ struct CardPicture: View {
     var body: some View {
         ZStack {
             if let image {
-                Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 8)).shadow(color: .black.opacity(0.18), radius: 5, y: 2)
+                Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 6)).shadow(color: .black.opacity(0.18), radius: 5, y: 2)
             } else { Color.clear }
         }
         .accessibilityLabel(side == .front ? card.title : "\(card.title), back")
@@ -110,6 +198,7 @@ struct CardPicture: View {
 
 /// The system's camera.
 struct Camera: UIViewControllerRepresentable {
+    static var ready: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
     var done: (UIImage?) -> Void
     func makeUIViewController(context: Context) -> UIImagePickerController {
         let c = UIImagePickerController()
