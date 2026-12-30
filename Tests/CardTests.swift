@@ -1,0 +1,81 @@
+@testable import CopingCards
+import CardKit
+import SwiftUI
+import WidgetKit
+import XCTest
+
+/// Runs in the simulator inside the app. Pictures go to $OUT, for looking at.
+final class CardTests: XCTestCase {
+    private func sample() throws -> Pixels {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "Sample", withExtension: "jpg"))
+        return try XCTUnwrap(Pixels(XCTUnwrap(UIImage(contentsOfFile: url.path)), long: 3000))
+    }
+
+    private func write(_ image: UIImage?, _ name: String) throws {
+        guard let out = ProcessInfo.processInfo.environment["OUT"] else { return }
+        try XCTUnwrap(image?.pngData()).write(to: URL(fileURLWithPath: out).appending(path: name + ".png"))
+    }
+
+    func testTheSampleIsFoundAndTakenApart() throws {
+        let photo = try sample(), found = try XCTUnwrap(Scan.detect(photo))
+        XCTAssertTrue(found.sure)
+        // where the made-up photo's corners were put
+        for (a, b) in zip(found.quad, [(0.1260, 0.3196), (0.8601, 0.2795), (0.9333, 0.6200), (0.0728, 0.6653)]) {
+            XCTAssertEqual(a.x, b.0, accuracy: 0.005)
+            XCTAssertEqual(a.y, b.1, accuracy: 0.005)
+        }
+        let g = Scan.guessSize(found.quad, width: photo.width, height: photo.height)
+        XCTAssertEqual(g.size, .threeByFive)
+        let clean = Scan.clean(Scan.straighten(photo, found.quad, size: g.size, long: 1800, upright: g.upright)).image
+        let start = Date.now, kit = Kit(card: clean)
+        print("lifted in \(Date.now.timeIntervalSince(start)) s")
+        XCTAssertEqual(kit.faces, [.card, .words, .sticker, .pattern])
+        try write(clean.image, "clean")
+        try write(kit.lockScreen(Style(), width: 1206, height: 2622).image, "lock")
+    }
+
+    func testPicturesKeepTheirColorsAndClearness() throws {
+        var p = Pixels(width: 2, height: 1)
+        p.data = [200, 40, 90, 255, 10, 220, 30, 255]
+        XCTAssertEqual(Pixels(p.image, long: 100)?.data, p.data)
+        p.data[7] = 0
+        XCTAssertEqual(p.image.cgImage?.alphaInfo, .last)
+    }
+
+    func testACardComesBackFromDiskAsItWas() throws {
+        var card = CopingCards.SavedCard(name: "Wave / pass", front: .init(quad: [Point(0, 0), Point(1, 0), Point(1, 1), Point(0, 1)], size: .square, upright: false))
+        card.leaving = [2, 5]
+        card.style.layout = .scattered
+        card.key = CopingCards.Online.newKey()
+        XCTAssertNotNil(card.key?.wholeMatch(of: #/[0-9a-f]{32}/#))
+        try CopingCards.Shelf.write(card)
+        defer { CopingCards.Shelf.delete(card.id) }
+        let back = try XCTUnwrap(CopingCards.Shelf.cards().first { $0.id == card.id })
+        XCTAssertEqual(back.name, card.name)
+        XCTAssertEqual(back.front, card.front)
+        XCTAssertEqual(back.leaving, card.leaving)
+        XCTAssertEqual(back.style, card.style)
+        XCTAssertEqual(back.key, card.key)
+    }
+
+    func testADifferentCardEachDay() {
+        let q = [Point(0, 0), Point(1, 0), Point(1, 1), Point(0, 1)]
+        let cards = (0..<3).map { SavedCard(made: Date(timeIntervalSince1970: Double($0)), front: Scanned(quad: q, size: .square, upright: false)) }
+        let days = (0..<3).compactMap { Shelf.today(cards, Date(timeIntervalSince1970: 1e9 + Double($0) * 86400))?.id }
+        XCTAssertEqual(Set(days).count, 3)
+        XCTAssertNil(Shelf.today([]))
+    }
+
+    @MainActor func testTheWidgetsDraw() throws {
+        let photo = try sample(), s = Studio.find(photo).scan, kit = Kit(card: Studio.clean(Studio.straighten(photo, s), s))
+        for (shape, size) in [(WidgetShape.small, CGSize(width: 170, height: 170)), (.medium, CGSize(width: 364, height: 170))] {
+            let view = CardWidgetView(entry: CardEntry(date: .now, id: UUID(), name: "Box breathing", picture: kit.widget(.words, shape, Style()).image))
+            let r = ImageRenderer(content: view.frame(width: size.width, height: size.height))
+            r.scale = 3
+            try write(r.uiImage, "widget-\(shape.rawValue)")
+        }
+        let lock = ImageRenderer(content: LockCardView(entry: CardEntry(date: .now, id: UUID(), name: "Box breathing", picture: kit.lockWidget()?.image)).frame(width: 172, height: 76).background(.blue))
+        lock.scale = 3
+        try write(lock.uiImage, "widget-lock")
+    }
+}

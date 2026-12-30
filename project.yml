@@ -1,0 +1,82 @@
+# The Xcode project is generated from this file: `xcodegen generate`.
+name: CopingCards
+options:
+  bundleIdPrefix: com.pbordjadze
+  deploymentTarget: { iOS: "18.0" }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+packages:
+  CardKit: { path: CardKit }
+targets:
+  CopingCards:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    dependencies:
+      - target: CardWidgets
+      - package: CardKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pbordjadze.copingcards
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: Coping Cards
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: Takes the photo of your card. It stays on this iPhone unless you share it.
+        NSPhotoLibraryAddUsageDescription: Saves your wallpapers and cards to Photos.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.pbordjadze.copingcards
+            CFBundleURLSchemes: [copingcards]
+    entitlements:
+      path: Generated/App.entitlements
+      properties: &group
+        com.apple.security.application-groups: [group.com.pbordjadze.copingcards]
+  CardWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pbordjadze.copingcards.widgets
+    dependencies:
+      - package: CardKit
+    info:
+      path: Generated/Widgets-Info.plist
+      properties:
+        CFBundleDisplayName: Coping Cards
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Generated/Widgets.entitlements
+      properties: *group
+  Tests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+      - path: Widgets
+        excludes: [CardWidgets.swift]
+      - Shared
+    dependencies:
+      - target: CopingCards
+      - package: CardKit
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.pbordjadze.copingcards.tests
+schemes:
+  CopingCards:
+    build: { targets: { CopingCards: all, Tests: [test] } }
+    test: { targets: [Tests] }
