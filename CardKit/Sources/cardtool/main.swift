@@ -1,3 +1,4 @@
+// cardtool save <in.ppm> <out.pam>        the picture the app would save from a photo, all its detail, nothing chosen
 // cardtool scan <in.ppm> <out prefix>     find, straighten and clean a card in every look, as <prefix>-<look>.ppm
 import CardKit
 import Foundation
@@ -47,6 +48,13 @@ case "scan":
     }
     print("\n\(g.size.rawValue) upright \(g.upright) ratio \(g.ratio) sure \(d.sure)")
     print(d.quad.map { "\($0.x),\($0.y)" }.joined(separator: " "))
+case "save":
+    guard let d = Scan.detect(img) else { print("NO CARD FOUND"); exit(1) }
+    let g = Scan.guessSize(d.quad, width: img.width, height: img.height)
+    let paper = Scan.suggestedPaper(Scan.straighten(img, d.quad, size: g.size, long: 1800, upright: g.upright))
+    let full = Scan.straighten(img, d.quad, size: g.size, long: Scan.fullLong(d.quad, width: img.width, height: img.height), upright: g.upright)
+    write(Scan.clean(full, look: .photo, paper: paper).image, a[3])
+    print(g.size.rawValue, "upright", g.upright, "sure", d.sure, "paper", paper, full.width, "×", full.height)
 case "art":  // <a.ppm> <out.pam> <blank.ppm or -> [more shots]: straightened pictures of one size
     var s = timed("shine") { Scan.withoutShine([img] + a.dropFirst(5).map(read)) }
     if a[4] != "-" { s = timed("even") { Scan.evened(s, by: read(a[4])) } }
@@ -72,5 +80,5 @@ case "dress":  // a cleaned card in; screens and widgets out
     for f in k.faces { for w in WidgetShape.allCases { write(k.widget(f, w, Style()), "\(a[3])-\(f.rawValue)-w\(w.rawValue).pam") } }
     if let l = k.lockWidget() { write(l, a[3] + "-lockwidget.pam") }
     print()
-default: print("cardtool scan|lift|dress <in.ppm> <out prefix>")
+default: print("cardtool save|scan|art|lift|dress <in.ppm> <out prefix>")
 }
