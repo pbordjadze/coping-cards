@@ -69,7 +69,7 @@ final class CardTests: XCTestCase {
     @MainActor func testTheWidgetsDraw() throws {
         let photo = try sample(), s = Studio.find(photo).scan, kit = Kit(card: Studio.clean(Studio.straighten(photo, s), s))
         for (shape, size) in [(WidgetShape.small, CGSize(width: 170, height: 170)), (.medium, CGSize(width: 364, height: 170))] {
-            let view = CardWidgetView(entry: CardEntry(date: .now, id: UUID(), name: "Box breathing", picture: kit.widget(.words, shape, Style()).image))
+            let view = CardWidgetView(entry: CardEntry(date: .now, id: UUID(), name: "Box breathing", picture: kit.widget(.card, shape, Style()).image))
             let r = ImageRenderer(content: view.frame(width: size.width, height: size.height))
             r.scale = 3
             try write(r.uiImage, "widget-\(shape.rawValue)")

@@ -223,7 +223,11 @@ struct BlockView: View {
     private static func parts(_ h: Handout, _ dress: Dress, _ medium: Medium) -> [Part] {
         var out = [Part(block: nil, view: AnyView(PageTop(title: .constant(h.title), dress: dress)))]
         for b in h.blocks {
-            if b.kind == .words || b.kind == .heading, b.text.isEmpty { continue }
+            if b.kind == .words || b.kind == .heading, b.text.isEmpty {
+                // a prompt left unanswered becomes lines to answer it on
+                if b.hint != nil { out.append(Part(block: b, view: AnyView(BlockView(block: .constant(Block(kind: .lines, rows: 2)), dress: dress, medium: medium)))) }
+                continue
+            }
             // a long text may run over the page between its paragraphs
             let texts = b.kind == .words ? b.text.components(separatedBy: "\n").filter { !$0.isEmpty } : [b.text]
             for t in texts {
@@ -263,6 +267,12 @@ struct BlockView: View {
             dress.size = plain * k
             let larger = lay()
             if larger.tall <= (bottom - margin) * 0.92 { laid = larger } else { dress.size = plain }
+        }
+        // and one that would spill a few lines onto a second page is set a little smaller
+        for k: CGFloat in [0.94, 0.88, 0.82] where laid.tall > bottom - margin && laid.tall < (bottom - margin) * 1.2 {
+            dress.size = plain * k
+            let smaller = lay()
+            if smaller.tall <= bottom - margin { laid = smaller } else { dress.size = plain }
         }
         let (all, sizes, _) = laid
         for i in all.indices {
