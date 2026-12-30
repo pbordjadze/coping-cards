@@ -12,7 +12,8 @@ public struct Style: Sendable, Equatable, Codable {
     }
     public var layout: Layout
     public var back: Tint
-    public init(layout: Layout = .pieces, back: Tint = Tint(1, 1, 1)) { self.layout = layout; self.back = back }
+    /// Whole to begin with: taped-over lettering can't be lifted in one piece, and the card itself is always right.
+    public init(layout: Layout = .whole, back: Tint = Tint(1, 1, 1)) { self.layout = layout; self.back = back }
 }
 
 public enum WidgetShape: String, CaseIterable, Sendable, Codable {

@@ -32,7 +32,7 @@ struct ChooseCard: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Choose a card"
     static let description = IntentDescription("Pick a card, or leave it empty for a different one each day.")
     @Parameter(title: "Card (empty: a new one each day)") var card: CardEntity?
-    @Parameter(title: "Show", default: .words) var face: Face
+    @Parameter(title: "Show", default: .card) var face: Face
 }
 
 // MARK: The widgets

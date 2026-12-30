@@ -45,7 +45,7 @@ struct DecorateView: View {
     private func choices(_ kit: Kit) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             if kit.hasPieces {
-                Picker("Layout", selection: $style.layout) { Text("Laid out").tag(Style.Layout.pieces); Text("Scattered").tag(Style.Layout.scattered); Text("Whole card").tag(Style.Layout.whole) }.pickerStyle(.segmented)
+                Picker("Layout", selection: $style.layout) { Text("Whole card").tag(Style.Layout.whole); Text("Laid out").tag(Style.Layout.pieces); Text("Scattered").tag(Style.Layout.scattered) }.pickerStyle(.segmented)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
                         ForEach(Array(kit.backs.enumerated()), id: \.offset) { i, tint in
