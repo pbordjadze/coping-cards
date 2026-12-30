@@ -10,7 +10,7 @@ public struct Cleaned: Sendable {
 }
 
 /// The scanning itself: find the card in a photo, straighten it, even out the light, and clean it.
-/// The same steps and numbers as the web page's scan.js; test/compare.sh holds the two together.
+/// Grew from the web page's scan.js, and now goes further: coloured paper and full detail are kept here.
 public enum Scan {}
 
 private struct PaperLight { var bg: [Plane]; var paper: Tint; var share: Double }
@@ -117,15 +117,27 @@ extension Scan {
         return PaperLight(bg: bg, paper: Tint(mid(bg[0].v), mid(bg[1].v), mid(bg[2].v)), share: share)
     }
 
+    /// What to do with this card's paper: white paper is made white, coloured paper keeps its colour.
+    /// Indoor light yellows white paper by up to about 0.3; it hardly ever turns it blue, pink or green.
+    public static func suggestedPaper(_ flat: Pixels) -> Paper {
+        let lit = paperLight(flat), p = lit.paper, most = max(p.r, p.g, p.b), c = (most - min(p.r, p.g, p.b)) / max(most, 0.01)
+        let warm = p.r >= p.g && p.g >= p.b
+        return lit.share >= 0.22 && c > (warm ? 0.36 : 0.13) ? .own : .white
+    }
+
     /// bright and colour: -1...1
     public static func clean(_ img: Pixels, look: Look = .clean, paper: Paper = .white, bright: Double = 0, colour: Double = 0) -> Cleaned {
         let W = img.width, H = img.height, n = W * H, lit = paperLight(img), w = lit.bg[0].w, h = lit.bg[0].h
-        let lp = lit.paper.light
-        let tone: [Float] = switch paper {
-        case .white: [1, 1, 1]
-        case .cream: [1, 0.976, 0.925]
-        case .own: [lit.paper.r, lit.paper.g, lit.paper.b].map { clamp($0 / lp * 0.95, 0, 1) }
+        /* The paper's own colour, for a card that keeps it: put back while evening the light rather than at the end,
+           so a white strip on blue paper stays white. Scaled to leave room for what is brighter than the paper. */
+        var own: [Float] = [1, 1, 1]
+        if paper == .own {
+            let lp = max(lit.paper.light, 0.05), small = shrink(img, w, h)
+            let over = (0..<w * h).map { luma(small[0].v[$0], small[1].v[$0], small[2].v[$0]) / max(0.05, luma(lit.bg[0].v[$0], lit.bg[1].v[$0], lit.bg[2].v[$0])) }
+            let room = clamp(0.98 / mid(over, 0.985), 0.5, 0.95)
+            own = [lit.paper.r, lit.paper.g, lit.paper.b].map { clamp($0 / lp * room, 0, 1) }
         }
+        let cream: [Float] = [1, 0.976, 0.925]
         var F = [Float](repeating: 0, count: n * 3), hist = [Int](repeating: 0, count: 256)
         F.withUnsafeMutableBufferPointer { F in
             img.data.withUnsafeBufferPointer { D in
@@ -136,7 +148,7 @@ extension Scan {
                             for x in 0..<W {
                                 let u = clamp((Float(x) + 0.5) * Float(w) / Float(W) - 0.5, 0, Float(w) - 1.001), xi = Int(u), fx = u - Float(xi), i = yi * w + xi, k = y * W + x
                                 let l = (b[i] * (1 - fx) + b[i + 1] * fx) * (1 - fy) + (b[i + w] * (1 - fx) + b[i + w + 1] * fx) * fy
-                                F[k * 3 + j] = min(1.08, Float(D[k * 4 + j]) / 255 / l)
+                                F[k * 3 + j] = min(1.08, Float(D[k * 4 + j]) / 255 / l * own[j])
                             }
                         }
                     }
@@ -149,7 +161,7 @@ extension Scan {
         while dark < 255 { s += hist[dark]; if Double(s) >= Double(n) * 0.006 { break }; dark += 1 }
         let gain: Float = look == .photo ? 1.02 : clamp(0.92 / (1 - Float(dark) / 255 + 1e-3), 1, look == .graphic ? 1.4 : 1.28)
         let sat: Float = (look == .photo ? 1 : look == .graphic ? 1.18 : 1.1) * (1 + 0.6 * Float(colour))
-        let gam = powf(2, -Float(bright) * 0.8), white: Float = look == .photo ? 0 : 1
+        let gam = powf(2, -Float(bright) * 0.8), white: Float = look == .photo || paper == .own ? 0 : 1
         F.withUnsafeMutableBufferPointer { F in
             for k in stride(from: 0, to: n * 3, by: 3) {
                 let r = F[k], g = F[k + 1], b = F[k + 2], l = luma(r, g, b), c = max(r, g, b) - min(r, g, b)
@@ -177,8 +189,8 @@ extension Scan {
             sharpen(&F, W, H, look == .photo ? 0.35 : 0.6)
             out = pixels(F, W, H)
         }
-        if paper != .white {
-            for k in 0..<n { for j in 0..<3 { out.data[k * 4 + j] = UInt8(Float(out.data[k * 4 + j]) * tone[j] + 0.5) } }
+        if paper == .cream {
+            for k in 0..<n { for j in 0..<3 { out.data[k * 4 + j] = UInt8(Float(out.data[k * 4 + j]) * cream[j] + 0.5) } }
         }
         return Cleaned(image: out, blank: lit.share)
     }

@@ -156,7 +156,7 @@ struct ShelfView: View {
 
 struct CardTile: View {
     var card: SavedCard
-    var body: some View { Tile(title: card.title) { CardPicture(card: card, side: .front).padding(14) } }
+    var body: some View { Tile(title: card.title) { CardPicture(card: card, side: .front, taped: true).padding(18) } }
 }
 
 /// The top of a handout, small.
@@ -184,11 +184,13 @@ struct NewScan: Identifiable {
 struct CardPicture: View {
     var card: SavedCard
     var side: Side
+    var taped = false
     @State private var image: UIImage?
     var body: some View {
         ZStack {
             if let image {
-                Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 6)).shadow(color: .black.opacity(0.18), radius: 5, y: 2)
+                let picture = Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 4)).shadow(color: .black.opacity(0.18), radius: 5, y: 2)
+                if taped { picture.modifier(Taped(id: card.id)) } else { picture }
             } else { Color.clear }
         }
         .accessibilityLabel(side == .front ? card.title : "\(card.title), back")

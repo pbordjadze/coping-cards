@@ -1,12 +1,13 @@
 import Foundation
 
-/// Starting points, written plainly and meant to be changed.
+/// Starting points, written for this app and meant to be changed. No safety plan: the standard one's authors
+/// ask for written permission before it goes in an app, or its wording changes. Add none that resembles it.
 enum Template: String, CaseIterable, Identifiable {
-    case session, senses, breathing, thoughts, control, hardDay, checkIn, week
+    case copingCard, senses, week, session, breathing, thoughts, control, checkIn
     var id: String { rawValue }
 
-    static let toRead: [Template] = [.session, .senses, .breathing]
-    static let toWrite: [Template] = [.thoughts, .control, .hardDay, .checkIn, .week]
+    static let toRead: [Template] = [.senses, .breathing, .session]
+    static let toWrite: [Template] = [.copingCard, .week, .thoughts, .control, .checkIn]
 
     var handout: Handout {
         switch self {
@@ -15,11 +16,14 @@ enum Template: String, CaseIterable, Identifiable {
             head("To try before next time"), checks("", "", ""),
             head("Worth remembering"), words("One thing to hold on to."),
         ])
-        case .senses: Handout(title: "Five senses", blocks: [
-            words("When everything feels like too much, come back to where you are. Go slowly. There is no wrong answer."),
-            head("Notice"),
-            bullets("5 things you can see", "4 things you can feel", "3 things you can hear", "2 things you can smell", "1 thing you can taste"),
-            words("Then take one slow breath, and look around again."),
+        case .copingCard: Handout(title: "Coping card", blocks: [
+            lines("When this happens", 2), lines("I can remind myself", 2),
+            head("I can try"), checks("", "", ""),
+            lines("I can reach out to", 1),
+        ])
+        case .senses: Handout(title: "Come back to right now", blocks: [
+            bullets("5 things I can see", "4 things I can touch", "3 things I can hear", "2 things I can smell", "1 thing I can taste"),
+            words("I am here, and this will pass."),
         ])
         case .breathing: Handout(title: "Box breathing", blocks: [
             words("Four even counts, like the four sides of a box."),
@@ -39,18 +43,14 @@ enum Template: String, CaseIterable, Identifiable {
             table(["I can change", "I can't change"], 5),
             lines("One small thing I can do today", 2),
         ])
-        case .hardDay: Handout(title: "My plan for hard days", blocks: [
-            lines("Signs that it's getting hard", 3), lines("Things that help, on my own", 3),
-            lines("Places and people that take my mind off it", 3),
-            table(["Who I can call", "Their number"], 3), lines("In an emergency", 2),
-        ])
         case .checkIn: Handout(title: "How am I doing?", blocks: [
             scale("My mood", "Very low", "Very good"), scale("My worry", "None", "The most ever"), scale("My energy", "Empty", "Full"),
             lines("Something that helped", 2), lines("Something that was hard", 2), lines("What I need next", 2),
         ])
-        case .week: Handout(title: "Small steps this week", blocks: [
-            words("Pick things small enough to do on a low day."),
-            table(["Day", "One small thing", "How it felt"], 7),
+        case .week: Handout(title: "My week", blocks: [
+            lines("This week I want more of", 1),
+            table(["Day", "What I'll do, and when", "Mood before, 0 to 10", "Mood after, 0 to 10"], 7),
+            lines("What I noticed", 2),
         ])
         }
     }

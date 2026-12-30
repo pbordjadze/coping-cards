@@ -253,7 +253,7 @@ extension Scan {
         let flat = (d(0, 1) + d(3, 2)) / (d(0, 3) + d(1, 2)), D0 = max(W, H)
         var f2 = -(n2.x * n3.x + n2.y * n3.y) / (n2.z * n3.z)
         // too little perspective to measure the lens: assume an ordinary phone lens
-        if !(abs(n2.z) > 0.05 && abs(n3.z) > 0.05 && f2 > pow(0.5 * D0, 2) && f2 < pow(1.6 * D0, 2)) { f2 = pow(0.78 * D0, 2) }
+        if !(abs(n2.z) > 0.05 && abs(n3.z) > 0.05 && f2 > pow(0.5 * D0, 2) && f2 < pow(1.6 * D0, 2)) { f2 = pow(0.7 * D0, 2) }  // an iPhone's main camera, 24 to 26 mm
         let r = (((n2.x * n2.x + n2.y * n2.y) / f2 + n2.z * n2.z) / ((n3.x * n3.x + n3.y * n3.y) / f2 + n3.z * n3.z)).squareRoot()
         return r > 0.3 && r < 3.5 && abs(log(r / flat)) < 0.7 ? r : flat
     }
@@ -261,6 +261,12 @@ extension Scan {
     public static func guessSize(_ quad: [Point], width: Int, height: Int) -> (size: CardSize, upright: Bool, ratio: Double) {
         let r = proportions(quad, Double(width), Double(height)), l = max(r, 1 / r)
         return (l < 1.2 ? .square : l < 1.583 ? .fourBySix : .threeByFive, r < 1, r)
+    }
+
+    /// How long the straightened card should be to keep the photo's detail: its longest edge there, within reason.
+    public static func fullLong(_ quad: [Point], width: Int, height: Int, most: Int = 3600) -> Int {
+        let edges = (0..<4).map { hypot((quad[$0].x - quad[($0 + 1) % 4].x) * Double(width), (quad[$0].y - quad[($0 + 1) % 4].y) * Double(height)) }
+        return clamp(Int(edges.max()! * 1.05), 1800, most)
     }
 
     /// Output pixel to source pixel.

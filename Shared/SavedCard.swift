@@ -7,7 +7,7 @@ struct Scanned: Codable, Equatable {
     var size: CardSize
     var upright: Bool
     var turn = 0
-    var look = Look.clean
+    var look = Look.photo
     var paper = Paper.white
     var bright = 0.0
     var colour = 0.0

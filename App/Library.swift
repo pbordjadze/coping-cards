@@ -4,7 +4,10 @@ import WidgetKit
 
 /// The slow work, away from the screen.
 enum Studio {
+    /// Enough to choose a look by, quickly.
     static let long = 1800
+    /// As much of a photo as is ever read: a 48-megapixel one, a little reduced.
+    static let photoLong: CGFloat = 6000
 
     static func off<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
         await Task.detached(priority: .userInitiated, operation: work).value
@@ -15,11 +18,14 @@ enum Studio {
         let found = Scan.detect(photo)
         let quad = found?.quad ?? [Point(0.08, 0.08), Point(0.92, 0.08), Point(0.92, 0.92), Point(0.08, 0.92)]
         let g = Scan.guessSize(quad, width: photo.width, height: photo.height)
-        return (Scanned(quad: quad, size: g.size, upright: g.upright), found?.sure ?? false)
+        var s = Scanned(quad: quad, size: g.size, upright: g.upright)
+        s.paper = Scan.suggestedPaper(straighten(photo, s))
+        return (s, found?.sure ?? false)
     }
 
-    static func straighten(_ photo: Pixels, _ s: Scanned) -> Pixels {
-        Scan.straighten(photo, s.quad, size: s.size, long: long, upright: s.upright).turned(s.turn)
+    /// `full` keeps all the photo's detail, for the card that is saved.
+    static func straighten(_ photo: Pixels, _ s: Scanned, full: Bool = false) -> Pixels {
+        Scan.straighten(photo, s.quad, size: s.size, long: full ? Scan.fullLong(s.quad, width: photo.width, height: photo.height) : long, upright: s.upright).turned(s.turn)
     }
 
     static func clean(_ flat: Pixels, _ s: Scanned) -> Pixels {
@@ -86,7 +92,7 @@ final class Library {
         let id = card.id
         let done = await Studio.off { () -> Bool in
             try? FileManager.default.createDirectory(at: Shelf.folder(id), withIntermediateDirectories: true)
-            guard let a = photo.jpegData(compressionQuality: 0.9), let b = clean.image.jpegData(compressionQuality: 0.92) else { return false }
+            guard let a = photo.jpegData(compressionQuality: 0.95), let b = clean.image.jpegData(compressionQuality: 0.95) else { return false }
             do {
                 try a.write(to: Shelf.photo(id, side), options: .atomic)
                 try b.write(to: Shelf.clean(id, side), options: .atomic)
@@ -178,7 +184,7 @@ final class Library {
             let card = SavedCard(name: "Box breathing", front: s)
             await keep(card, .front, photo: sample.photo, clean: clean)
             await drawing[card.id]?.value
-            for t in [Template.senses, .hardDay, .thoughts] { var h = t.handout; if t != .hardDay { h.dress = card.id }; keep(h) }
+            for t in [Template.senses, .copingCard, .thoughts] { var h = t.handout; if t != .thoughts { h.dress = card.id }; keep(h) }
             keep(Client(name: "J.", pages: [.card(card.id)] + handouts.prefix(2).map { .handout($0.id) }))
             keep(Client(name: "Sunflower", pages: [.card(card.id)]))
         }

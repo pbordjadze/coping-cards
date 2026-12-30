@@ -28,7 +28,7 @@ struct ScanView: View {
                 if let binding = Binding($scan) {
                     if corners { CornerView(photo: photo, quad: binding.quad).padding() } else { look(binding) }
                 } else {
-                    ProgressView("Finding the card…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    GemWait(words: "Finding the card").frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .background(Theme.paper)
@@ -37,7 +37,7 @@ struct ScanView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { if !corners { Button("Cancel") { done(nil) }.disabled(saving) } }
                 ToolbarItem(placement: .confirmationAction) {
-                    if corners { Button("Done") { settleCorners() } } else { Button("Save") { save() }.disabled(clean == nil || saving) }
+                    if saving { ProgressView() } else if corners { Button("Done") { settleCorners() } } else { Button("Save") { save() }.disabled(clean == nil || saving) }
                 }
             }
         }
@@ -49,14 +49,14 @@ struct ScanView: View {
     private func look(_ s: Binding<Scanned>) -> some View {
         VStack(spacing: 0) {
             ZStack {
-                if let shown { Image(uiImage: shown).resizable().scaledToFit().clipShape(.rect(cornerRadius: 10)).shadow(color: .black.opacity(0.2), radius: 8, y: 3) } else { ProgressView() }
+                if let shown { Image(uiImage: shown).resizable().scaledToFit().clipShape(.rect(cornerRadius: 10)).shadow(color: .black.opacity(0.2), radius: 8, y: 3) } else { GemWait() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding()
             .accessibilityLabel("The cleaned card")
             Form {
                 Section {
-                    Picker("Look", selection: s.look) { Text("Clean").tag(Look.clean); Text("Photo").tag(Look.photo); Text("Flat").tag(Look.graphic); Text("Ink").tag(Look.ink) }.pickerStyle(.segmented)
+                    Picker("Look", selection: s.look) { Text("True").tag(Look.photo); Text("Clean").tag(Look.clean); Text("Flat").tag(Look.graphic); Text("Ink").tag(Look.ink) }.pickerStyle(.segmented)
                     Picker("Paper", selection: s.paper) { Text("White").tag(Paper.white); Text("Cream").tag(Paper.cream); Text("As it was").tag(Paper.own) }.pickerStyle(.segmented).disabled(s.wrappedValue.unruled)
                     Toggle("Erase printed lines", isOn: s.unruled)
                 }
@@ -77,7 +77,7 @@ struct ScanView: View {
     private func open() async {
         guard scan == nil else { return }
         let photo = photo
-        guard let p = await Studio.off({ Pixels(photo, long: 3000) }) else { library.problem = "That photo couldn't be opened."; done(nil); return }
+        guard let p = await Studio.off({ Pixels(photo, long: Studio.photoLong) }) else { library.problem = "That photo couldn't be opened."; done(nil); return }
         pixels = p
         if let old = side == .front ? card?.front : card?.back { scan = old; return }
         let found = await Studio.off { Studio.find(p) }
@@ -117,13 +117,15 @@ struct ScanView: View {
     }
 
     private func save() {
-        guard let clean, let scan else { return }
+        guard let pixels, let scan else { return }
         saving = true
         var c = card ?? SavedCard(front: scan)
         // other pieces are lifted from another picture, so the old choice of them no longer fits
         if side == .front { if c.front != scan { c.leaving = [] }; c.front = scan } else { c.back = scan }
         Task {
-            await library.keep(c, side, photo: photo, clean: clean)
+            // chosen on a quick picture, kept in full detail
+            let full = await Studio.off { Studio.clean(Studio.straighten(pixels, scan, full: true), scan) }
+            await library.keep(c, side, photo: photo, clean: full)
             done(c.id)
         }
     }

@@ -38,8 +38,10 @@ case "scan":
     let g = Scan.guessSize(d.quad, width: img.width, height: img.height)
     let s = timed("straighten") { Scan.straighten(img, d.quad, size: g.size, long: 1800, upright: g.upright) }
     write(s, a[3] + "-raw.pam")
+    let paper = Scan.suggestedPaper(s)
+    print("paper", paper, terminator: "  ")
     for look in Look.allCases {
-        let c = timed(look.rawValue) { Scan.clean(s, look: look) }
+        let c = timed(look.rawValue) { Scan.clean(s, look: look, paper: paper) }
         write(c.image, a[3] + "-\(look.rawValue).pam")
         if look == .clean { print("blank", c.blank, terminator: "  ") }
     }

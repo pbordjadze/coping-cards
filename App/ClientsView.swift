@@ -160,7 +160,7 @@ struct PickView: View {
 
     private func pick(_ p: Client.Page, @ViewBuilder _ tile: () -> some View) -> some View {
         Button { tap(p) } label: {
-            tile().overlay(alignment: .topTrailing) { if taken.contains(p) { Image(systemName: "checkmark.circle.fill").font(.title2).symbolRenderingMode(.palette).foregroundStyle(.white, Theme.signature).padding(10) } }
+            tile().overlay(alignment: .topTrailing) { if taken.contains(p) { Gem().frame(width: 26, height: 26).shadow(radius: 2).padding(10) } }
         }
         .buttonStyle(Pressable())
         .accessibilityAddTraits(taken.contains(p) ? .isSelected : [])
@@ -186,7 +186,7 @@ struct SendView: View {
                     Button { if let pdf { print(pdf) } } label: { row("Print", "On \(Press.paper.width == 612 ? "letter" : "A4") paper", "printer") }.disabled(pdf == nil)
                 } footer: { if ready, pictures.isEmpty, pdf == nil { Text("These couldn't be made. Is the iPhone full?") } }
             }
-            .overlay { if !ready { ProgressView() } }
+            .overlay { if !ready { GemWait() } }
             .navigationTitle("Share")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }

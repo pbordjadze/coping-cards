@@ -6,7 +6,7 @@ struct Dress {
     var letters = Handout.Letters.serif
     /// The size of its plain text, in points.
     var size: CGFloat = 13
-    var accent = Color(red: 0.36, green: 0.27, blue: 0.59)
+    var accent = Craft.blue
     var trim: UIImage?
     var emblem: UIImage?
 

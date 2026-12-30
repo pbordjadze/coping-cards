@@ -1,16 +1,16 @@
 import SwiftUI
 import UIKit
 
-/// The look: iOS's own controls on warm paper, New York for titles, one strong colour. Pictures lead and words stay few.
+/// The look: iOS's own controls on warm paper, New York for titles, one strong colour (the blue of the first cards' tape and gems). Pictures lead and words stay few.
 enum Theme {
     /// Behind everything.
     static let paper = adaptive(0xF7F4EE, 0x17151B)
     /// Cards and grouped rows, on the paper.
     static let surface = adaptive(0xFFFFFF, 0x242129)
     /// Links, icons and choices.
-    static let accent = adaptive(0x5B4597, 0xB9A7EE)
+    static let accent = adaptive(0x1F479F, 0x9DB9FF)
     /// Under the white words of the one main button on a screen, by day and by night.
-    static let signature = adaptive(0x5B4597, 0x6B54AC)
+    static let signature = adaptive(0x1F479F, 0x3560C4)
     static let quiet = Color.primary.opacity(0.7)
     static let corner: CGFloat = 20
 
