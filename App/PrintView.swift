@@ -32,7 +32,7 @@ struct PrintView: View {
             .scrollContentBackground(.hidden)
             .background(Theme.paper)
             .toolbar(.hidden, for: .tabBar)
-            .navigationTitle("QR code")
+            .navigationTitle("QR code and copies")
             .navigationBarTitleDisplayMode(.inline)
             // offline, only copies of the card can be printed
             .onChange(of: card.online == nil, initial: true) { _, offline in sheet = offline ? .copies : .handouts }

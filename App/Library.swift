@@ -54,7 +54,7 @@ enum Studio {
         keep(kit.trim(width: 1600)?.image.pngData(), at: Shelf.trim(card.id))
         keep(kit.emblem?.image.pngData(), at: Shelf.emblem(card.id))
         keep(kit.accent.flatMap { try? JSONEncoder().encode($0) }, at: Shelf.accent(card.id))
-        if let lock = kit.lockWidget() { try? lock.image.pngData()?.write(to: Shelf.lockWidget(card.id), options: .atomic) } else { try? FileManager.default.removeItem(at: Shelf.lockWidget(card.id)) }
+        try? kit.lockWidget().image.pngData()?.write(to: Shelf.lockWidget(card.id), options: .atomic)
     }
 }
 

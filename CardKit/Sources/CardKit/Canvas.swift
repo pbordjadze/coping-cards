@@ -88,14 +88,14 @@ struct Canvas {
         }
     }
 
-    /// The picture blown up to cover everything, and blurred.
-    mutating func wash(_ p: Pixels) {
+    /// The picture blown up to cover everything, and blurred; paler the lower its `strength`.
+    mutating func wash(_ p: Pixels, strength: Double = 1) {
         let s = 90, W = s, H = max(8, Int(Double(s) * h / w)), k = max(Double(W) / Double(p.width), Double(H) / Double(p.height))
         var small = Canvas(W, H, Tint(1, 1, 1))
         small.draw(p, x: Double(W) / 2, y: Double(H) / 2, width: Double(p.width) * k)
         var b = Pixels(width: W, height: H)
         let P = (0..<3).map { j in box(box(box(Plane((0..<W * H).map { Float(small.out.data[$0 * 4 + j]) / 255 }, W, H), 7), 7), 7) }
-        for i in 0..<W * H { for j in 0..<3 { b.data[i * 4 + j] = byte(P[j].v[i]) }; b.data[i * 4 + 3] = 255 }
+        for i in 0..<W * H { for j in 0..<3 { b.data[i * 4 + j] = byte(P[j].v[i]) }; b.data[i * 4 + 3] = byte(Float(strength)) }
         draw(b, x: w / 2, y: h / 2, width: w * 1.04)
     }
 }

@@ -74,7 +74,7 @@ final class CardTests: XCTestCase {
             r.scale = 3
             try write(r.uiImage, "widget-\(shape.rawValue)")
         }
-        let lock = ImageRenderer(content: LockCardView(entry: CardEntry(date: .now, id: UUID(), name: "Box breathing", picture: kit.lockWidget()?.image)).frame(width: 172, height: 76).background(.blue))
+        let lock = ImageRenderer(content: LockCardView(entry: CardEntry(date: .now, id: UUID(), name: "Box breathing", picture: kit.lockWidget().image)).frame(width: 172, height: 76).background(.blue))
         lock.scale = 3
         try write(lock.uiImage, "widget-lock")
     }

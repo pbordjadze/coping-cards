@@ -32,7 +32,7 @@ struct CardView: View {
         List {
             Section {
                 VStack(spacing: 12) {
-                    CardPicture(card: card, side: side, taped: true).frame(maxWidth: .infinity).frame(height: 250).padding(.top, 14)
+                    CardPicture(card: card, side: side, taped: true).frame(maxWidth: .infinity).frame(height: 240).padding(.horizontal, 14).padding(.vertical, 14)
                     if card.back != nil { Picker("Side", selection: $side) { Text("Front").tag(Side.front); Text("Back").tag(Side.back) }.pickerStyle(.segmented) }
                 }
                 .listRowBackground(Color.clear)
@@ -41,7 +41,7 @@ struct CardView: View {
             Section {
                 Button { sending = true } label: { Label("Send or print", systemImage: "square.and.arrow.up") }
                 Button { next = .decorate } label: { Label("Decorate your phone", systemImage: "iphone.gen3") }
-                Button { next = .print } label: { Label("Make a QR code", systemImage: "qrcode") }
+                Button { next = .print } label: { Label("QR code and copies", systemImage: "qrcode") }
             }
             Section {
                 Button("Change how it looks", systemImage: "slider.horizontal.3") { reopen(side) }

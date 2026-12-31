@@ -120,7 +120,8 @@ public struct Kit: Sendable {
     /// The card whole, on its own colours let run together.
     private func whole(_ s: Style, _ width: Int, _ height: Int, centre: Double) -> Pixels {
         var c = Canvas(width, height, s.back)
-        if !hasPieces { c.wash(card) }
+        // on white, a breath of its own colours, so white paper has something to lie on
+        if !hasPieces { c.wash(card) } else if s.back == Tint(1, 1, 1) { c.wash(card, strength: 0.55) }
         let W = c.w * 0.9, H = min(W * Double(card.height) / Double(card.width), c.h * 0.5)
         c.draw(card, x: c.w / 2, y: c.h * centre, width: H * Double(card.width) / Double(card.height), round: c.w * 0.025, shadow: c.w * 0.03)
         return c.out
@@ -188,13 +189,16 @@ public struct Kit: Sendable {
     }
 
     /// For the Lock Screen, where iOS keeps only the shape and gives it the clock's colour.
-    public func lockWidget() -> Pixels? {
-        var list = words
-        if list.isEmpty { list = Array(stickers.prefix(1)) }
-        if list.isEmpty { return nil }
-        var c = Canvas(640, 280)
-        pile(&c, Array(list.prefix(3)), x: 320, y: 140, width: 632, height: 272, tint: Tint(1, 1, 1))
-        return c.out
+    /// The whole card, solid where it is dark: a few words of it by themselves can say the wrong thing.
+    public func lockWidget() -> Pixels {
+        let k = 420 / Double(max(card.width, card.height)), w = Int(Double(card.width) * k), h = Int(Double(card.height) * k)
+        let p = shrink(card, w, h)
+        var out = Pixels(width: w, height: h)
+        for i in 0..<w * h {
+            for j in 0..<3 { out.data[i * 4 + j] = 255 }
+            out.data[i * 4 + 3] = byte(smooth(0.04, 0.6, 1 - luma(p[0].v[i], p[1].v[i], p[2].v[i])))
+        }
+        return out
     }
 
     // MARK: Handouts

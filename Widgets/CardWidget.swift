@@ -114,8 +114,8 @@ struct LockCardWidget: Widget {
         AppIntentConfiguration(kind: "lock-card", intent: ChooseCard.self, provider: CardProvider(lock: true)) { entry in
             LockCardView(entry: entry)
         }
-        .configurationDisplayName("Card words")
-        .description("A card's lettering, under the clock.")
+        .configurationDisplayName("Card")
+        .description("A card and its name, under the clock.")
         .supportedFamilies([.accessoryRectangular])
     }
 }
@@ -125,7 +125,12 @@ struct LockCardView: View {
     var body: some View {
         Group {
             if let picture = entry.picture {
-                Image(uiImage: picture).resizable().renderingMode(.template).scaledToFit().accessibilityLabel(entry.name)
+                HStack(spacing: 8) {
+                    Image(uiImage: picture).resizable().renderingMode(.template).scaledToFit()
+                    if !entry.name.isEmpty { Text(entry.name).font(.system(.headline, design: .serif)).minimumScaleFactor(0.7).lineLimit(3) }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(entry.name.isEmpty ? "A card" : entry.name)
             } else {
                 Text(entry.name.isEmpty ? "Coping Cards" : entry.name).font(.headline).minimumScaleFactor(0.6)
             }

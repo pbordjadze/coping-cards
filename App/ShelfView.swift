@@ -184,6 +184,22 @@ struct HandoutTile: View {
     }
 }
 
+/// A handout as the small sheet of paper it is.
+struct HandoutPicture: View {
+    @Environment(Library.self) private var library
+    var handout: Handout
+    @State private var image: UIImage?
+    var body: some View {
+        Color.white
+            .overlay(alignment: .top) { if let image { Image(uiImage: image).resizable().scaledToFill() } }
+            .aspectRatio(0.77, contentMode: .fit)
+            .clipShape(.rect(cornerRadius: 3))
+            .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+            .accessibilityHidden(true)
+            .task(id: "\(handout.id) \(handout.changed) \(library.trims) \(library.pictures)") { image = Press.picture(handout, scale: 1) }
+    }
+}
+
 struct NewScan: Identifiable {
     let id = UUID()
     let photo: UIImage

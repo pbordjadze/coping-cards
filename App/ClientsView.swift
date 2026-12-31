@@ -22,8 +22,12 @@ struct ClientsView: View {
                 } else {
                     List(library.clients) { client in
                         NavigationLink(value: client.id) {
-                            LabeledContent { Text(client.pages.count, format: .number) } label: { Text(client.name).font(.display(.headline, weight: .semibold)) }
-                                .padding(.vertical, 6)
+                            HStack(spacing: 18) {
+                                Fan(pages: client.pages).frame(width: 84, height: 72)
+                                Text(client.name).font(.display(.title3, weight: .semibold))
+                            }
+                            .padding(.vertical, 8)
+                            .accessibilityElement(children: .combine)
                                 .accessibilityValue("\(client.pages.count) things")
                         }
                         .listRowBackground(Theme.surface)
@@ -50,6 +54,30 @@ struct ClientsView: View {
         #if DEBUG
         .onChange(of: library.filled, initial: true) { if library.filled, UserDefaults.standard.string(forKey: "show") == "client", let c = library.clients.first { path = [c.id] } }
         #endif
+    }
+}
+
+/// The first few things in a set, fanned and taped together.
+private struct Fan: View {
+    @Environment(Library.self) private var library
+    var pages: [Client.Page]
+    var body: some View {
+        let some = Array(pages.prefix(3).enumerated())
+        ZStack {
+            ForEach(some.reversed(), id: \.element) { i, p in
+                Group {
+                    switch p {
+                    case .card(let id): if let card = library[id] { CardPicture(card: card, side: .front) }
+                    case .handout(let id): if let h = library.handout(id) { HandoutPicture(handout: h) }
+                    }
+                }
+                .frame(width: 66, height: 60)
+                .rotationEffect(.degrees([-3, 6, -9][i]))
+                .offset(x: [0, 7, -7][i], y: [4, 1, 1][i])
+            }
+            if let first = pages.first { Tape(for: first.id).frame(width: 32, height: 10).rotationEffect(.degrees(-4)).offset(y: -26) }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -126,8 +154,8 @@ struct ClientView: View {
 
     @ViewBuilder private func row(_ p: Client.Page) -> some View {
         switch p {
-        case .card(let id): if let card = library[id] { HStack(spacing: 16) { CardPicture(card: card, side: .front).frame(width: 76, height: 56); Text(card.title).font(.display(.headline, weight: .semibold)) } }
-        case .handout(let id): if let h = library.handout(id) { HStack(spacing: 16) { Image(systemName: "doc.text").font(.title2).foregroundStyle(.tint).frame(width: 76, height: 56); Text(h.name).font(.display(.headline, weight: .semibold)) } }
+        case .card(let id): if let card = library[id] { HStack(spacing: 16) { CardPicture(card: card, side: .front).frame(width: 76, height: 72); Text(card.title).font(.display(.headline, weight: .semibold)) } }
+        case .handout(let id): if let h = library.handout(id) { HStack(spacing: 16) { HandoutPicture(handout: h).frame(width: 76, height: 72); Text(h.name).font(.display(.headline, weight: .semibold)) } }
         }
     }
 }

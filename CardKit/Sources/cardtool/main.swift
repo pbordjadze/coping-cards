@@ -78,7 +78,7 @@ case "dress":  // a cleaned card in; screens and widgets out
     write(k.lockScreen(Style(back: k.backs.last!), width: 603, height: 1311), "\(a[3])-dark-lock.pam")
     write(timed("full size") { k.lockScreen(Style(), width: 1206, height: 2622) }, "\(a[3])-full.pam")
     for f in k.faces { for w in WidgetShape.allCases { write(k.widget(f, w, Style()), "\(a[3])-\(f.rawValue)-w\(w.rawValue).pam") } }
-    if let l = k.lockWidget() { write(l, a[3] + "-lockwidget.pam") }
+    write(k.lockWidget(), a[3] + "-lockwidget.pam")
     print()
 default: print("cardtool save|scan|art|lift|dress <in.ppm> <out prefix>")
 }

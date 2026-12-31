@@ -93,6 +93,8 @@ struct HandoutView: View {
             }
         }
         .toolbar(.hidden, for: .tabBar)
+        // dark icons by night too, over the white page
+        .toolbarColorScheme(.light, for: .navigationBar, .bottomBar)
         .sheet(isPresented: $dressing) { if let binding = Binding($page) { DressView(handout: binding) } }
         .sheet(isPresented: $sending) { if let page { SendView(pages: [.handout(page.id)], name: page.name) } }
         .sheet(isPresented: $pickingCard) {
