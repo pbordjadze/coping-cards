@@ -11,11 +11,16 @@ struct ShelfView: View {
     @State private var camera = false
     @State private var choosing = false
     @State private var templates = false
-    @State private var chosen: PhotosPickerItem?
+    @State private var chosen: [PhotosPickerItem] = []
+    /// Photos whose card has to be pointed out, one after another.
+    @State private var unsure: [PhotosPickerItem] = []
+    @State private var pile: Pile?
+    @State private var lost = 0
+    @State private var code = false
     @State private var scan: NewScan?
     @State private var deleting: Client.Page?
 
-    private var cards: [SavedCard] { search.isEmpty ? library.cards : library.cards.filter { $0.title.localizedStandardContains(search) } }
+    private var cards: [SavedCard] { search.isEmpty ? library.cards : library.cards.filter { $0.title.localizedStandardContains(search) || $0.words?.localizedStandardContains(search) == true } }
     private var handouts: [Handout] {
         search.isEmpty ? library.handouts : library.handouts.filter { h in h.name.localizedStandardContains(search) || h.blocks.contains { ([$0.text] + $0.items).contains { $0.localizedStandardContains(search) } } }
     }
@@ -41,7 +46,8 @@ struct ShelfView: View {
                         ToolbarItem(placement: .primaryAction) {
                             Menu("New", systemImage: "plus") {
                                 if Camera.ready { Button("Scan a card", systemImage: "camera") { camera = true } }
-                                Button("Card from a photo", systemImage: "photo") { choosing = true }
+                                Button("Cards from photos", systemImage: "photo.on.rectangle") { choosing = true }.disabled(pile != nil)
+                                if CodeView.possible { Button("Card from a QR code", systemImage: "qrcode.viewfinder") { code = true } }
                                 Button("Handout", systemImage: "doc.text") { templates = true }
                             }
                         }
@@ -49,15 +55,23 @@ struct ShelfView: View {
                 }
         }
         .fullScreenCover(isPresented: $camera) { Camera { photo in camera = false; if let photo { scan = NewScan(photo: photo) } }.ignoresSafeArea() }
-        .photosPicker(isPresented: $choosing, selection: $chosen, matching: .images)
-        .onChange(of: chosen) { _, item in
-            guard let item else { return }
-            chosen = nil
+        .photosPicker(isPresented: $choosing, selection: $chosen, maxSelectionCount: 30, matching: .images)
+        .onChange(of: chosen) { _, items in
+            guard !items.isEmpty else { return }
+            chosen = []
             Task {
-                if let data = try? await item.loadTransferable(type: Data.self), let photo = UIImage(data: data) { scan = NewScan(photo: photo) } else { library.problem = "That photo couldn't be opened." }
+                if items.count > 1 { await add(items) } else if let photo = await items[0].photo() { scan = NewScan(photo: photo) } else { library.problem = "That photo couldn't be opened." }
             }
         }
-        .fullScreenCover(item: $scan) { new in ScanView(photo: new.photo) { id in scan = nil; if let id { path = [.card(id)] } } }
+        .fullScreenCover(item: $scan) { new in
+            ScanView(photo: new.photo) { id in
+                if new.ofMany { Task { await showUnsure() } } else { scan = nil; if let id { path = [.card(id)] } }
+            }
+            .id(new.id)
+        }
+        .fullScreenCover(isPresented: $code) { CodeView() }
+        .overlay(alignment: .bottom) { if let pile { PileView(pile: pile) } }
+        .animation(.snappy, value: pile)
         .sheet(isPresented: $templates) { TemplatesView { h in templates = false; library.keep(h); path = [.handout(h.id)] } }
         .onChange(of: library.asked, initial: true) { _, id in
             guard let id else { return }
@@ -67,6 +81,35 @@ struct ShelfView: View {
         #if DEBUG
         .onChange(of: library.filled, initial: true) { if library.filled { showForPictures() } }
         #endif
+    }
+
+    /// Many photos at once: each plain card goes straight in, and the rest are shown one by one after.
+    private func add(_ items: [PhotosPickerItem]) async {
+        var waiting: [PhotosPickerItem] = []
+        lost = 0
+        pile = Pile(of: items.count)
+        for item in items {
+            guard let photo = await item.photo() else { lost += 1; pile?.done += 1; continue }
+            switch await library.add(photo) {
+            case .kept: break
+            case .unsure: waiting.append(item)
+            case .unread: lost += 1
+            case .full: pile = nil; library.problem = "The rest couldn't be saved. Is the iPhone full?"; return
+            }
+            pile?.done += 1
+        }
+        pile = nil
+        unsure = waiting
+        await showUnsure()
+    }
+
+    private func showUnsure() async {
+        while !unsure.isEmpty {
+            if let photo = await unsure.removeFirst().photo() { scan = NewScan(photo: photo, ofMany: true); return }
+            lost += 1
+        }
+        scan = nil
+        if lost > 0 { library.problem = lost == 1 ? "One photo couldn't be opened." : "\(lost) photos couldn't be opened." }
     }
 
     private var empty: some View {
@@ -88,6 +131,7 @@ struct ShelfView: View {
                     Button { if Camera.ready { camera = true } else { choosing = true } } label: { Text("Scan a card").font(.headline).frame(minWidth: 200).padding(.vertical, 4) }
                         .buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large)
                     Button("New handout") { templates = true }.buttonStyle(.glass).controlSize(.large)
+                    if CodeView.possible { Button("Add a card from its QR code") { code = true }.font(.subheadline).padding(.top, 4) }
                 }
             }
             .padding(.horizontal, 32).padding(.vertical, 12)
@@ -199,6 +243,8 @@ struct HandoutPicture: View {
 struct NewScan: Identifiable {
     let id = UUID()
     let photo: UIImage
+    /// One of a pile, with maybe more to come.
+    var ofMany = false
     static var sample: NewScan? { Bundle.main.url(forResource: "Sample", withExtension: "jpg").flatMap { UIImage(contentsOfFile: $0.path) }.map { NewScan(photo: $0) } }
 }
 

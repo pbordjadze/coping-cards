@@ -120,6 +120,32 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(Set(CopingCards.Template.pages.map(\.sort)), Set(CopingCards.Genre.allCases))
     }
 
+    /// A new card is named by its biggest writing, and found by any of it.
+    @MainActor func testACardIsReadAndNamed() async throws {
+        typealias Line = CopingCards.Words.Line
+        XCTAssertEqual(CopingCards.Words.title([Line(text: "in for four", sure: 1, tall: 0.05), Line(text: "BOX BREATHING", sure: 0.9, tall: 0.1), Line(text: "~~~", sure: 1, tall: 0.4), Line(text: "smudge", sure: 0.2, tall: 0.5)]), "Box breathing")
+        XCTAssertEqual(CopingCards.Words.title([]), "")
+        let library = CopingCards.Library(), before = Set(library.cards.map(\.id))
+        let added = await library.add(try sample().image)
+        XCTAssertEqual(added, .kept)
+        let id = try XCTUnwrap(library.cards.first { !before.contains($0.id) }).id
+        await library.readWords(id)
+        let card = try XCTUnwrap(library[id])
+        print("read: \(card.words ?? "nothing") / named: \(card.name)")
+        XCTAssertTrue(try XCTUnwrap(card.words).localizedStandardContains("breath"))
+        XCTAssertFalse(card.name.isEmpty)
+        await library.delete(card)
+    }
+
+    func testACodeOpensOnlyOurCards() {
+        XCTAssertEqual(CopingCards.Online.card(in: "https://paulbordjadze.com/cards/abcde23456"), "abcde23456")
+        for no in ["https://paulbordjadze.com/cards/", "http://paulbordjadze.com/cards/abcde23456", "https://paulbordjadze.com.evil.example/cards/abcde23456", "https://evil.example/?https://paulbordjadze.com/cards/abcde23456", "hello"] {
+            XCTAssertNil(CopingCards.Online.card(in: no), no)
+        }
+        XCTAssertEqual(CopingCards.Online.name(in: "<title>Tea &amp; &quot;quiet&quot;</title>"), "Tea & \"quiet\"")
+        XCTAssertEqual(CopingCards.Online.name(in: "<title>Card</title>"), "")
+    }
+
     /// What a therapist sends opens on a client's phone as cards of their own, ready to dress it.
     @MainActor func testAParcelArrivesWhole() async throws {
         let library = CopingCards.Library(), photo = try sample(), s = CopingCards.Studio.find(photo).scan, clean = CopingCards.Studio.clean(CopingCards.Studio.straighten(photo, s), s)

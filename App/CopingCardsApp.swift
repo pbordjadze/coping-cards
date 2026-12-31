@@ -42,8 +42,11 @@ struct HomeView: View {
         }
         .sheet(item: $parcel) { ParcelView(parcel: $0) }
         .alert("Something went wrong", isPresented: Binding { library.problem != nil } set: { if !$0 { library.problem = nil } }) {} message: { Text(library.problem ?? "") }
-        #if DEBUG
-        .task { await library.fillForPictures() }
-        #endif
+        .task {
+            #if DEBUG
+            await library.fillForPictures()
+            #endif
+            await library.readTheRest()
+        }
     }
 }

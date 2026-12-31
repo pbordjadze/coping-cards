@@ -1,3 +1,4 @@
+import CardKit
 import Foundation
 import UIKit
 
@@ -47,6 +48,38 @@ enum Online {
         let a = try await send("add", fields, pictures)
         guard let id = a.id, let url = a.url else { throw Failure(status: 200, errorDescription: "That didn't work. Try again.") }
         return .init(id: id, url: url)
+    }
+
+    /// The card a QR code opens, if it is one of ours.
+    static func card(in code: String) -> String? { code.wholeMatch(of: #/https://paulbordjadze\.com/cards/([a-z2-9]{10})/?/#).map { String($0.1) } }
+
+    /// A card from its page, for anyone who has its code.
+    static func fetch(_ id: String) async throws -> Parcel.Card {
+        let page = String(decoding: try await get(id), as: UTF8.self), front = try await get("\(id)/front.jpg")
+        guard let image = UIImage(data: front) else { throw Failure(status: 200, errorDescription: "This card's picture couldn't be read.") }
+        let back = page.contains("/back.jpg") ? try await get("\(id)/back.jpg") : nil
+        let g = shape(image)
+        return .init(id: UUID(), name: name(in: page), size: g.size, upright: g.upright, style: Style(), front: front, back: back,
+                     backUpright: back.flatMap(UIImage.init(data:)).map { shape($0).upright })
+    }
+
+    /// The page's title, or nothing when it is the site's own word for a card with no name.
+    static func name(in page: String) -> String {
+        guard let t = page.firstMatch(of: #/<title>([^<]*)</title>/#).map({ String($0.1) }), t != "Card" else { return "" }
+        return [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&amp;", "&")].reduce(t) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+    }
+
+    private static func shape(_ i: UIImage) -> (size: CardSize, upright: Bool) {
+        let g = Scan.guessSize(Art.whole, width: Int(i.size.width), height: Int(i.size.height))
+        return (g.size, g.upright)
+    }
+
+    private static func get(_ what: String) async throws -> Data {
+        let data: Data, reply: URLResponse
+        do { (data, reply) = try await URLSession.shared.data(from: URL(string: "\(site)/cards/\(what)")!) } catch { throw Failure(status: 0, errorDescription: "No connection. Try again when you're online.") }
+        let status = (reply as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { throw Failure(status: status, errorDescription: status == 404 ? "That card isn't online any more." : "That didn't work. Try again.") }
+        return data
     }
 
     static func remove(key: String) async throws { _ = try await send("remove", ["key": key]) }

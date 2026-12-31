@@ -35,6 +35,8 @@ struct SavedCard: Codable, Identifiable, Equatable {
     /// What the card's page online answers to; made here, before the first upload.
     var key: String?
     var online: Online?
+    /// What is written on it, for search. Nil until it has been read.
+    var words: String?
 
     var title: String { name.isEmpty ? "Untitled card" : name }
 }

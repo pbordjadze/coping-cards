@@ -21,6 +21,9 @@ struct Parcel: Codable, Identifiable {
     /// The pack they make up, if they were sent as one.
     var pack: Pack?
 
+    /// One card, as its page online holds it.
+    init(_ card: Card) { cards = [card] }
+
     @MainActor init(_ pages: [Client.Page], _ library: Library, pack: Pack? = nil) {
         self.pack = pack
         // signed as their handouts are, unless someone else made it

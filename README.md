@@ -22,7 +22,10 @@ online for its QR code.
   from their library and send them as files. `Genre` sorts what is in them by type.
 - `App/Parcel.swift`: a `.copingset` file carries cards and handouts to someone else who has the app, finished
   pictures only. It opens in the app, which asks before adding anything.
-- `App/Online.swift` puts cards at paulbordjadze.com/cards, with the password from that site.
+- `App/Words.swift` reads what is written on a card, on the phone, to name it and for search. `App/AddMany.swift` takes
+  up to 30 photos at once and stops only for the ones whose card isn't plain to see.
+- `App/Online.swift` puts cards at paulbordjadze.com/cards, with the password from that site. `App/CodeView.swift` reads
+  a printed QR code and brings its card in; no password for that.
 - `project.yml` makes the Xcode project: `xcodegen generate`, then open `CopingCards.xcodeproj`.
 - `.github/workflows/app.yml`: a push builds, tests and pictures every screen in the simulator. Run workflow with
   "Upload" ticked sends a build to TestFlight. macOS minutes are billed in a private repository.

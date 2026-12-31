@@ -32,7 +32,7 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
-        NSCameraUsageDescription: Takes the photo of your card. It stays on this iPhone unless you share it.
+        NSCameraUsageDescription: Takes the photo of your card and reads cards' QR codes. Photos stay on this iPhone unless you share them.
         NSPhotoLibraryAddUsageDescription: Saves your wallpapers and cards to Photos.
         LSSupportsOpeningDocumentsInPlace: false
         CFBundleDocumentTypes:

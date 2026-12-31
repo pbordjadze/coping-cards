@@ -104,8 +104,9 @@ final class Library {
                 return true
             } catch { return false }
         }
-        guard done else { return false }
-        return keep(card)
+        guard done, keep(card) else { return false }
+        Task { await readWords(id) }
+        return true
     }
 
     private func dress(_ card: SavedCard) {
