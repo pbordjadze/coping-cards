@@ -54,12 +54,13 @@ def testers():
     present = {(t["attributes"].get("email") or "").lower() for t in call("GET", f"/betaGroups/{group['id']}/betaTesters?limit=200")}
     for user in call("GET", "/users?limit=200"):
         person = user["attributes"]
-        if person["username"].lower() not in present:
+        # adding someone emails them, so only Paul for now; others when he says
+        if "ACCOUNT_HOLDER" in (person.get("roles") or []) and person["username"].lower() not in present:
             call("POST", "/betaTesters", {
                 "type": "betaTesters", "attributes": {"email": person["username"], "firstName": person.get("firstName") or "",
                                                       "lastName": person.get("lastName") or ""},
                 "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": group["id"]}]}}})
-    print("The internal group has the team")  # never their addresses: these logs can be public
+    print("The internal group has the account holder")  # never their addresses: these logs can be public
 
 
 {"register": register, "testers": testers}[sys.argv[1]]()
