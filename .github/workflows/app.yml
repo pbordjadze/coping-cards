@@ -88,7 +88,9 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
       - name: Why signing failed
         if: failure()
-        run: python3 ci/why.py
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" ci/connect.py look || true
+          python3 ci/why.py
       - name: Upload
         if: inputs.upload
         run: |

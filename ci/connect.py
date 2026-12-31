@@ -1,12 +1,13 @@
 """App Store Connect, through its API. Safe to run again.
 
     connect.py register   the two bundle ids, each with App Groups
-    connect.py testers    the internal TestFlight group: every build, every user of the team
+    connect.py testers    the internal TestFlight group: every build, for the account's owner
+    connect.py look       after a failed signing: what this key may do, and the app groups a profile made now would carry
 
 The app group itself (group.com.pbordjadze.copingcards) has no API: Xcode's signing makes it, or a person does once
 at developer.apple.com › Identifiers › App Groups.
 """
-import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import base64, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 import jwt
 
 API = "https://api.appstoreconnect.apple.com/v1"
@@ -63,4 +64,28 @@ def testers():
     print("The internal group has the account holder")  # never their addresses: these logs can be public
 
 
-{"register": register, "testers": testers}[sys.argv[1]]()
+def look():
+    def attempt(what, *request):
+        try:
+            return call(*request)
+        except SystemExit as error:
+            print(what, "refused:", str(error)[:600])
+    certificates = attempt("Certificates", "GET", "/certificates?limit=200") or []
+    print("Certificates:", sorted(c["attributes"]["certificateType"] for c in certificates))
+    attempt("Users (only an Admin key may)", "GET", "/users?limit=1")
+    signer = next((c["id"] for c in certificates if c["attributes"]["certificateType"].startswith(("DISTRIBUTION", "IOS_DISTRIBUTION"))), None)
+    if not signer:
+        return print("No distribution certificate to try a profile with")
+    for identifier in IDS:
+        bundle = next(b for b in call("GET", "/bundleIds?limit=200&filter[identifier]=" + identifier) if b["attributes"]["identifier"] == identifier)
+        profile = attempt("A profile for " + identifier, "POST", "/profiles", {
+            "type": "profiles", "attributes": {"name": f"Coping Cards check {now}", "profileType": "IOS_APP_STORE"},
+            "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bundle["id"]}},
+                              "certificates": {"data": [{"type": "certificates", "id": signer}]}}})
+        if profile:
+            text = base64.b64decode(profile["attributes"]["profileContent"]).decode("utf-8", "replace")
+            print(identifier, "app groups in its profile:", re.findall(r"<string>(group\.[^<]+)</string>", text) or "none")
+            attempt("Clearing up", "DELETE", f"/profiles/{profile['id']}")
+
+
+{"register": register, "look": look, "testers": testers}[sys.argv[1]]()
