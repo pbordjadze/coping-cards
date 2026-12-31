@@ -65,11 +65,7 @@ struct CardProvider: AppIntentTimelineProvider {
         let cards = Shelf.cards()
         guard let card = cards.first(where: { $0.id == choice.card?.id }) ?? Shelf.today(cards, date) else { return CardEntry(date: date) }
         if lock { return CardEntry(date: date, id: card.id, name: card.title, picture: UIImage(contentsOfFile: Shelf.lockWidget(card.id).path)) }
-        let shape: WidgetShape = switch family {
-        case .systemMedium: .medium
-        case .systemLarge: .large
-        default: .small
-        }
+        let shape = WidgetShape(family)
         // not every card has every face: a painted one has no words to lift
         let picture = [choice.face.made, .card].lazy.compactMap { UIImage(contentsOfFile: Shelf.widget(card.id, $0, shape).path) }.first
         return CardEntry(date: date, id: card.id, name: card.title, picture: picture)

@@ -55,7 +55,7 @@ targets:
   CardWidgets:
     type: app-extension
     platform: iOS
-    sources: [Widgets, Shared]
+    sources: [Widgets, Shared, App/Craft.swift, App/Theme.swift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.pbordjadze.copingcards.widgets
@@ -80,6 +80,8 @@ targets:
       - path: Widgets
         excludes: [CardWidgets.swift]
       - Shared
+      - App/Craft.swift
+      - App/Theme.swift
     dependencies:
       - target: CopingCards
       - package: CardKit

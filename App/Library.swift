@@ -195,12 +195,22 @@ final class Library {
         write()
     }
 
+    /// The packs that hold cards, and the favorites, for the widget that turns through them.
+    func tellWidgets() {
+        func cards(_ pages: [Client.Page]) -> [UUID] { pages.compactMap { if case .card(let id) = $0 { id } else { nil } } }
+        let sets = ([CardSet(id: CardSet.favorites, name: "Favorites", cards: cards(favorites))] + packs.map { CardSet(id: $0.id, name: $0.name, cards: cards($0.pages)) }).filter { !$0.cards.isEmpty }
+        guard sets != CardSet.all() else { return }
+        CardSet.write(sets)
+        WidgetCenter.shared.reloadTimelines(ofKind: "set")
+    }
+
     @discardableResult private func write() -> Bool {
         do {
             try Papers.write(handouts, "handouts")
             try Papers.write(clients, "clients")
             try Papers.write(packs, "packs")
             try Papers.write(favorites, "favorites")
+            tellWidgets()
             return true
         } catch { problem = "That couldn't be saved. \(error.localizedDescription)"; return false }
     }

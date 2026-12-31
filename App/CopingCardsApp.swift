@@ -13,7 +13,7 @@ struct CopingCardsApp: App {
     }
 }
 
-/// The app's places: what you've made, packs to work from, and who it's for.
+/// The app's places: what you've made, packs to work from, who it's for, and tools for the moment.
 struct HomeView: View {
     @Environment(Library.self) private var library
     @State private var place = Place.first
@@ -21,10 +21,10 @@ struct HomeView: View {
     @State private var parcel: Parcel?
 
     private enum Place: Hashable {
-        case library, packs, clients
+        case library, packs, clients, tools
         static var first: Place {
             let show = UserDefaults.standard.string(forKey: "show") ?? ""
-            return show.hasPrefix("client") ? .clients : show.hasPrefix("pack") ? .packs : .library
+            return show.hasPrefix("client") ? .clients : show.hasPrefix("pack") ? .packs : show == "tools" || Exercise(rawValue: show) != nil ? .tools : .library
         }
     }
 
@@ -34,6 +34,7 @@ struct HomeView: View {
             Tab("Library", systemImage: "square.grid.2x2", value: Place.library) { ShelfView() }
             Tab("Packs", systemImage: "shippingbox", value: Place.packs) { PacksView() }
             Tab("Clients", systemImage: "person.2", value: Place.clients) { ClientsView() }
+            Tab("Tools", systemImage: "wind", value: Place.tools) { ToolsView() }
         }
         .onOpenURL { url in
             place = .library
@@ -46,6 +47,7 @@ struct HomeView: View {
             #if DEBUG
             await library.fillForPictures()
             #endif
+            library.tellWidgets()
             await library.readTheRest()
         }
     }

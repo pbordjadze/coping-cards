@@ -79,6 +79,38 @@ final class CardTests: XCTestCase {
         try write(lock.uiImage, "widget-lock")
     }
 
+    @MainActor func testTheTappedWidgetsDraw() throws {
+        for (name, e) in [("box-in", StepEntry(date: .now)), ("box-out", StepEntry(date: .now, place: 2)), ("senses", StepEntry(date: .now, exercise: .senses, place: 1))] {
+            let r = ImageRenderer(content: StepWidgetView(entry: e).padding(16).frame(width: 170, height: 170).background(Theme.paper))
+            r.scale = 3
+            try write(r.uiImage, "widget-\(name)")
+        }
+    }
+
+    func testATapTurnsToTheNextAndExercisesStartOver() {
+        let key = UUID().uuidString, now = Date.now
+        XCTAssertEqual(Turn.at(key, restarts: false, now), 0)
+        Turn.next(key, of: 3, restarts: false, now)
+        Turn.next(key, of: 3, restarts: false, now)
+        XCTAssertEqual(Turn.at(key, restarts: false, now), 2)
+        XCTAssertEqual(Turn.at(key, restarts: true, now.addingTimeInterval(60)), 2)
+        XCTAssertEqual(Turn.at(key, restarts: true, now.addingTimeInterval(Turn.rest + 1)), 0)
+        XCTAssertEqual(Turn.at(key, restarts: false, now.addingTimeInterval(Turn.rest + 1)), 2)
+        Turn.next(key, of: 3, restarts: false, now)
+        XCTAssertEqual(Turn.at(key, restarts: false, now), 0)
+    }
+
+    func testBreathingGoesAroundTheBox() {
+        XCTAssertEqual(Breath(after: 0, side: 4).left, 4)
+        XCTAssertEqual(Breath(after: 3.5, side: 4).left, 1)
+        XCTAssertEqual(Breath(after: 4, side: 4).side, 1)
+        XCTAssertEqual(Breath(after: 9, side: 4).side, 2)
+        XCTAssertEqual(Breath(after: 9, side: 4).along, 0.25, accuracy: 1e-9)
+        XCTAssertEqual(Breath(after: 16, side: 4).rounds, 1)
+        XCTAssertEqual(Breath(after: 16, side: 4).side, 0)
+        XCTAssertEqual(Breath(after: 6, side: 4).full, 1)
+    }
+
     /// Every template, as the page that prints and the picture that is sent.
     @MainActor func testEveryTemplateFillsItsPages() throws {
         for t in Template.allCases {

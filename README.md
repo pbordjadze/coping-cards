@@ -24,6 +24,9 @@ online for its QR code.
   pictures only. It opens in the app, which asks before adding anything.
 - `App/Reading.swift` reads what is written on a card, on the phone, to name it and for search. `App/AddMany.swift` takes
   up to 30 photos at once and stops only for the ones whose card isn't plain to see.
+- `App/ToolsView.swift`: things to do in the moment (box breathing, five senses). `Shared/Exercise.swift` holds their
+  steps, for the app and the widget alike. `Widgets/TurnWidgets.swift`: a pack turned a card at a time, or an exercise a
+  step at a time, by tapping; iOS lets a widget move for two seconds at most, so paced breathing is in the app.
 - `App/Online.swift` puts cards at paulbordjadze.com/cards, with the password from that site. `App/CodeView.swift` reads
   a printed QR code and brings its card in; no password for that.
 - `project.yml` makes the Xcode project: `xcodegen generate`, then open `CopingCards.xcodeproj`.

@@ -85,7 +85,7 @@ struct DecorateView: View {
                 }
                 .padding(.vertical, 4)
             }
-            Text("Touch and hold an empty spot on your Home Screen, then tap Edit, Add Widget, Coping Cards. Hold the widget and tap Edit Widget to pick the card and style. There's one for the Lock Screen too.").font(.footnote).foregroundStyle(.secondary)
+            Text("Touch and hold an empty spot on your Home Screen, then tap Edit, Add Widget, Coping Cards. Hold the widget and tap Edit Widget to pick the card and style. There's one for the Lock Screen too, and one that shows a whole pack, a card for each tap.").font(.footnote).foregroundStyle(.secondary)
         }
     }
 

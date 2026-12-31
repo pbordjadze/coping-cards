@@ -5,6 +5,8 @@ import WidgetKit
 struct CardWidgets: WidgetBundle {
     var body: some Widget {
         CardWidget()
+        SetWidget()
+        StepWidget()
         LockCardWidget()
     }
 }

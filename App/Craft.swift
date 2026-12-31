@@ -81,6 +81,27 @@ struct Tape: View {
     }
 }
 
+/// A box framed in tape, for breathing around: up, across, down and back.
+struct BreathBox: View {
+    var tape: CGFloat
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            Tape(.suns, seed: 3).frame(width: w + tape, height: tape).position(x: w / 2, y: 0)
+            Tape(.suns, seed: 8).frame(width: w + tape, height: tape).position(x: w / 2, y: h)
+            Tape(.suns, seed: 5).frame(width: h + tape, height: tape).rotationEffect(.degrees(90)).position(x: 0, y: h / 2)
+            Tape(.suns, seed: 1).frame(width: h + tape, height: tape).rotationEffect(.degrees(90)).position(x: w, y: h / 2)
+        }
+    }
+
+    /// Where side `i` begins: the bottom left first.
+    static func corner(_ i: Int, in s: CGSize, inset: CGFloat = 0) -> CGPoint {
+        let n = i % 4
+        return CGPoint(x: n < 2 ? inset : s.width - inset, y: n == 0 || n == 3 ? s.height - inset : inset)
+    }
+}
+
 /// A stick-on gem.
 struct Gem: View {
     var lit = true
