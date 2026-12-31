@@ -85,7 +85,9 @@ private struct TemplatePackView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
-                ByMaterial(handouts: Template.pages) { h in Button { use(h.copied()) } label: { HandoutTile(handout: h) }.buttonStyle(Pressable()) }
+                ByMaterial(handouts: Template.pages) { h in
+                    Button { use(h.copied()) } label: { HandoutTile(handout: h).favored(.handout(h.id)) }.buttonStyle(Pressable()).contextMenu { FavoriteButton(page: .handout(h.id)) }
+                }
             }
             .padding(20)
         }
@@ -164,9 +166,10 @@ private struct PackView: View {
     }
 
     private func tile(_ pack: Pack, _ p: Client.Page, @ViewBuilder _ label: () -> some View) -> some View {
-        Button { open(p) } label: { label() }
+        Button { open(p) } label: { label().favored(p) }
             .buttonStyle(Pressable())
             .contextMenu {
+                FavoriteButton(page: p)
                 if case .handout(let id) = p, let h = library.handout(id) {
                     Button("Make a copy to use", systemImage: "plus.square.on.square") { let copy = h.copied(); library.keep(copy); open(.handout(copy.id)) }
                     Picker("Type", selection: Binding { h.sort } set: { var now = h; now.material = $0; library.keep(now) }) { ForEach(Genre.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.menu)

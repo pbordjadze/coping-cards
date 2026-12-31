@@ -12,7 +12,15 @@ enum Template: String, CaseIterable, Identifiable {
     static let pages: [Handout] = allCases.map { t in
         var h = t.handout
         h.material = t.material
+        h.id = t.steady
         return h
+    }
+
+    /// The same id on every phone and at every launch, so a template can be a favorite. The numbers never change;
+    /// a new template takes the next one.
+    private var steady: UUID {
+        let n: UInt8 = switch self { case .copingCard: 1; case .senses: 2; case .week: 3; case .session: 4; case .breathing: 5; case .thoughts: 6; case .control: 7; case .checkIn: 8 }
+        return UUID(uuid: (0x7E, 0x3A, 0x11, 0x5C, 0x20, 0x4B, 0x4D, 0x90, 0x8F, 0x61, 0, 0, 0, 0, 0, n))
     }
 
     private var material: Genre {

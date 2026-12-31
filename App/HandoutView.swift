@@ -74,6 +74,7 @@ struct HandoutView: View {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("Style", systemImage: "paintbrush") { dressing = true }
                 Button("Share", systemImage: "square.and.arrow.up") { sending = true }
+                Menu("More", systemImage: "ellipsis") { FavoriteButton(page: .handout(id)) }
             }
             ToolbarItem(placement: .bottomBar) {
                 Menu("Add", systemImage: "plus") {

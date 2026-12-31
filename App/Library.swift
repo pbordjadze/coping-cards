@@ -69,6 +69,8 @@ final class Library {
     private(set) var handouts: [Handout] = Papers.read("handouts")
     private(set) var clients: [Client] = Papers.read("clients")
     private(set) var packs: [Pack] = Papers.read("packs")
+    /// Cards, handouts and templates kept close, the latest first.
+    private(set) var favorites: [Client.Page] = Papers.read("favorites")
     /// Goes up when a card's trim has been drawn again, for the handouts that wear it.
     private(set) var trims = 0
     var problem: String?
@@ -135,6 +137,7 @@ final class Library {
         }
         for i in clients.indices { clients[i].pages.removeAll { $0 == .card(card.id) } }
         for i in packs.indices { packs[i].pages.removeAll { $0 == .card(card.id) } }
+        favorites.removeAll { $0 == .card(card.id) }
         write()
         WidgetCenter.shared.reloadAllTimelines()
     }
@@ -164,7 +167,13 @@ final class Library {
         handouts.removeAll { $0.id == handout.id }
         for i in clients.indices { clients[i].pages.removeAll { $0 == .handout(handout.id) } }
         for i in packs.indices { packs[i].pages.removeAll { $0 == .handout(handout.id) } }
+        favorites.removeAll { $0 == .handout(handout.id) }
         if write() { Papers.drop(handout.blocks) }
+    }
+
+    func favor(_ page: Client.Page) {
+        if let i = favorites.firstIndex(of: page) { favorites.remove(at: i) } else { favorites.insert(page, at: 0) }
+        write()
     }
 
     func pack(_ id: UUID) -> Pack? { packs.first { $0.id == id } }
@@ -190,6 +199,7 @@ final class Library {
             try Papers.write(handouts, "handouts")
             try Papers.write(clients, "clients")
             try Papers.write(packs, "packs")
+            try Papers.write(favorites, "favorites")
             return true
         } catch { problem = "That couldn't be saved. \(error.localizedDescription)"; return false }
     }
@@ -209,6 +219,8 @@ final class Library {
             for t in [Template.senses, .copingCard, .thoughts] { var h = t.handout; if t != .thoughts { h.dress = card.id }; keep(h) }
             keep(Client(name: "J.", pages: [.card(card.id)] + handouts.prefix(2).map { .handout($0.id) }))
             keep(Client(name: "Sunflower", pages: [.card(card.id)]))
+            favor(.card(card.id))
+            favor(.handout(Template.pages[4].id))
             keep(Pack(name: "Calm down kit", pages: [.card(card.id)] + handouts.suffix(2).map { .handout($0.id) }))
             await drawing[card.id]?.value
         }

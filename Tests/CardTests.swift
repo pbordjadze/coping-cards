@@ -113,6 +113,9 @@ final class CardTests: XCTestCase {
     }
 
     func testEveryTemplateHasItsPlace() {
+        // each has an id of its own that never changes, since favorites remember it
+        XCTAssertEqual(Set(CopingCards.Template.pages.map(\.id)).count, CopingCards.Template.allCases.count)
+        XCTAssertEqual(CopingCards.Template.pages[0].id.uuidString, "7E3A115C-204B-4D90-8F61-000000000001")
         XCTAssertEqual(CopingCards.Template.pages.count, CopingCards.Template.allCases.count)
         XCTAssertEqual(Set(CopingCards.Template.pages.map(\.sort)), Set(CopingCards.Genre.allCases))
     }
@@ -139,6 +142,8 @@ final class CardTests: XCTestCase {
         let pack = try XCTUnwrap(library.packs.last)
         XCTAssertEqual(pack.name, "Calm")
         XCTAssertEqual(pack.pages, [.handout(page.id)])
+        library.favor(.handout(page.id))
+        XCTAssertEqual(library.favorites.first, .handout(page.id))
         library.delete(pack)
         XCTAssertNotNil(library.handout(page.id))
         XCTAssertNotNil(CopingCards.Studio.kit(new))
@@ -146,6 +151,7 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(picture.width, clean.width)
         for c in [card, new] { await library.delete(c) }
         for x in [h, page] { library.delete(x) }
+        XCTAssertFalse(library.favorites.contains(.handout(page.id)))
         XCTAssertNil(CopingCards.Parcel.read(try XCTUnwrap(Bundle.main.url(forResource: "Sample", withExtension: "jpg"))))
     }
 }

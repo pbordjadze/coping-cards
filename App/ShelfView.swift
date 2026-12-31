@@ -120,10 +120,11 @@ struct ShelfView: View {
     }
 
     private func tile(_ page: Client.Page, @ViewBuilder _ label: () -> some View) -> some View {
-        NavigationLink(value: page, label: label)
+        NavigationLink(value: page) { label().favored(page) }
             .buttonStyle(Pressable())
             .matchedTransitionSource(id: page, in: zoom)
             .contextMenu {
+                FavoriteButton(page: page)
                 if case .handout(let id) = page, let h = library.handout(id) {
                     Button("Duplicate", systemImage: "plus.square.on.square") {
                         var copy = h.copied()

@@ -56,6 +56,7 @@ struct CardView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu("More", systemImage: "ellipsis") {
+                    FavoriteButton(page: .card(id))
                     Button("Rename", systemImage: "pencil") { name = card.name; renaming = true }
                     Button("Delete…", systemImage: "trash", role: .destructive) { deleting = true }
                 }
