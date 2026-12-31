@@ -122,9 +122,9 @@ final class CardTests: XCTestCase {
 
     /// A new card is named by its biggest writing, and found by any of it.
     @MainActor func testACardIsReadAndNamed() async throws {
-        typealias Line = CopingCards.Words.Line
-        XCTAssertEqual(CopingCards.Words.title([Line(text: "in for four", sure: 1, tall: 0.05), Line(text: "BOX BREATHING", sure: 0.9, tall: 0.1), Line(text: "~~~", sure: 1, tall: 0.4), Line(text: "smudge", sure: 0.2, tall: 0.5)]), "Box breathing")
-        XCTAssertEqual(CopingCards.Words.title([]), "")
+        typealias Line = CopingCards.Reading.Line
+        XCTAssertEqual(CopingCards.Reading.title([Line(text: "in for four", sure: 1, tall: 0.05), Line(text: "BOX BREATHING", sure: 0.9, tall: 0.1), Line(text: "~~~", sure: 1, tall: 0.4), Line(text: "smudge", sure: 0.2, tall: 0.5)]), "Box breathing")
+        XCTAssertEqual(CopingCards.Reading.title([]), "")
         let library = CopingCards.Library(), before = Set(library.cards.map(\.id))
         let added = await library.add(try sample().image)
         XCTAssertEqual(added, .kept)

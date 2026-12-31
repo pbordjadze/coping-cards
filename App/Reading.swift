@@ -2,9 +2,9 @@ import UIKit
 import Vision
 
 /// The words on a card, read on the phone: they name a new card, and let search find any of them.
-enum Words {
+enum Reading {
     /// Empty when there are none; nil when they couldn't be read, to try again another day.
-    static func read(_ picture: URL) -> (all: String, title: String)? {
+    static func read(_ picture: URL) -> Found? {
         guard let image = UIImage(contentsOfFile: picture.path)?.cgImage else { return nil }
         let r = VNRecognizeTextRequest()
         r.recognitionLevel = .accurate
@@ -12,9 +12,10 @@ enum Words {
         r.automaticallyDetectsLanguage = true
         guard (try? VNImageRequestHandler(cgImage: image).perform([r])) != nil else { return nil }
         let lines = (r.results ?? []).compactMap { o in o.topCandidates(1).first.map { Line(text: $0.string, sure: $0.confidence, tall: o.boundingBox.height) } }
-        return (lines.map(\.text).joined(separator: "\n"), title(lines))
+        return Found(all: lines.map(\.text).joined(separator: "\n"), title: title(lines))
     }
 
+    struct Found: Sendable { var all: String; var title: String }
     struct Line { var text: String; var sure: Float; var tall: CGFloat }
 
     /// The biggest writing on the card, when it was read well enough to be a name.
@@ -31,12 +32,13 @@ extension Library {
     /// Reads a card's words, and names it by them if it has no name yet.
     func readWords(_ id: UUID) async {
         guard let card = self[id] else { return }
-        let sides = [Side.front] + (card.back == nil ? [] : [.back])
-        let read = await Studio.off { sides.map { Words.read(Shelf.clean(id, $0)) } }
+        let sides: [Side] = card.back == nil ? [.front] : [.front, .back]
+        let read = await Studio.off { () -> [Reading.Found?] in sides.map { Reading.read(Shelf.clean(id, $0)) } }
         // changed or deleted meanwhile: that change has its own reading
-        guard var now = self[id], now.front == card.front, now.back == card.back, !read.contains(where: { $0 == nil }) else { return }
-        now.words = read.compactMap { $0?.all }.joined(separator: "\n")
-        if now.name.isEmpty { now.name = read.first??.title ?? "" }
+        let found = read.compactMap { $0 }
+        guard var now = self[id], now.front == card.front, now.back == card.back, found.count == sides.count else { return }
+        now.words = found.map(\.all).joined(separator: "\n")
+        if now.name.isEmpty { now.name = found[0].title }
         if now != self[id] { keep(now) }
     }
 
