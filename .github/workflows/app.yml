@@ -19,19 +19,20 @@ jobs:
   where:
     if: github.event_name == 'push'
     # Paul's MacBook when it said it was there in the last 15 minutes (nix-config ci-runner.nix, MAC_SEEN),
-    # else GitHub's Mac, which this private repository pays for. Never make this repository public with it on.
+    # else GitHub's Mac, only when the commit says [mac]: its minutes count ten times against the account's monthly
+    # allowance, which ran out on Dec 31, 2026. Never make this repository public with Paul's Mac on.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs: { mac: '${{ steps.pick.outputs.mac }}' }
     steps:
       - id: pick
-        env: { SEEN: '${{ vars.MAC_SEEN }}' }
+        env: { SEEN: '${{ vars.MAC_SEEN }}', SAID: '${{ github.event.head_commit.message }}' }
         run: |
-          [[ "$SEEN" =~ ^[0-9]+$ ]] && (( $(date +%s) - SEEN < 900 )) && MAC=pauls-mbp || MAC=xcode-27
+          [[ "$SEEN" =~ ^[0-9]+$ ]] && (( $(date +%s) - SEEN < 900 )) && MAC=pauls-mbp || { [[ "$SAID" == *'[mac]'* ]] && MAC=xcode-27 || MAC=; }
           echo "mac=$MAC" | tee -a "$GITHUB_OUTPUT"
   simulator:
     needs: where
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && needs.where.outputs.mac != ''
     runs-on: ${{ needs.where.outputs.mac }}
     timeout-minutes: ${{ needs.where.outputs.mac == 'xcode-27' && 20 || 80 }}
     steps:
