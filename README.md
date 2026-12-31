@@ -18,6 +18,8 @@ online for its QR code.
 - Handouts and clients stay in the app's own folder, unreadable while the phone is locked, and a client's name is
   never on what is sent. People's own photos never go in this repository; `Sample.jpg` is made up.
 - `tools/icon.py` draws the icon.
+- `App/PacksView.swift`: packs, collections to work from. The app's own templates are the first; people make their own
+  from their library and send them as files. `Genre` sorts what is in them by type.
 - `App/Parcel.swift`: a `.copingset` file carries cards and handouts to someone else who has the app, finished
   pictures only. It opens in the app, which asks before adding anything.
 - `App/Online.swift` puts cards at paulbordjadze.com/cards, with the password from that site.

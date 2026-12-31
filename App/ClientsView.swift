@@ -23,7 +23,7 @@ struct ClientsView: View {
                     List(library.clients) { client in
                         NavigationLink(value: client.id) {
                             HStack(spacing: 18) {
-                                Fan(pages: client.pages).frame(width: 84, height: 72)
+                                Fan(sheets: library.sheets(client.pages)).frame(width: 84, height: 72)
                                 Text(client.name).font(.display(.title3, weight: .semibold))
                             }
                             .padding(.vertical, 8)
@@ -54,36 +54,6 @@ struct ClientsView: View {
         #if DEBUG
         .onChange(of: library.filled, initial: true) { if library.filled, UserDefaults.standard.string(forKey: "show") == "client", let c = library.clients.first { path = [c.id] } }
         #endif
-    }
-}
-
-/// The first few things in a set, fanned and taped together.
-private struct Fan: View {
-    @Environment(Library.self) private var library
-    var pages: [Client.Page]
-    var body: some View {
-        let some = Array(pages.prefix(3).enumerated())
-        ZStack {
-            ForEach(some.reversed(), id: \.element) { i, p in
-                Group {
-                    switch p {
-                    case .card(let id): if let card = library[id] { CardPicture(card: card, side: .front) }
-                    case .handout(let id): if let h = library.handout(id) { HandoutPicture(handout: h) }
-                    }
-                }
-                .frame(width: 66, height: 60)
-                .rotationEffect(.degrees([-3, 6, -9][i]))
-                .offset(x: [0, 7, -7][i], y: [4, 1, 1][i])
-            }
-            if let first = pages.first { Tape(for: first.id).frame(width: 32, height: 10).rotationEffect(.degrees(-4)).offset(y: 5 - tall(first) / 2) }
-        }
-        .accessibilityHidden(true)
-    }
-
-    /// How tall the top one is in its 66 by 60, so the tape holds its edge.
-    private func tall(_ p: Client.Page) -> CGFloat {
-        guard case .card(let id) = p, let s = library[id]?.front, s.upright == (s.turn % 2 == 1) else { return 60 }
-        return min(60, 66 / s.size.ratio)
     }
 }
 
@@ -207,6 +177,8 @@ struct SendView: View {
     @Environment(\.dismiss) private var dismiss
     var pages: [Client.Page]
     var name: String
+    /// The pack these are, when they are sent as one.
+    var pack: Pack?
     @State private var pictures: [URL] = []
     @State private var pdf: URL?
     @State private var parcel: URL?
@@ -233,7 +205,7 @@ struct SendView: View {
             try? await Task.sleep(for: .milliseconds(350))
             pictures = Press.pictures(pages, library)
             pdf = Press.pdf(pages, named: name, library)
-            parcel = Parcel(pages, library).write(named: name)
+            parcel = Parcel(pages, library, pack: pack).write(named: name)
             ready = true
         }
     }

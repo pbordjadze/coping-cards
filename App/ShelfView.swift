@@ -126,15 +126,8 @@ struct ShelfView: View {
             .contextMenu {
                 if case .handout(let id) = page, let h = library.handout(id) {
                     Button("Duplicate", systemImage: "plus.square.on.square") {
-                        var copy = h
-                        copy.id = UUID()
-                        for i in copy.blocks.indices {
-                            let old = copy.blocks[i].id
-                            copy.blocks[i].id = UUID()
-                            Papers.copyPicture(old, copy.blocks[i].id)
-                        }
+                        var copy = h.copied()
                         copy.title = h.title.isEmpty ? "" : "\(h.title) copy"
-                        copy.made = .now
                         library.keep(copy)
                     }
                 }

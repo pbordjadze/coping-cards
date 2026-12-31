@@ -6,8 +6,23 @@ enum Template: String, CaseIterable, Identifiable {
     case copingCard, senses, week, session, breathing, thoughts, control, checkIn
     var id: String { rawValue }
 
-    static let toRead: [Template] = [.senses, .breathing, .session]
-    static let toWrite: [Template] = [.copingCard, .week, .thoughts, .control, .checkIn]
+    /// The pack these make up, by name.
+    static let pack = "Template"
+    /// Each one made once, so its picture is drawn once.
+    static let pages: [Handout] = allCases.map { t in
+        var h = t.handout
+        h.material = t.material
+        return h
+    }
+
+    private var material: Genre {
+        switch self {
+        case .copingCard: .cards
+        case .thoughts, .control: .worksheets
+        case .week, .checkIn: .checkIns
+        case .senses, .breathing, .session: .reading
+        }
+    }
 
     var handout: Handout {
         switch self {

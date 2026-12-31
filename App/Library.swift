@@ -68,6 +68,7 @@ final class Library {
     private(set) var cards = Shelf.cards()
     private(set) var handouts: [Handout] = Papers.read("handouts")
     private(set) var clients: [Client] = Papers.read("clients")
+    private(set) var packs: [Pack] = Papers.read("packs")
     /// Goes up when a card's trim has been drawn again, for the handouts that wear it.
     private(set) var trims = 0
     var problem: String?
@@ -133,11 +134,12 @@ final class Library {
             if handouts[i].dress == card.id { handouts[i].dress = nil }
         }
         for i in clients.indices { clients[i].pages.removeAll { $0 == .card(card.id) } }
+        for i in packs.indices { packs[i].pages.removeAll { $0 == .card(card.id) } }
         write()
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    // MARK: Handouts and clients
+    // MARK: Handouts, clients and packs
 
     /// Counts changes to pictures on handouts, which are files beside them.
     var pictures = 0
@@ -161,7 +163,21 @@ final class Library {
     func delete(_ handout: Handout) {
         handouts.removeAll { $0.id == handout.id }
         for i in clients.indices { clients[i].pages.removeAll { $0 == .handout(handout.id) } }
+        for i in packs.indices { packs[i].pages.removeAll { $0 == .handout(handout.id) } }
         if write() { Papers.drop(handout.blocks) }
+    }
+
+    func pack(_ id: UUID) -> Pack? { packs.first { $0.id == id } }
+
+    func keep(_ pack: Pack) {
+        if let i = packs.firstIndex(where: { $0.id == pack.id }) { packs[i] = pack } else { packs.append(pack) }
+        write()
+    }
+
+    /// Lets go of the pack; what is in it stays in the library.
+    func delete(_ pack: Pack) {
+        packs.removeAll { $0.id == pack.id }
+        write()
     }
 
     func delete(_ client: Client) {
@@ -173,6 +189,7 @@ final class Library {
         do {
             try Papers.write(handouts, "handouts")
             try Papers.write(clients, "clients")
+            try Papers.write(packs, "packs")
             return true
         } catch { problem = "That couldn't be saved. \(error.localizedDescription)"; return false }
     }
@@ -192,6 +209,7 @@ final class Library {
             for t in [Template.senses, .copingCard, .thoughts] { var h = t.handout; if t != .thoughts { h.dress = card.id }; keep(h) }
             keep(Client(name: "J.", pages: [.card(card.id)] + handouts.prefix(2).map { .handout($0.id) }))
             keep(Client(name: "Sunflower", pages: [.card(card.id)]))
+            keep(Pack(name: "Calm down kit", pages: [.card(card.id)] + handouts.suffix(2).map { .handout($0.id) }))
             await drawing[card.id]?.value
         }
         filled = true

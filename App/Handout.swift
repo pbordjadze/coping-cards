@@ -15,10 +15,33 @@ struct Handout: Codable, Identifiable, Equatable {
     var dress: UUID?
     /// The tape along its top, when it doesn't match a card. Nothing leaves it plain.
     var tape: Tape.Pattern? = .waves
+    /// Where it is found, when someone has said; see `sort`.
+    var material: Genre?
     var made = Date.now
     var changed = Date.now
 
     var name: String { title.isEmpty ? "Untitled handout" : title }
+    /// What was said, or what it looks like: something to fill in, or something to read.
+    var sort: Genre { material ?? (blocks.contains { [.lines, .scale, .table, .checks].contains($0.kind) } ? .worksheets : .reading) }
+
+    /// The same page as a new one, its pictures copied beside it.
+    @MainActor func copied() -> Handout {
+        var copy = self
+        copy.id = UUID()
+        copy.made = .now
+        for i in copy.blocks.indices {
+            let old = copy.blocks[i].id
+            copy.blocks[i].id = UUID()
+            Papers.copyPicture(old, copy.blocks[i].id)
+        }
+        return copy
+    }
+}
+
+/// The types of material, in the order they are offered.
+enum Genre: String, Codable, CaseIterable, Identifiable {
+    case cards = "Coping cards", worksheets = "Worksheets", checkIns = "Check-ins", reading = "To read and keep"
+    var id: String { rawValue }
 }
 
 /// One thing on a page, in the order it is read.
@@ -84,6 +107,16 @@ struct Client: Codable, Identifiable, Equatable {
     var id = UUID()
     var name = ""
     var pages: [Page] = []
+}
+
+/// A named collection of cards and handouts to work from: this app's own templates, ones a therapist gathers, and
+/// ones they are sent. New kinds of pack need only new optional fields here, which older ones simply lack.
+struct Pack: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var name = ""
+    /// Who made it, as they sign their handouts.
+    var by = ""
+    var pages: [Client.Page] = []
 }
 
 /// Handouts and clients on disk, in the app's own folder: unlike cards, no widget needs them.

@@ -112,6 +112,11 @@ final class CardTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(CGPDFDocument(XCTUnwrap(CGDataProvider(data: data as CFData)))).numberOfPages, 2)
     }
 
+    func testEveryTemplateHasItsPlace() {
+        XCTAssertEqual(CopingCards.Template.pages.count, CopingCards.Template.allCases.count)
+        XCTAssertEqual(Set(CopingCards.Template.pages.map(\.sort)), Set(CopingCards.Genre.allCases))
+    }
+
     /// What a therapist sends opens on a client's phone as cards of their own, ready to dress it.
     @MainActor func testAParcelArrivesWhole() async throws {
         let library = CopingCards.Library(), photo = try sample(), s = CopingCards.Studio.find(photo).scan, clean = CopingCards.Studio.clean(CopingCards.Studio.straighten(photo, s), s)
@@ -121,7 +126,7 @@ final class CardTests: XCTestCase {
         var h = CopingCards.Template.senses.handout
         h.dress = card.id
         library.keep(h)
-        let url = try XCTUnwrap(CopingCards.Parcel([.handout(h.id)], library).write(named: "Test"))
+        let url = try XCTUnwrap(CopingCards.Parcel([.handout(h.id)], library, pack: CopingCards.Pack(name: "Calm", pages: [.handout(h.id)])).write(named: "Test"))
         let parcel = try XCTUnwrap(CopingCards.Parcel.read(url))
         XCTAssertEqual(parcel.cards.count, 1)
         let before = Set(library.cards.map(\.id)), added = await library.add(parcel)
@@ -130,6 +135,12 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(new.name, "Box breathing")
         XCTAssertEqual(page.dress, new.id)
         XCTAssertNotEqual(page.id, h.id)
+        // the pack it was sent as comes too, pointing at what arrived
+        let pack = try XCTUnwrap(library.packs.last)
+        XCTAssertEqual(pack.name, "Calm")
+        XCTAssertEqual(pack.pages, [.handout(page.id)])
+        library.delete(pack)
+        XCTAssertNotNil(library.handout(page.id))
         XCTAssertNotNil(CopingCards.Studio.kit(new))
         let picture = try XCTUnwrap(Pixels(XCTUnwrap(UIImage(contentsOfFile: CopingCards.Shelf.clean(new.id, .front).path)), long: 3600))
         XCTAssertEqual(picture.width, clean.width)

@@ -3,18 +3,37 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Ready-made starting points, each shown as the page it makes.
+/// Starting points from every pack, by type of material, each shown as the page it makes.
 struct TemplatesView: View {
+    @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
     var pick: (Handout) -> Void
-    @State private var pictures: [Template: UIImage] = [:]
+    /// The pack to choose from; nothing means all of them.
+    @State private var from: String?
+
+    private struct Source: Identifiable { var id: String; var name: String; var pages: [Handout] }
+    private var packs: [Source] {
+        var all = [Source(id: Template.pack, name: Template.pack, pages: Template.pages)]
+        for p in library.packs {
+            let pages = library.handouts(in: p.pages)
+            if !pages.isEmpty { all.append(Source(id: p.id.uuidString, name: p.name, pages: pages)) }
+        }
+        return all
+    }
 
     var body: some View {
+        let packs = packs, shown = packs.filter { from == nil || $0.id == from }.flatMap(\.pages)
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
-                    section("Worksheets", Template.toWrite)
-                    section("To read and keep", Template.toRead)
+                    if packs.count > 1 {
+                        Picker("Pack", selection: $from) {
+                            Text("All packs").tag(String?.none)
+                            ForEach(packs) { Text($0.name).tag(String?.some($0.id)) }
+                        }
+                        .pickerStyle(.menu).buttonStyle(.glass)
+                    }
+                    ByMaterial(handouts: shown) { h in Button { pick(h.copied()) } label: { HandoutTile(handout: h) }.buttonStyle(Pressable()) }
                 }
                 .padding(20)
             }
@@ -24,26 +43,6 @@ struct TemplatesView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) { Button("Blank page") { pick(Handout(blocks: [.blank(.words)])) } }
-            }
-        }
-        .task {
-            for t in Template.toWrite + Template.toRead where pictures[t] == nil {
-                pictures[t] = Press.picture(t.handout, scale: 1.5)
-                await Task.yield()
-            }
-        }
-    }
-
-    private func section(_ title: String, _ all: [Template]) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            GridHeading(text: title)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18)], spacing: 26) {
-                ForEach(all) { t in
-                    Button { pick(t.handout) } label: {
-                        Tile(title: t.handout.title) { Color.white.overlay(alignment: .top) { if let p = pictures[t] { Image(uiImage: p).resizable().scaledToFill() } } }
-                    }
-                    .buttonStyle(Pressable())
-                }
             }
         }
     }

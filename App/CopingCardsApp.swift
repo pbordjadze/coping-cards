@@ -13,19 +13,26 @@ struct CopingCardsApp: App {
     }
 }
 
-/// The app's two places: what you've made, and who it's for.
+/// The app's places: what you've made, packs to work from, and who it's for.
 struct HomeView: View {
     @Environment(Library.self) private var library
-    @State private var place = UserDefaults.standard.string(forKey: "show")?.hasPrefix("client") == true ? Place.clients : .library
+    @State private var place = Place.first
 
     @State private var parcel: Parcel?
 
-    private enum Place: Hashable { case library, clients }
+    private enum Place: Hashable {
+        case library, packs, clients
+        static var first: Place {
+            let show = UserDefaults.standard.string(forKey: "show") ?? ""
+            return show.hasPrefix("client") ? .clients : show.hasPrefix("pack") ? .packs : .library
+        }
+    }
 
     var body: some View {
         @Bindable var library = library
         TabView(selection: $place) {
             Tab("Library", systemImage: "square.grid.2x2", value: Place.library) { ShelfView() }
+            Tab("Packs", systemImage: "shippingbox", value: Place.packs) { PacksView() }
             Tab("Clients", systemImage: "person.2", value: Place.clients) { ClientsView() }
         }
         .onOpenURL { url in

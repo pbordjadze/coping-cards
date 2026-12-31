@@ -18,8 +18,13 @@ struct Parcel: Codable, Identifiable {
     var handouts: [Handout] = []
     /// Handouts' own pictures, by block.
     var pictures: [String: Data] = [:]
+    /// The pack they make up, if they were sent as one.
+    var pack: Pack?
 
-    @MainActor init(_ pages: [Client.Page], _ library: Library) {
+    @MainActor init(_ pages: [Client.Page], _ library: Library, pack: Pack? = nil) {
+        self.pack = pack
+        // signed as their handouts are, unless someone else made it
+        if self.pack?.by.isEmpty == true { self.pack?.by = UserDefaults.standard.string(forKey: Press.footKey) ?? "" }
         var wanted: [UUID] = []
         for p in pages {
             switch p {
@@ -71,8 +76,11 @@ extension Library {
             }
             known[c.id] = card.id
         }
+        var pages: [UUID: UUID] = [:]
         for var h in parcel.handouts {
+            let was = h.id
             h.id = UUID()
+            pages[was] = h.id
             h.dress = h.dress.flatMap { known[$0] }
             var blocks: [Block] = []
             for var b in h.blocks {
@@ -88,6 +96,18 @@ extension Library {
             }
             h.blocks = blocks
             keep(h)
+        }
+        if var pack = parcel.pack {
+            pack.id = UUID()
+            pack.name = String(pack.name.prefix(200))
+            pack.by = String(pack.by.prefix(200))
+            pack.pages = pack.pages.compactMap { p -> Client.Page? in
+                switch p {
+                case .card(let id): known[id].map(Client.Page.card)
+                case .handout(let id): pages[id].map(Client.Page.handout)
+                }
+            }
+            keep(pack)
         }
         return true
     }
@@ -124,7 +144,7 @@ struct ParcelView: View {
                 .padding(20)
             }
             .background(Theme.paper)
-            .navigationTitle("Sent to you")
+            .navigationTitle(parcel.pack?.name ?? "Sent to you")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Not now", systemImage: "xmark") { dismiss() }.disabled(adding) } }
             .safeAreaInset(edge: .bottom) {
