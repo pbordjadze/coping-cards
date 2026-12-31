@@ -148,7 +148,7 @@ struct PickView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 18)], spacing: 24) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 18, alignment: .top)], spacing: 24) {
                     ForEach(library.cards) { card in pick(.card(card.id)) { CardTile(card: card) } }
                     if !cardsOnly { ForEach(library.handouts) { h in pick(.handout(h.id)) { HandoutTile(handout: h) } } }
                 }

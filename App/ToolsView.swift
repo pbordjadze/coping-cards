@@ -10,7 +10,7 @@ struct ToolsView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18)], spacing: 26) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18, alignment: .top)], spacing: 26) {
                         ForEach(Exercise.allCases) { e in
                             NavigationLink(value: e) { Tile(title: e.title) { picture(e) } }
                                 .buttonStyle(Pressable())

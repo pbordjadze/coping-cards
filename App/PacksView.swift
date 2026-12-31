@@ -12,7 +12,7 @@ struct PacksView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18)], spacing: 26) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18, alignment: .top)], spacing: 26) {
                     NavigationLink(value: Place.templates) {
                         Tile(title: Template.pack, note: "\(Template.pages.count) to start from") { Fan(sheets: Template.pages.map(Fan.Sheet.handout), scale: 1.9) }
                     }
@@ -69,7 +69,7 @@ struct ByMaterial<Item: View>: View {
             if !some.isEmpty || !own.isEmpty {
                 VStack(alignment: .leading, spacing: 16) {
                     GridHeading(text: m.rawValue)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18)], spacing: 26) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18, alignment: .top)], spacing: 26) {
                         ForEach(own) { card($0) }
                         ForEach(some) { item($0) }
                     }

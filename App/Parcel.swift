@@ -136,7 +136,7 @@ struct ParcelView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 18)], spacing: 24) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 18, alignment: .top)], spacing: 24) {
                         ForEach(parcel.cards, id: \.id) { c in
                             Tile(title: c.name.isEmpty ? "Untitled card" : c.name) { if let p = UIImage(data: c.front) { Image(uiImage: p).resizable().scaledToFit().clipShape(.rect(cornerRadius: 4)).padding(16) } }
                         }

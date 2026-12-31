@@ -161,7 +161,7 @@ struct ShelfView: View {
     private func section(_ title: String, @ViewBuilder _ tiles: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             GridHeading(text: title)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18)], spacing: 26, content: tiles)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18, alignment: .top)], spacing: 26, content: tiles)
         }
     }
 
