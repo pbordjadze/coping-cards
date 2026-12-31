@@ -99,6 +99,7 @@ struct ShelfView: View {
     private var grid: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 36) {
+                if search.isEmpty, !library.favorites.isEmpty { FavoritesRow { path.append($0) }.padding(.horizontal, -20) }
                 if !cards.isEmpty { section("Cards") { ForEach(cards) { card in tile(.card(card.id)) { CardTile(card: card) } } } }
                 if !handouts.isEmpty { section("Handouts") { ForEach(handouts) { h in tile(.handout(h.id)) { HandoutTile(handout: h) } } } }
             }
@@ -110,6 +111,7 @@ struct ShelfView: View {
         .searchable(text: $search, prompt: "Search")
         .animation(.snappy, value: library.cards.map(\.id))
         .animation(.snappy, value: library.handouts.map(\.id))
+        .animation(.snappy, value: library.favorites)
     }
 
     private func section(_ title: String, @ViewBuilder _ tiles: () -> some View) -> some View {
