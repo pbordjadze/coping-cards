@@ -75,9 +75,15 @@ private struct Fan: View {
                 .rotationEffect(.degrees([-3, 6, -9][i]))
                 .offset(x: [0, 7, -7][i], y: [4, 1, 1][i])
             }
-            if let first = pages.first { Tape(for: first.id).frame(width: 32, height: 10).rotationEffect(.degrees(-4)).offset(y: -26) }
+            if let first = pages.first { Tape(for: first.id).frame(width: 32, height: 10).rotationEffect(.degrees(-4)).offset(y: 5 - tall(first) / 2) }
         }
         .accessibilityHidden(true)
+    }
+
+    /// How tall the top one is in its 66 by 60, so the tape holds its edge.
+    private func tall(_ p: Client.Page) -> CGFloat {
+        guard case .card(let id) = p, let s = library[id]?.front, s.upright == (s.turn % 2 == 1) else { return 60 }
+        return min(60, 66 / s.size.ratio)
     }
 }
 

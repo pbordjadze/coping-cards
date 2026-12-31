@@ -75,7 +75,7 @@ struct ScanView: View {
             .accessibilityLabel("The cleaned card")
             Form {
                 Section {
-                    Picker("Look", selection: s.look) { Text("True").tag(Look.photo); Text("Clean").tag(Look.clean); Text("Flat").tag(Look.graphic); Text("Ink").tag(Look.ink) }.pickerStyle(.segmented)
+                    Picker("Look", selection: s.look) { Text("As made").tag(Look.photo); Text("Crisp").tag(Look.clean); Text("Flat").tag(Look.graphic); Text("Ink").tag(Look.ink) }.pickerStyle(.segmented)
                     Picker("Paper", selection: s.paper) { Text("White").tag(Paper.white); Text("Cream").tag(Paper.cream); Text("As it was").tag(Paper.own) }.pickerStyle(.segmented).disabled(s.wrappedValue.unruled)
                     DisclosureGroup("Adjust") {
                         LabeledContent("Brightness") { Slider(value: s.bright, in: -1...1).accessibilityLabel("Brightness") }

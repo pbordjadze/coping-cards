@@ -59,7 +59,6 @@ enum Shelf {
     static func clean(_ id: UUID, _ side: Side) -> URL { folder(id).appending(path: "\(side.rawValue).jpg") }
     static func widget(_ id: UUID, _ face: WidgetFace, _ shape: WidgetShape) -> URL { folder(id).appending(path: "widget-\(face.rawValue)-\(shape.rawValue).png") }
     static func trim(_ id: UUID) -> URL { folder(id).appending(path: "trim.png") }
-    static func emblem(_ id: UUID) -> URL { folder(id).appending(path: "emblem.png") }
     static func accent(_ id: UUID) -> URL { folder(id).appending(path: "accent.json") }
     static func lockWidget(_ id: UUID) -> URL { folder(id).appending(path: "widget-lock.png") }
 

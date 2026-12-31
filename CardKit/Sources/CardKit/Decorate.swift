@@ -223,9 +223,6 @@ public struct Kit: Sendable {
         return c.out
     }
 
-    /// The card's largest picture, to sit beside a title.
-    public var emblem: Pixels? { stickers.first?.image }
-
     /// The card's strongest colour, dark enough to read as lettering on white (WCAG's 4.5 to 1).
     public var accent: Tint? {
         func strength(_ c: Tint) -> Float { max(c.r, c.g, c.b) - min(c.r, c.g, c.b) }

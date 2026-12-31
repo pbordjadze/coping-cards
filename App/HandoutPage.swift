@@ -9,6 +9,8 @@ struct Dress {
     var accent = Craft.blue
     var trim: UIImage?
     var tape: Tape.Pattern?
+    /// How tall a line to write on is, in letters; a printed page gives it what room it has.
+    var room: CGFloat = 2.1
     var emblem: UIImage?
 
     @MainActor init(_ h: Handout, on page: Medium) {
@@ -20,7 +22,10 @@ struct Dress {
             return
         }
         trim = UIImage(contentsOfFile: Shelf.trim(id).path)
-        emblem = UIImage(contentsOfFile: Shelf.emblem(id).path)
+        emblem = UIImage(contentsOfFile: Shelf.clean(id, .front).path).flatMap { p in
+            let k = min(1, 700 / max(p.size.width, p.size.height))
+            return p.preparingThumbnail(of: CGSize(width: p.size.width * k, height: p.size.height * k))
+        }
         if let data = try? Data(contentsOf: Shelf.accent(id)), let c = try? JSONDecoder().decode(Tint.self, from: data) { accent = c.color }
     }
 
@@ -56,7 +61,7 @@ struct PageTop: View {
             if let tape = dress.tape { Tape(tape, seed: 3).frame(width: dress.size * 9, height: dress.size * 1.7).rotationEffect(.degrees(-1.6)).padding(.vertical, 2) }
             HStack(alignment: .center, spacing: dress.size) {
                 Words(text: $title, hint: "Title", editing: editing).font(dress.font(2, .bold)).foregroundStyle(dress.accent).accessibilityAddTraits(.isHeader)
-                if let emblem = dress.emblem { Image(uiImage: emblem).resizable().scaledToFit().frame(width: dress.size * 5, height: dress.size * 5).accessibilityHidden(true) }
+                if let emblem = dress.emblem { Image(uiImage: emblem).resizable().scaledToFit().clipShape(.rect(cornerRadius: 3)).frame(width: dress.size * 7, height: dress.size * 6).rotationEffect(.degrees(2)).accessibilityHidden(true) }
             }
         }
         .foregroundStyle(.black)
@@ -83,7 +88,7 @@ struct BlockView: View {
             case .lines:
                 VStack(alignment: .leading, spacing: 0) {
                     question
-                    ForEach(0..<max(1, block.rows), id: \.self) { _ in rule.frame(height: dress.size * 2.1, alignment: .bottom) }
+                    ForEach(0..<max(1, block.rows), id: \.self) { _ in rule.frame(height: dress.size * dress.room, alignment: .bottom) }
                 }
             case .scale: scale
             case .table: if medium == .phone && block.items.count > 4 { boxes } else { table }
@@ -176,21 +181,23 @@ struct BlockView: View {
     }
     private var small: Bool { medium == .phone && block.items.count > 2 }
 
+    /// Even columns, unless the rows are named: then a column is as wide as its heading suggests.
+    private var weights: [CGFloat] { block.items.map { block.names.isEmpty ? 1 : CGFloat(max(4, $0.count)).squareRoot() } }
+
     private var table: some View {
         VStack(spacing: 0) {
             ForEach(0...max(1, block.rows), id: \.self) { row in
-                HStack(spacing: 0) {
+                Columns(weights: weights) {
                     ForEach(block.items.indices, id: \.self) { i in
-                        if i > 0 { Rectangle().fill(pale).frame(width: 1) }
                         Group {
                             if row == 0 { Words(text: at(i), hint: "Heading", editing: editing).font(dress.font(small ? 0.72 : 0.95, .semibold)).padding(dress.size * (small ? 0.4 : 0.6)) } else if i == 0 {
-                                Words(text: name(row - 1), hint: "", editing: editing).font(dress.font(small ? 0.72 : 0.95)).padding(.horizontal, dress.size * (small ? 0.4 : 0.6)).frame(minHeight: dress.size * 2.8)
-                            } else { Color.clear.frame(height: dress.size * 2.8) }
+                                Words(text: name(row - 1), hint: "", editing: editing).font(dress.font(small ? 0.72 : 0.95)).padding(.horizontal, dress.size * (small ? 0.4 : 0.6)).frame(minHeight: dress.size * (dress.room + 0.7))
+                            } else { Color.clear.frame(height: dress.size * (dress.room + 0.7)) }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .overlay(alignment: .leading) { if i > 0 { Rectangle().fill(pale).frame(width: 1) } }
                     }
                 }
-                .fixedSize(horizontal: false, vertical: true)
                 .background(row == 0 ? dress.accent.opacity(0.1) : .clear)
                 if row < max(1, block.rows) { rule }
             }
@@ -208,6 +215,26 @@ struct BlockView: View {
                     RoundedRectangle(cornerRadius: 8).stroke(pale, lineWidth: 0.75).frame(height: dress.size * 1.5 * CGFloat(max(2, block.rows)))
                 }
             }
+        }
+    }
+}
+
+/// A table's row: cells side by side, each its share of the width, all as tall as the tallest.
+private struct Columns: Layout {
+    var weights: [CGFloat]
+    private func widths(_ all: CGFloat, _ n: Int) -> [CGFloat] {
+        let w = (0..<n).map { $0 < weights.count ? weights[$0] : 1 }, sum = max(w.reduce(0, +), 0.01)
+        return w.map { all * $0 / sum }
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let all = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 342, height: 0)).width, w = widths(all, subviews.count)
+        return CGSize(width: all, height: subviews.indices.map { subviews[$0].sizeThatFits(ProposedViewSize(width: w[$0], height: nil)).height }.max() ?? 0)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (i, w) in widths(bounds.width, subviews.count).enumerated() {
+            subviews[i].place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: w, height: bounds.height))
+            x += w
         }
     }
 }
@@ -273,6 +300,14 @@ struct BlockView: View {
             dress.size = plain * k
             let smaller = lay()
             if smaller.tall <= bottom - margin { laid = smaller } else { dress.size = plain }
+        }
+        // what is left of a page to write on goes to the writing
+        if h.blocks.contains(where: { $0.kind.hasRows || $0.hint != nil }) {
+            for r: CGFloat in [3.4, 3.1, 2.8, 2.5, 2.3] where laid.tall <= bottom - margin && dress.room == 2.1 {
+                dress.room = r
+                let roomier = lay()
+                if roomier.tall <= bottom - margin { laid = roomier } else { dress.room = 2.1 }
+            }
         }
         let (all, sizes, _) = laid
         for i in all.indices {
