@@ -98,10 +98,10 @@ enum Online {
         return data
     }
 
-    /// Takes a card's page down, if it has one. A card whose answer was lost could be at either place.
+    /// Takes a card's page down, if it has one. Both places are asked: an answer lost in an older version may have left it at the first.
     static func remove(_ card: SavedCard) async throws {
         guard let key = card.key else { return }
-        for site in card.online == nil ? Site.allCases : [Site(of: card.online)] {
+        for site in Site.allCases {
             do { _ = try await send("remove", to: site, ["key": key]) } catch let e as Failure where e.status == 404 {}
         }
     }

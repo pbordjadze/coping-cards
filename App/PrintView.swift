@@ -139,7 +139,7 @@ struct CodePage: View {
                 now.online = on
                 library.keep(now)
             } catch let e as Online.Failure where e.status == 403 {  // taken down by whoever runs the site
-                if var now = library[id] { now.online = nil; library.keep(now) }
+                if var now = library[id] { now.online = nil; now.key = nil; library.keep(now) }
                 told = e.errorDescription
             } catch let e as Online.Failure where e.status == 404 && card.online != nil {
                 if var now = library[id] { now.online = nil; library.keep(now) }
