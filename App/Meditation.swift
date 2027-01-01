@@ -27,10 +27,10 @@ struct Meditation: Decodable, Identifiable, Hashable {
         var dark: Bool
     }
 
-    /// Something said, and the quiet after it.
+    /// Words shown, and the quiet after them.
     struct Line: Decodable, Hashable {
         var say: String
-        /// Seconds of quiet once it is said.
+        /// Seconds of quiet once it is read.
         var rest: Double = 0
         /// Or how long the line lasts in all, where it keeps time with the toy.
         var lasts: Double?
@@ -45,7 +45,7 @@ struct Meditation: Decodable, Identifiable, Hashable {
             hand = try c.decodeIfPresent(Hand.self, forKey: .hand)
         }
 
-        /// About how long it takes to say, or to read.
+        /// About how long it takes to read.
         var reading: Double { 0.8 + Double(say.split(separator: " ").count) * 0.46 }
         /// About how long it is on the screen.
         var about: Double { max(reading + rest, lasts ?? 0) }
