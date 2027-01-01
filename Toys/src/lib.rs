@@ -1,15 +1,30 @@
-//! Two toys from Terra Incognita, whole: the Shaking Minarets and Mosquito Bay. The app says which one with
+//! Toys from Terra Incognita, whole. The app says which one, by name, with
 //! `toys_choose`, then uses the same C functions as any of Terra's toys (`toy.h`).
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::ffi::{c_char, CStr};
+use std::sync::Mutex;
 use toy_kit::{info, switches::Switch, About, Ctx, PointerEvent, Senses, Synth, Toy};
 
-static CHOSEN: AtomicU32 = AtomicU32::new(0);
+static CHOSEN: Mutex<String> = Mutex::new(String::new());
 
-/// Which toy the next `toy_new` opens: 0 the minarets, 1 the bay.
+/// Which toy the next `toy_new` opens, by its name in `open`. An unknown one doesn't open.
+///
+/// # Safety
+/// `name` is a C string.
 #[no_mangle]
-pub extern "C" fn toys_choose(which: u32) {
-    CHOSEN.store(which, Ordering::SeqCst);
+pub unsafe extern "C" fn toys_choose(name: *const c_char) {
+    if let Ok(mut chosen) = CHOSEN.lock() {
+        *chosen = CStr::from_ptr(name).to_string_lossy().into_owned();
+    }
+}
+
+/// Every toy there is here. Another is its line in Cargo.toml and a line here (README, "Adding a meditation").
+fn open(name: &str, ctx: &mut Ctx) -> anyhow::Result<Box<dyn Calls>> {
+    Ok(match name {
+        "minarets" => Box::new(minarets::Minarets::new(ctx)?),
+        "bay" => Box::new(biobay::MosquitoBay::new(ctx)?),
+        _ => anyhow::bail!("no toy called {name}"),
+    })
 }
 
 /// The one that is open. Everything it is asked goes straight to it.
@@ -22,7 +37,8 @@ macro_rules! calls {
         impl<T: Toy> Calls for T { $( fn $name(&$($mu)? self $(, $a: $t)*) $(-> $r)? { Toy::$name(self $(, $a)*) } )* }
         impl Toy for Held {
             fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
-                Ok(Held(if CHOSEN.load(Ordering::SeqCst) == 1 { Box::new(biobay::MosquitoBay::new(ctx)?) } else { Box::new(minarets::Minarets::new(ctx)?) }))
+                let name = CHOSEN.lock().map(|n| n.clone()).unwrap_or_default();
+                Ok(Held(open(&name, ctx)?))
             }
             $( fn $name(&$($mu)? self $(, $a: $t)*) $(-> $r)? { self.0.$name($($a),*) } )*
         }
