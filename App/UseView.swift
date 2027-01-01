@@ -57,11 +57,20 @@ struct UseView: View {
     private var fullPage: some View {
         Section {
             row("Widget or wallpaper", "These show cards, and this is a full page", "square.grid.2x2", plain: false)
+            if fits == false {
+                Button {
+                    guard var h = library.handout(id)?.copied() else { return }
+                    h.material = .cards
+                    library.keep(h)
+                    dismiss()
+                    library.show(.edit(h.id))
+                } label: { Label("Start a card from a copy", systemImage: "plus.rectangle.portrait") }
+            }
             if fits == true {
                 Button { if var h = library.handout(id) { h.material = .cards; library.keep(h) } } label: { Label("Make it a card", systemImage: "rectangle.portrait.on.rectangle.portrait") }
             }
         } footer: {
-            if fits == true { Text("It's short enough to fit on one. Your words stay as they are.") } else if fits == false { Text("There's too much on it to read at the size of a card. A shorter copy would fit.") }
+            if fits == true { Text("It's short enough to fit on one. Your words stay as they are.") } else if fits == false { Text("There's too much on it to read at the size of a card. Start from a copy, and take out what it can do without.") }
         }
     }
 
@@ -122,7 +131,7 @@ struct AddToView: View {
     private func flip(_ pages: inout [Client.Page]) { if let i = pages.firstIndex(of: page) { pages.remove(at: i) } else { pages.append(page) } }
 
     private func row(_ name: String, _ on: Bool, _ tap: @escaping () -> Void) -> some View {
-        Button(action: tap) { HStack { Text(name).foregroundStyle(Color.primary); Spacer(); if on { Gem().frame(width: 22, height: 22) } } }
+        Button(action: tap) { HStack { Text(name).foregroundStyle(Color.primary); Spacer(); if on { Image(systemName: "checkmark").fontWeight(.semibold) } } }
             .accessibilityAddTraits(on ? .isSelected : [])
     }
 }

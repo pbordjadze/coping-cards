@@ -28,7 +28,7 @@ struct CreateView: View {
                     part("Start with nothing") {
                         HStack(spacing: 12) {
                             way("Blank card", "rectangle.portrait") { make(Handout(blocks: [.blank(.words)], material: .cards)) }
-                            way("Blank page", "doc") { make(Handout(blocks: [.blank(.words)])) }
+                            way("Blank handout", "doc") { make(Handout(blocks: [.blank(.words)])) }
                         }
                     }
                     part("Start with a diagram") {
@@ -118,7 +118,7 @@ struct CreateView: View {
             lost += 1
         }
         scan = nil
-        library.place = .library
+        if library.place == .create { library.place = .library }
         if lost > 0 { library.problem = lost == 1 ? "One photo couldn't be opened." : "\(lost) photos couldn't be opened." }
     }
 }

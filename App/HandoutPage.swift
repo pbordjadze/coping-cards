@@ -34,10 +34,11 @@ struct Dress {
             return
         }
         trim = UIImage(contentsOfFile: Shelf.trim(id).path)
-        emblem = UIImage(contentsOfFile: Shelf.clean(id, .front).path).flatMap { p in
+        // on a card there's no room for a card
+        if !h.isCard { emblem = UIImage(contentsOfFile: Shelf.clean(id, .front).path).flatMap { p in
             let k = min(1, 700 / max(p.size.width, p.size.height))
             return p.preparingThumbnail(of: CGSize(width: p.size.width * k, height: p.size.height * k))
-        }
+        } }
         if let data = try? Data(contentsOf: Shelf.accent(id)), let c = try? JSONDecoder().decode(Tint.self, from: data) { accent = c.color }
     }
 
@@ -479,7 +480,7 @@ private struct Columns: Layout {
                 return card.back == nil ? [Shelf.clean(id, .front)] : [Shelf.clean(id, .front), Shelf.clean(id, .back)]
             case .handout(let id):
                 // a typed card goes as the card it is
-                if library[id] != nil { return [Shelf.clean(id, .front)] }
+                if let card = library[id], card.long != true { return [Shelf.clean(id, .front)] }
                 guard let h = library.handout(id), let png = picture(h)?.pngData() else { return [] }
                 let at = file("\(i + 1) \(h.name)", "png")
                 return (try? png.write(to: at, options: .atomic)) == nil ? [] : [at]

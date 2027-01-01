@@ -24,8 +24,8 @@ struct DecorateView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 if failed { ContentUnavailableView("This card's photo couldn't be opened", systemImage: "photo.badge.exclamationmark") } else {
-                    if widgets { widgetPart } else { phones }
-                    if let kit { choices(kit); if !widgets { save }; if kit.hasPieces || !leaving.isEmpty { pieces(kit) } }
+                    if widgets { widgetFaces } else { phones }
+                    if let kit { choices(kit); if widgets { widgetSteps } else { save }; if kit.hasPieces || !leaving.isEmpty { pieces(kit) } }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -76,8 +76,7 @@ struct DecorateView: View {
         }
     }
 
-    private var widgetPart: some View {
-        VStack(alignment: .leading, spacing: 10) {
+    private var widgetFaces: some View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 14) {
                     ForEach(faces, id: \.face) { w in
@@ -87,12 +86,15 @@ struct DecorateView: View {
                 }
                 .padding(.vertical, 4)
             }
+    }
+
+    private var widgetSteps: some View {
+        VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 12) {
                 step(1, "Touch and hold an empty spot on your Home Screen, then tap Edit, Add Widget, Coping Cards.")
                 step(2, "Choose **Card** for this card, or **Pack** to turn through several with a tap. Every card in your library can be a widget, scanned or typed.")
                 step(3, "Touch and hold the widget, tap Edit Widget, and pick “\(library[id]?.title ?? "")”.")
             }
-            .padding(.top, 6)
             Text("For the Lock Screen, touch and hold it, then tap Customize and Add Widgets.").font(.footnote).foregroundStyle(Theme.quiet)
         }
     }

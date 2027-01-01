@@ -131,7 +131,7 @@ struct ShelfView: View {
         // the app's own pack comes first, under an id that is no pack's
         let own: [UUID] = match(Template.pack) ? [CardSet.favorites] : [], ids: [UUID] = own + packs.map(\.id)
         return section(.packs, ids, none: "") { id in
-            if let p = library.pack(id) { packTile(.pack(id), p.name, p.by, library.sheets(p.pages)) } else {
+            if let p = library.pack(id) { packTile(.pack(id), p.name, p.by.isEmpty ? (p.pages.count == 1 ? "1 thing" : "\(p.pages.count) things") : p.by, library.sheets(p.pages)) } else {
                 packTile(.templates, Template.pack, "\(Template.pages.count) to start from", Template.pages.map(Fan.Sheet.handout))
             }
         }
@@ -235,7 +235,7 @@ private struct PageView: View {
     @State private var card: Bool?
     var body: some View {
         let isCard = card ?? (library[id] != nil)
-        Group { if isCard { CardView(id: id) } else { HandoutView(id: id) } }.onAppear { if card == nil { card = isCard } }
+        Group { if isCard, library[id] != nil || library.handout(id) == nil { CardView(id: id) } else { HandoutView(id: id) } }.onAppear { if card == nil { card = isCard } }
     }
 }
 

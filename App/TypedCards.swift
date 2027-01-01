@@ -13,10 +13,15 @@ extension Library {
 
     /// Draws a typed card now, or a moment after the typing stops.
     func press(_ id: UUID, after wait: Duration = .zero) {
-        pressing[id]?.cancel()
+        let before = pressing[id]
+        before?.cancel()
         pressing[id] = Task {
+            await before?.value
             if wait > .zero { try? await Task.sleep(for: wait) }
             guard !Task.isCancelled, let h = handout(id), h.isCard, let face = Press.card(h), let clean = Pixels(face.image, long: 3600) else { return }
+            guard await write(id, .front, photo: face.image, clean: clean) else { return }
+            guard handout(id)?.isCard == true else { if self[id] == nil { Shelf.delete(id) }; return }
+            // read only now: its style or its page online may have changed while the picture was written
             var card = self[id] ?? SavedCard(id: id, front: Self.finished(face.size, face.upright))
             card.front = Self.finished(face.size, face.upright)
             card.typed = true
@@ -26,7 +31,7 @@ extension Library {
             card.words = ([h.title] + h.blocks.flatMap { [$0.text] + $0.items }).filter { !$0.isEmpty }.joined(separator: "\n")
             // the pieces are counted afresh in a new picture
             card.leaving = []
-            if await keep(card, .front, photo: face.image, clean: clean) { tellWidgets() }
+            if keep(card, redraw: true) { tellWidgets() }
         }
     }
 
@@ -51,8 +56,8 @@ extension Handout {
 extension Press {
     struct Face { var image: UIImage; var size: CardSize; var upright: Bool; var fits: Bool }
 
-    /// Past 480 wide its words would print under 7 points on a 3 by 5, too small to read.
     /// A handout on an index card: lying down if it is short, else standing, with the largest type that leaves room for it all.
+    /// Past 480 wide its words would print under 7 points on a 3 by 5, too small to read.
     static func card(_ h: Handout) -> Face? {
         func laid(_ wide: CGFloat) -> some View {
             var dress = Dress(h, on: .phone)
@@ -64,8 +69,8 @@ extension Press {
             ImageRenderer(content: laid(wide)).render { size, _ in s = size }
             return s.height
         }
-        func face(_ wide: CGFloat, _ high: CGFloat, upright: Bool, fits: Bool) -> Face? {
-            let r = ImageRenderer(content: laid(wide).frame(width: wide, height: high).clipped().background(.white))
+        func face(_ wide: CGFloat, _ high: CGFloat, upright: Bool, fits: Bool, inside: CGFloat? = nil) -> Face? {
+            let r = ImageRenderer(content: laid(inside ?? wide).frame(width: wide, height: high).clipped().background(.white))
             r.scale = 1800 / max(wide, high)
             r.isOpaque = true
             return r.uiImage.map { Face(image: $0, size: .threeByFive, upright: upright, fits: fits) }
@@ -73,6 +78,8 @@ extension Press {
         for wide: CGFloat in [390, 440, 500, 560] where tall(wide) <= wide * 0.6 { return face(wide, wide * 0.6, upright: false, fits: true) }
         for wide: CGFloat in [390, 420, 450, 480] where tall(wide) <= wide / 0.6 { return face(wide, wide / 0.6, upright: true, fits: true) }
         for wide: CGFloat in [800, 950, 1100, 1300, 1600] where tall(wide) <= wide / 0.6 { return face(wide, wide / 0.6, upright: true, fits: false) }
-        return face(1600, 1600 / 0.6, upright: true, fits: false)
+        // a great deal: all of it, on a card as large as it takes
+        let high = max(tall(1600), 1600 / 0.6)
+        return face(high * 0.6, high, upright: true, fits: false, inside: 1600)
     }
 }

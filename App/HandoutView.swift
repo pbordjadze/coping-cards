@@ -52,6 +52,8 @@ struct HandoutView: View {
                     if !FileManager.default.fileExists(atPath: Papers.picture(block.id).path) { page?.blocks.removeAll { $0.id == block.id }; return }
                     if page?.blocks.contains(where: { $0.id == block.id }) == false { insert(block) }
                     library.pictures += 1
+                    // the same page as far as it knows, but its picture is out of date
+                    if let page { library.keep(page) }
                 }
             }
             .onAppear {
@@ -67,6 +69,8 @@ struct HandoutView: View {
                 #endif
             }
             .onChange(of: Look(page, library.trims), initial: true) { dress = page.map { Dress($0, on: .phone) } }
+            // made a card, or kept one, from elsewhere
+            .onChange(of: library.handout(id)?.material) { _, now in if page?.material != now { page?.material = now } }
             // kept a moment after the typing stops, and before anything is sent
             .task(id: page) { try? await Task.sleep(for: .milliseconds(400)); if !Task.isCancelled { remember(); save() } }
             .onDisappear { save() }
@@ -78,7 +82,7 @@ struct HandoutView: View {
             .sheet(isPresented: $styling) {
                 if let block = piece, let dress { PieceView(block: block, dress: dress, duplicate: { duplicate(block.wrappedValue) }, remove: { remove(block.wrappedValue) }) }
             }
-            .sheet(isPresented: $using, onDismiss: { page?.material = library.handout(id)?.material }) { UseView(page: .handout(id)) }
+            .sheet(isPresented: $using) { UseView(page: .handout(id)) }
             .sheet(isPresented: $pickingCard) {
                 PickView(title: "Add a card", taken: [], cardsOnly: true) { picked in
                     if case .card(let card) = picked { insert(Block(kind: .card, card: card)) }

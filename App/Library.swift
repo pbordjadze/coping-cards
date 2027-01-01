@@ -99,8 +99,13 @@ final class Library {
 
     /// Keeps a scanned side: the photo it came from and the clean picture.
     @discardableResult func keep(_ card: SavedCard, _ side: Side, photo: UIImage, clean: Pixels) async -> Bool {
-        let id = card.id
-        let done = await Studio.off { () -> Bool in
+        guard await write(card.id, side, photo: photo, clean: clean), keep(card, redraw: true) else { return false }
+        Task { await readWords(card.id) }
+        return true
+    }
+
+    func write(_ id: UUID, _ side: Side, photo: UIImage, clean: Pixels) async -> Bool {
+        await Studio.off { () -> Bool in
             try? FileManager.default.createDirectory(at: Shelf.folder(id), withIntermediateDirectories: true)
             guard let a = photo.jpegData(compressionQuality: 0.95), let b = clean.image.jpegData(compressionQuality: 0.95) else { return false }
             do {
@@ -109,9 +114,6 @@ final class Library {
                 return true
             } catch { return false }
         }
-        guard done, keep(card, redraw: true) else { return false }
-        if card.typed != true { Task { await readWords(id) } }
-        return true
     }
 
     private func dress(_ card: SavedCard) {
@@ -122,6 +124,8 @@ final class Library {
             guard let now = self?[card.id], now.front == card.front, now.style == card.style, now.leaving == card.leaving else { return }
             await Studio.off { if let kit = Studio.kit(card) { Studio.drawWidgets(kit, card) } }
             self?.trims += 1
+            // typed cards that wear its tape
+            self?.handouts.filter { $0.isCard && $0.dress == card.id }.forEach { self?.press($0.id) }
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
@@ -132,8 +136,11 @@ final class Library {
         if card.typed == true, let h = handout(card.id) { drop(h) }
     }
 
-    /// Lets go of a card and its web page. False when it is still online, and so was kept.
-    @discardableResult private func forget(_ card: SavedCard) async -> Bool {
+    /// Lets go of a card and its web page. False when it is still online, and so was kept; or, when only its handout
+    /// stopped being a card, if that was changed back meanwhile.
+    @discardableResult private func forget(_ card: SavedCard, unlessCard: Bool = false) async -> Bool {
+        func back() -> Bool { unlessCard && handout(card.id)?.isCard == true }
+        if back() { return false }
         // a drawing under way would bring it back
         pressing[card.id]?.cancel()
         await pressing[card.id]?.value
@@ -144,6 +151,7 @@ final class Library {
             }
         }
         await drawing[card.id]?.value
+        if back() { return false }
         drawing[card.id] = nil
         Shelf.delete(card.id)
         cards.removeAll { $0.id == card.id }
@@ -174,7 +182,7 @@ final class Library {
         if self[handout.id]?.key != nil { handout.material = .cards }
         if let i = handouts.firstIndex(where: { $0.id == handout.id }) { handouts[i] = handout } else { handouts.insert(handout, at: 0) }
         write()
-        if handout.isCard { press(handout.id, after: self[handout.id] == nil ? .zero : .milliseconds(900)) } else if let card = self[handout.id] { Task { await forget(card) } }
+        if handout.isCard { press(handout.id, after: self[handout.id] == nil ? .zero : .milliseconds(900)) } else if let card = self[handout.id] { Task { await forget(card, unlessCard: true) } }
     }
 
     func keep(_ client: Client) {
