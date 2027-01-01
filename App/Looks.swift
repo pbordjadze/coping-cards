@@ -186,9 +186,9 @@ extension PageLook {
         p.box(0, 0, 1, h, Tint(0.045, 0.085, 0.215))
         for k in 1...8 { p.box(0, h * (1 - 0.06 * CGFloat(k)), 1, h * 0.06 * CGFloat(k), ground, 0.2) }
         for _ in 0..<46 { p.dot(r.next(), r.next() * h * 0.42, 0.0009 + 0.0014 * r.next(), pale, 0.25 + 0.5 * Double(r.next())) }
-        for k: CGFloat in [2.1, 1.7, 1.35] { p.dot(0.86, h * 0.25, h * 0.11 * k, Self.pale, 0.05) }
-        p.shape(Painter.crescent(0.86, h * 0.25, h * 0.11), Self.pale)
-        for (x, y, s) in [(CGFloat(0.70), CGFloat(0.13), CGFloat(0.015)), (0.56, 0.24, 0.009), (0.955, 0.11, 0.010)] { p.dot(x, y * h, s * 0.8, Self.pale, 0.10); p.shape(Painter.star(x, y * h, s), Self.pale, 0.95) }
+        for k: CGFloat in [2.1, 1.7, 1.35] { p.dot(0.79, h * 0.25, h * 0.11 * k, Self.pale, 0.05) }
+        p.shape(Painter.crescent(0.79, h * 0.25, h * 0.11), Self.pale)
+        for (x, y, s) in [(CGFloat(0.66), CGFloat(0.13), CGFloat(0.015)), (0.56, 0.24, 0.009), (0.91, 0.13, 0.010)] { p.dot(x, y * h, s * 0.8, Self.pale, 0.10); p.shape(Painter.star(x, y * h, s), Self.pale, 0.95) }
         // a finger drawn round through the water
         func swirl(_ t: CGFloat) -> CGPoint {
             let a = t * 2.35 * 2 * .pi + 2.5, q = 0.03 + 0.30 * t
@@ -279,7 +279,7 @@ extension PageLook {
         var d = Dice(7)
         hatch(300, Tint(0.52, 0.56, 0.88), 0.42, 0.075, -0.85) { CGPoint(x: d.next(), y: pow(d.next(), 1.3) * h * 0.66) }
         // the moon, coloured in over its outline, and its stars
-        let crescent = Painter.crescent(0.17, h * 0.29, h * 0.19), yellow = Tint(0.95, 0.68, 0.14)
+        let crescent = Painter.crescent(0.24, h * 0.29, h * 0.19), yellow = Tint(0.95, 0.68, 0.14)
         p.shape(crescent, p.ground, 0.9)
         p.shape(crescent, yellow, 0.45)
         for k in 0..<46 {
@@ -288,7 +288,7 @@ extension PageLook {
             for s in stride(from: 0, to: inside.count - 1, by: 2) { p.line([CGPoint(x: inside[s] + 0.002, y: y + 0.006), CGPoint(x: inside[s + 1] - 0.002, y: y - 0.006)], yellow, h: 0.0042, 0.75) }
         }
         p.line(crescent + [crescent[0]], Tint(0.88, 0.56, 0.10), h: 0.0036, 0.85)
-        for (x, y, s) in [(CGFloat(0.33), CGFloat(0.14), CGFloat(0.024)), (0.60, 0.20, 0.018), (0.88, 0.13, 0.024)] {
+        for (x, y, s) in [(CGFloat(0.38), CGFloat(0.14), CGFloat(0.024)), (0.60, 0.20, 0.018), (0.88, 0.13, 0.024)] {
             let star = Painter.star(x, y * h, s)
             p.shape(star, yellow, 0.9)
             p.line(star + [star[0]], Tint(0.88, 0.56, 0.10), h: 0.0028, 0.8)

@@ -22,8 +22,6 @@ import UIKit
         return tall("g\ng") - tall("g")
     }
 
-    /// A font that grows with the phone's text size, for a screen and not a page.
-
     /// How wide words are on one line.
     static func wide(_ words: String, _ face: String, _ size: CGFloat, _ weight: Font.Weight) -> CGFloat {
         let font = (Handout.Letters(rawValue: face) == nil ? member(face, weight, false) : nil).flatMap { UIFont(name: $0, size: size) } ?? .systemFont(ofSize: size, weight: .bold)

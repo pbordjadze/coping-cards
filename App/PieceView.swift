@@ -105,8 +105,9 @@ struct Swatches: View {
 
     private func dot(_ value: Tint?, _ shown: Color, _ name: String) -> some View {
         Button { color = value } label: {
-            Circle().fill(shown).frame(width: 32, height: 32)
-                .overlay { if value == nil { Image(systemName: "arrow.uturn.backward").font(.caption.bold()).foregroundStyle(.white) } }
+            // a dark page's own colour is nearly white
+            Circle().fill(shown).strokeBorder(.primary.opacity(0.2), lineWidth: 0.5).frame(width: 32, height: 32)
+                .overlay { if value == nil { Image(systemName: "arrow.uturn.backward").font(.caption.bold()).foregroundStyle(Tint(shown).light > 0.55 ? .black : .white) } }
                 .padding(4).overlay { if color == value { Circle().strokeBorder(.tint, lineWidth: 2.5) } }
         }
         .buttonStyle(.plain)
