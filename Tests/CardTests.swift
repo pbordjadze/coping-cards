@@ -124,6 +124,12 @@ final class CardTests: XCTestCase {
         Turn.start(Affirmations.key)
     }
 
+    /// The files are in the app, and every pack's tools are found by name.
+    func testMeditationsAreInTheApp() {
+        XCTAssertTrue(Set(CopingCards.Meditation.all.map(\.id)).isSuperset(of: ["bay", "minarets"]))
+        XCTAssertEqual(CopingCards.Starter.all.map(\.tools.count), [4, 4, 2, 2, 0, 0], "a pack names a tool that isn't there")
+    }
+
     func testATapTurnsToTheNextAndExercisesStartOver() {
         let key = UUID().uuidString, now = Date.now
         XCTAssertEqual(Turn.at(key, restarts: false, now), 0)

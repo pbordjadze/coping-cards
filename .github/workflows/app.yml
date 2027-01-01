@@ -16,6 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: swift build -c release --package-path CardKit
+      - run: tools/meditations/check.sh
   where:
     if: github.event_name == 'push'
     # Paul's MacBook when it said it was there in the last 15 minutes (nix-config ci-runner.nix, MAC_SEEN),

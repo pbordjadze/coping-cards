@@ -1,12 +1,6 @@
 import AVFoundation
 import SwiftUI
 
-/// A whole toy from Terra Forma, drawn by its own code (Toys/): touches, sound, its rules and where it comes from.
-enum Toy: UInt32, Identifiable {
-    case minarets, bay
-    var id: UInt32 { rawValue }
-}
-
 /// What a toy says about itself, and what it is showing now.
 struct ToyWords: Decodable, Equatable {
     struct Switch: Decodable, Equatable { var label: String; var on: Bool }
@@ -25,10 +19,15 @@ struct ToyWords: Decodable, Equatable {
     var caption: String?
 }
 
+/// A meditation, and the toy from Terra Forma that goes along with it, drawn by its own code (Toys/): touches, sound, its
+/// rules and where it comes from. The toy can also just be played with.
 struct ToyScreen: View {
-    var toy: Toy
+    var meditation: Meditation
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
     @State private var play = Play()
+    @State private var guide = Guide()
+    private var toy: Meditation.Toy { meditation.toy }
 
     /// What passes between the toy and the controls around it.
     @MainActor @Observable final class Play {
@@ -43,30 +42,73 @@ struct ToyScreen: View {
     var body: some View {
         ZStack(alignment: .top) {
             Color.black
-            ToyView(toy: toy, play: play).accessibilityLabel(toy == .bay ? "Dark water that glows where you touch it" : "Two minarets. Tap one to rock it")
+            ToyView(toy: toy, play: play).accessibilityLabel(toy.shows)
             if play.failed { ContentUnavailableView("This couldn't start", systemImage: "exclamationmark.triangle", description: Text("Close it and try again.")).foregroundStyle(.white) }
         }
         .ignoresSafeArea()
         .overlay(alignment: .top) {
             GlassEffectContainer {
-                HStack {
+                HStack(spacing: 12) {
                     Button("Close", systemImage: "xmark") { dismiss() }
                     Spacer()
-                    Button("About this", systemImage: "info") { play.tell("rules") }
+                    if guide.state == .leading {
+                        Button(guide.aloud ? "Voice off" : "Voice on", systemImage: guide.aloud ? "speaker.wave.2" : "speaker.slash") { guide.aloud.toggle() }
+                        Button(guide.paused ? "Go on" : "Pause", systemImage: guide.paused ? "play" : "pause") { guide.paused.toggle() }
+                    } else if guide.state == .free, !play.failed {
+                        Button("Start the meditation", systemImage: "play") { begin() }
+                    }
+                    Button("About this", systemImage: "info") { guide.paused = true; play.tell("rules") }
                 }
                 .labelStyle(.iconOnly).font(.headline).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
             }
             .padding(.horizontal, 20).padding(.top, 8)
         }
-        .overlay(alignment: .bottom) {
-            if let line = play.words?.caption ?? (play.touched || play.failed ? nil : toy == .bay ? "Draw on the dark water" : "Tap a minaret, or hold it and rock it") { Text(line).font(.callout).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 10).glassEffect().padding(28).transition(.opacity).allowsHitTesting(false) }
-        }
+        .overlay(alignment: .bottom) { if !play.failed { foot.dynamicTypeSize(...DynamicTypeSize.accessibility1).padding(.horizontal, 24).padding(.bottom, 24) } }
         .animation(.easeInOut(duration: 0.3), value: play.words?.caption)
         .animation(.easeInOut(duration: 0.6), value: play.touched)
-        .environment(\.colorScheme, toy == .bay ? .dark : .light)
+        .animation(.easeInOut(duration: 0.6), value: guide.state)
+        .animation(.easeInOut(duration: 0.8), value: guide.place)
+        .environment(\.colorScheme, toy.dark ? .dark : .light)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .sheet(isPresented: Binding { play.words?.sheet != nil } set: { if !$0 { play.tell("close") } }) { if let s = play.words?.sheet { about(s) } }
+        .onChange(of: phase) { if phase == .background { guide.paused = true } }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: DispatchQueue.main)) { _ in guide.paused = true }
+        .onDisappear { guide.stop() }
+        #if DEBUG
+        .onAppear { if UserDefaults.standard.string(forKey: "show")?.hasSuffix("guide") == true { Task { try? await Task.sleep(for: .seconds(4)); begin(at: 3) } } }
+        #endif
+    }
+
+    private func begin(at place: Int = 0) { guide.begin(meditation, at: place, with: play) }
+
+    @ViewBuilder private var foot: some View {
+        switch guide.state {
+        case .ready:
+            VStack(spacing: 14) {
+                Text(meditation.title).font(.display(.title)).accessibilityAddTraits(.isHeader)
+                Text(meditation.about).fixedSize(horizontal: false, vertical: true)
+                Text("About \(meditation.minutes) minutes").font(.subheadline).foregroundStyle(.secondary)
+                Button { begin() } label: { MainLabel("Begin") }.mainButton()
+                Button("Just play") { guide.state = .free }.padding(.vertical, 6)
+            }
+            .multilineTextAlignment(.center)
+            .padding(22)
+            .frame(maxWidth: 420)
+            .glassEffect(in: .rect(cornerRadius: 30))
+        case .leading:
+            if let line = guide.line { said(line.say, large: true).id(guide.place).opacity(guide.paused ? 0.6 : 1) }
+        case .free:
+            if let line = play.words?.caption ?? (play.touched ? nil : toy.hint) { said(line, large: false) }
+        }
+    }
+
+    private func said(_ line: String, large: Bool) -> some View {
+        Text(line).font(large ? .display(.title3, weight: .medium) : .callout).multilineTextAlignment(.center)
+            .padding(.horizontal, large ? 22 : 16).padding(.vertical, large ? 16 : 10)
+            .glassEffect(in: .rect(cornerRadius: large ? 26 : 20))
+            .transition(.opacity)
+            .allowsHitTesting(false)
     }
 
     private func about(_ s: ToyWords.Sheet) -> some View {
@@ -92,7 +134,7 @@ struct ToyScreen: View {
                     }
                 }
             }
-            .navigationTitle(toy == .bay ? Tool.bay.title : Tool.minarets.title)
+            .navigationTitle(toy.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if s.page != "rules" { ToolbarItem(placement: .navigation) { Button("Back", systemImage: "chevron.backward") { play.tell("rules") } } }
@@ -104,7 +146,7 @@ struct ToyScreen: View {
 }
 
 private struct ToyView: UIViewRepresentable {
-    var toy: Toy
+    var toy: Meditation.Toy
     var play: ToyScreen.Play
     func makeUIView(context: Context) -> ToyUIView { let v = ToyUIView(toy, play); play.view = v; return v }
     func updateUIView(_ v: ToyUIView, context: Context) {}
@@ -114,7 +156,7 @@ private struct ToyView: UIViewRepresentable {
 /// The toy's own library draws on this view's layer, once a frame.
 final class ToyUIView: UIView {
     override static var layerClass: AnyClass { CAMetalLayer.self }
-    private let toy: Toy
+    private let toy: Meditation.Toy
     private let play: ToyScreen.Play
     private var shell: OpaquePointer?
     private var link: CADisplayLink?
@@ -122,10 +164,21 @@ final class ToyUIView: UIView {
     private var fingers: [ObjectIdentifier: UInt64] = [:]
     private var count: UInt64 = 1
     private var over = false
+    /// The guide's own unseen finger: what it has yet to do, from when, where it then stays, and whether it is down.
+    private var plan: [Meditation.Hand.Move] = []
+    private var planned = 0.0
+    private var hold: (at: Double, point: CGPoint)?
+    private var down: CGPoint?
+    /// When the guide was paused, and when a person's finger last left the toy.
+    private var waiting: Double?
+    private var left = 0.0
+    private static let guide: UInt64 = 1 << 40
+    /// How loud the toy is, beside a voice.
+    var quiet = false { didSet { voice?.level = quiet ? 0.35 : 1 } }
     private let feels: [String: UIImpactFeedbackGenerator] = ["tick": .init(style: .light), "soft": .init(style: .soft), "firm": .init(style: .medium), "thud": .init(style: .heavy)]
     private var metal: CAMetalLayer { layer as! CAMetalLayer }
 
-    init(_ toy: Toy, _ play: ToyScreen.Play) {
+    init(_ toy: Meditation.Toy, _ play: ToyScreen.Play) {
         self.toy = toy
         self.play = play
         super.init(frame: .zero)
@@ -152,12 +205,12 @@ final class ToyUIView: UIView {
 
     private func begin(_ w: UInt32, _ h: UInt32, _ k: Double) {
         metal.drawableSize = CGSize(width: CGFloat(w), height: CGFloat(h))
-        toys_choose(toy.rawValue)
+        toys_choose(toy.id)
         shell = toy_new(Unmanaged.passUnretained(metal).toOpaque(), w, h, k, Bundle.main.resourcePath ?? "")
         guard let shell else { over = true; Task { play.failed = true }; return }
         tell(["frame": ["native_chrome": true]])
         stiller()
-        toy_set_night(shell, toy == .bay)
+        toy_set_night(shell, toy.dark)
         if let synth = toy_synth(shell) { voice = ToyVoice(synth) }
         let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
         l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 120, preferred: 60)
@@ -179,11 +232,56 @@ final class ToyUIView: UIView {
 
     @objc private func tick(_ l: CADisplayLink) {
         guard let shell else { return }
+        if waiting == nil, fingers.isEmpty { lead(shell, l.targetTimestamp) }
         toy_frame(shell, l.targetTimestamp)
         if let p = toy_events(shell), let all = try? JSONSerialization.jsonObject(with: Data(String(cString: p).utf8)) as? [[String: Any]] {
-            for e in all where e["event"] as? String == "haptic" { feels[e["haptic"] as? String ?? "tick"]?.impactOccurred() }
+            // the phone taps back at the person's own fingers only
+            for e in all where e["event"] as? String == "haptic" && !fingers.isEmpty { feels[e["haptic"] as? String ?? "tick"]?.impactOccurred() }
         }
         if let p = toy_chrome(shell), let words = try? JSONDecoder().decode(ToyWords.self, from: Data(String(cString: p).utf8)), words != play.words { play.words = words }
+    }
+
+    /// The guide's finger does this next, instead of whatever it was doing. A person's own finger always comes first.
+    func guide(_ hand: Meditation.Hand) {
+        letGo()
+        planned = CACurrentMediaTime()
+        var moving = hand
+        moving.hold = nil
+        if fingers.isEmpty { plan = moving.moves(in: bounds.size) }
+        hold = hand.hold.flatMap { _ in hand.moves(in: bounds.size).last }.map { ($0.at, $0.point) }
+    }
+
+    private func lead(_ shell: OpaquePointer, _ now: Double) {
+        while let m = plan.first, planned + m.at <= now {
+            plan.removeFirst()
+            // a stroke that was broken off goes on from here
+            toy_pointer(shell, Self.guide, m.phase == 1 && down == nil ? 0 : m.phase, m.point.x, m.point.y, planned + m.at)
+            down = m.phase == 2 ? nil : m.point
+        }
+        // after a person's own touch, what they did has time to play out
+        if plan.isEmpty, down == nil, let h = hold, now >= planned + h.at, now > left + 5 {
+            toy_pointer(shell, Self.guide, 0, h.point.x, h.point.y, now)
+            down = h.point
+        }
+    }
+
+    /// The guide stops where it is, and goes on from there.
+    func wait(_ on: Bool) {
+        let now = CACurrentMediaTime()
+        if on, waiting == nil { waiting = now; lift() } else if !on, let w = waiting { planned += now - w; waiting = nil }
+    }
+
+    /// The guide's finger leaves the toy to itself.
+    func letGo() {
+        plan = []
+        hold = nil
+        waiting = nil
+        lift()
+    }
+
+    private func lift() {
+        if let p = down, let shell { toy_pointer(shell, Self.guide, 3, p.x, p.y, CACurrentMediaTime()) }
+        down = nil
     }
 
     /// Something done in the controls, as the toy's library reads it.
@@ -193,12 +291,14 @@ final class ToyUIView: UIView {
     }
 
     @objc private func away() { link?.isPaused = true; if let shell { toy_pause(shell) }; voice?.stop() }
-    @objc private func back() { link?.isPaused = false; voice?.start() }
+    @objc private func back() { link?.isPaused = false; voice?.level = quiet ? 0.35 : 1; voice?.start() }
     @objc private func stiller() { if let shell { toy_set_reduce_motion(shell, UIAccessibility.isReduceMotionEnabled) } }
 
     private func send(_ touches: Set<UITouch>, _ phase: UInt32) {
         guard let shell else { return }
         if !play.touched { play.touched = true }
+        if phase == 0 { plan = []; lift() }
+        if phase >= 2 { left = CACurrentMediaTime() }
         for t in touches {
             let key = ObjectIdentifier(t), p = t.location(in: self)
             let id = fingers[key] ?? { defer { count += 1 }; fingers[key] = count; return count }()
@@ -219,28 +319,36 @@ final class ToyUIView: UIView {
 private final class ToyVoice {
     private let synth: OpaquePointer
     private var player: Player?
+    /// Read where the sound is made, so it lives outside this object.
+    private let loud = UnsafeMutablePointer<Float>.allocate(capacity: 1)
+    var level: Float { get { loud.pointee } set { loud.pointee = newValue } }
 
     init(_ synth: OpaquePointer) {
+        loud.initialize(to: 1)
         self.synth = synth
         start()
     }
 
     func start() {
         guard player == nil else { return }
-        let synth = synth, most = 4096, room = UnsafeMutablePointer<Float>.allocate(capacity: 2 * most)
-        player = Player(.ambient, free: { room.deallocate() }) { out, n, rate in
+        let synth = synth, loud = loud, most = 4096, room = UnsafeMutablePointer<Float>.allocate(capacity: 2 * most), now = UnsafeMutablePointer<Float>.allocate(capacity: 1)
+        now.initialize(to: loud.pointee)
+        player = Player(.ambient, free: { room.deallocate(); now.deallocate() }) { out, n, rate in
             var done = 0
+            // eased, so that it never clicks
+            let from = now.pointee, step = (loud.pointee - from) * min(1, Float(n) / Float(rate) * 3) / Float(max(1, n))
+            now.pointee = from + step * Float(n)
             while done < n {
                 let some = min(most, n - done)
                 toy_audio(synth, room, UInt32(some), 2, rate)
-                for i in 0..<some { out.0[done + i] = room[2 * i]; out.1[done + i] = room[2 * i + 1] }
+                for i in 0..<some { let k = from + step * Float(done + i); out.0[done + i] = room[2 * i] * k; out.1[done + i] = room[2 * i + 1] * k }
                 done += some
             }
         }
     }
 
     func stop() { player?.stop(); player = nil }
-    func end() { stop(); toy_synth_free(synth) }
+    func end() { stop(); toy_synth_free(synth); loud.deallocate() }
 }
 
 /// Plays samples as they are made, and starts again when a call, or a change of headphones, has stopped it.
@@ -253,6 +361,8 @@ final class Player {
         let s = AVAudioSession.sharedInstance()
         if live.isEmpty { try? s.setActive(false, options: .notifyOthersOnDeactivation) } else if live.contains(.playback) { try? s.setCategory(.playback) } else { try? s.setCategory(.ambient, options: .mixWithOthers) }
     }
+    /// Someone is speaking, so the silent switch doesn't silence it.
+    static var speaks = false { didSet { if speaks != oldValue { if speaks { live.append(.playback) } else if let i = live.firstIndex(of: .playback) { live.remove(at: i) }; settle() } } }
     private let category: AVAudioSession.Category
     private let make: Make
     private let free: () -> Void

@@ -1,9 +1,17 @@
 import SwiftUI
 
 /// Something to do in the moment, with the phone in hand.
-enum Tool: String, CaseIterable, Identifiable {
-    case box, senses, affirmations, sounds, bay, minarets
-    var id: String { rawValue }
+enum Tool: Hashable, Identifiable {
+    case box, senses, affirmations, sounds
+    /// Led by a voice, with a toy that goes along.
+    case guided(Meditation)
+
+    static let plain: [Tool] = [.box, .senses, .affirmations, .sounds]
+    static let meditations: [Tool] = Meditation.all.map(Tool.guided)
+
+    var id: String { switch self { case .box: "box"; case .senses: "senses"; case .affirmations: "affirmations"; case .sounds: "sounds"; case .guided(let m): m.id } }
+    /// The tool called this, and nothing for one that isn't in this app.
+    static func named(_ id: String) -> Tool? { (plain + meditations).first { $0.id == id } }
 
     var title: String {
         switch self {
@@ -11,8 +19,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .senses: Exercise.senses.title
         case .affirmations: "Affirmations"
         case .sounds: "Sleep sounds"
-        case .bay: "Mosquito Bay"
-        case .minarets: "The Shaking Minarets"
+        case .guided(let m): m.title
         }
     }
     var note: String {
@@ -21,12 +28,11 @@ enum Tool: String, CaseIterable, Identifiable {
         case .senses: "Come back to right now"
         case .affirmations: "Something kind to read"
         case .sounds: "Noise, rain and waves"
-        case .bay: "Water that glows"
-        case .minarets: "Rock one or both"
+        case .guided(let m): m.note
         }
     }
-    /// A whole toy from Terra Forma. It takes the whole screen, since every touch on it is play.
-    var toy: Toy? { switch self { case .bay: .bay; case .minarets: .minarets; default: nil } }
+    /// It takes the whole screen, since every touch on its toy is play.
+    var meditation: Meditation? { if case .guided(let m) = self { m } else { nil } }
 }
 
 /// A pack that comes with the app: pages and tools for one purpose, in one look. Nothing here is drawn.
@@ -40,35 +46,35 @@ struct Starter: Identifiable {
     let pages: [Handout]
     let tools: [Tool]
 
-    private init(_ n: UInt8, _ name: String, _ note: String, _ look: PageLook?, _ pages: [Template], _ tools: [Tool]) {
+    private init(_ n: UInt8, _ name: String, _ note: String, _ look: PageLook?, _ pages: [Template], _ tools: [String]) {
         id = UUID(uuid: (0x7E, 0x3A, 0x11, 0x5C, 0x20, 0x4B, 0x4D, 0x90, 0x8F, 0x62, 0, 0, 0, 0, 0, n))
         self.name = name
         self.note = note
         self.pages = pages.map { $0.page(in: look) }
-        self.tools = tools
+        self.tools = tools.compactMap(Tool.named)
     }
 
     /// The numbers never change; a new pack takes the next one.
     static let all = [
-        Starter(1, "Sleep", "Wind down, drift off", .glow, [.awake, .windDown, .sleepTips, .sleepWeek], [.sounds, .bay, .minarets, .box]),
-        Starter(2, "Grounding", "Back to right now", .ink, [.copingCard, .senses, .breathing, .gauge], [.senses, .box, .affirmations]),
-        Starter(3, "Worry", "Sort out a busy mind", .cut, [.control, .circles, .thoughts, .loop], [.box]),
-        Starter(4, "Feelings", "Notice and name them", .pencil, [.checkIn, .gauge, .both, .copingCard], [.affirmations, .senses]),
+        Starter(1, "Sleep", "Wind down, drift off", .glow, [.awake, .windDown, .sleepTips, .sleepWeek], ["sounds", "bay", "minarets", "box"]),
+        Starter(2, "Grounding", "Back to right now", .ink, [.copingCard, .senses, .breathing, .gauge], ["senses", "box", "affirmations", "minarets"]),
+        Starter(3, "Worry", "Sort out a busy mind", .cut, [.control, .circles, .thoughts, .loop], ["box", "bay"]),
+        Starter(4, "Feelings", "Notice and name them", .pencil, [.checkIn, .gauge, .both, .copingCard], ["affirmations", "senses"]),
         Starter(5, "Between sessions", "From week to week", .poster, [.session, .week, .checkIn], []),
         Starter(6, Template.pack, "Every page, plain", nil, Template.allCases, []),
     ]
 }
 
-/// A tool's tile. A tap opens it: a toy over the whole screen, and anything else on the stack, where `opensTools` is set.
+/// A tool's tile. A tap opens it: a meditation over the whole screen, and anything else on the stack, where `opensTools` is set.
 struct ToolTile: View {
     var tool: Tool
     var zoom: Namespace.ID
     @State private var playing = false
 
     var body: some View {
-        if tool.toy != nil {
+        if let m = tool.meditation {
             Button { playing = true } label: { tile }.buttonStyle(Pressable())
-                .fullScreenCover(isPresented: $playing) { if let t = tool.toy { ToyScreen(toy: t) } }
+                .fullScreenCover(isPresented: $playing) { ToyScreen(meditation: m) }
         } else {
             NavigationLink(value: tool) { tile }.buttonStyle(Pressable()).matchedTransitionSource(id: tool, in: zoom)
         }
@@ -96,7 +102,7 @@ private struct ToolPage: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .tabBar)
             .toolbar {
-                if tool == .affirmations || Exercise(rawValue: tool.rawValue) != nil {
+                if tool == .affirmations || Exercise(rawValue: tool.id) != nil {
                     ToolbarItem(placement: .primaryAction) { Button("Widget") { adding = true }.accessibilityLabel("Add as a widget") }
                 }
             }
@@ -119,8 +125,7 @@ struct ToolPicture: View {
             AffirmationFace(words: "Small steps count.", look: .cut, art: 0.36, size: 19).background(PageLook.cut.ground.color)
         case .sounds:
             GeometryReader { g in LookArt(look: .glow, wide: g.size.width, about: 1.02) }.background(PageLook.glow.ground.color)
-        case .bay: Image(.bay).resizable().scaledToFill()
-        case .minarets: Image(.minarets).resizable().scaledToFill()
+        case .guided(let m): Image(m.toy.id).resizable().scaledToFill()
         }
     }
 }

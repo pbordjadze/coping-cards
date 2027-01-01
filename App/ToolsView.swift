@@ -6,14 +6,16 @@ struct ToolsView: View {
     @Namespace private var zoom
     @State private var path: [Tool] = []
     #if DEBUG
-    @State private var toy: Toy?
+    @State private var shown: Meditation?
     #endif
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18, alignment: .top)], spacing: 26) {
-                    ForEach(Tool.allCases) { ToolTile(tool: $0, zoom: zoom) }
+                VStack(alignment: .leading, spacing: 16) {
+                    grid(Tool.plain)
+                    GridHeading(text: "Guided meditations").padding(.top, 14)
+                    grid(Tool.meditations)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
@@ -23,10 +25,14 @@ struct ToolsView: View {
             .opensTools(zoom)
         }
         #if DEBUG
-        .onChange(of: library.filled, initial: true) { if library.filled, let e = UserDefaults.standard.string(forKey: "show").flatMap(Tool.init), e.toy == nil { path = [e] } }
-        .fullScreenCover(item: $toy) { ToyScreen(toy: $0) }
-        .onAppear { toy = UserDefaults.standard.string(forKey: "show").flatMap(Tool.init)?.toy }
+        .onChange(of: library.filled, initial: true) { if library.filled, let e = UserDefaults.standard.string(forKey: "show").flatMap(Tool.named), e.meditation == nil { path = [e] } }
+        .fullScreenCover(item: $shown) { ToyScreen(meditation: $0) }
+        .onAppear { shown = UserDefaults.standard.string(forKey: "show").flatMap { Tool.named($0.replacingOccurrences(of: "guide", with: "")) }?.meditation }
         #endif
+    }
+
+    private func grid(_ tools: [Tool]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18, alignment: .top)], spacing: 26) { ForEach(tools) { ToolTile(tool: $0, zoom: zoom) } }
     }
 }
 

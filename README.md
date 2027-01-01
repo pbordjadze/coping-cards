@@ -45,9 +45,14 @@ online for its QR code.
   shows them without a Mac. Any page can wear one, and every template comes in all of them.
 - `App/Tool.swift`: the tools and the ready-made packs (`Starter`: pages and tools for one purpose, in one look), as data.
   `App/NoiseMaker.swift` makes the sleep sounds, `App/SoundsView.swift` plays them, screen locked or not.
-- `Toys/`: two whole toys from Terra Forma (the public `terra-incognita`, pinned by commit in `Cargo.toml`), linked as one
-  Rust library behind `App/ToyScreen.swift`. Run `ci/toys.sh` before building the app; it works on Linux too, and CI
-  builds it there. Newer toys: change the commit, `cargo update`, run it again. Nothing they do goes online.
+- `Toys/`: whole toys from Terra Forma (the public `terra-incognita`, pinned by commit in `Cargo.toml`), linked as one
+  Rust library. Run `ci/toys.sh` before building the app; it works on Linux too, and CI builds it there. Newer toys:
+  change the commit, `cargo update`, run it again. Nothing they do goes online.
+- Guided meditations: each is one file in `App/Meditations/`, its words, its quiet and what an unseen finger does to its
+  toy meanwhile. `App/Guide.swift` leads it, `App/ToyScreen.swift` shows it. **Adding a meditation**: write its file;
+  with a toy that is already in, that is all. A new toy also takes its crate in `Toys/Cargo.toml`, its line in `open` in
+  `Toys/src/lib.rs`, and a picture in the assets; if its `manifest.json` borrows data (the globe's), copy that into the
+  app too. None of it uses the library or the editor, so it could live in an app of its own. To put it in a ready-made pack, name it in `Starter` (`App/Tool.swift`). `tools/meditations/check.sh` checks it all, without a Mac.
 - `App/Online.swift` puts cards at paulbordjadze.com/cards, with the password from that site. `App/CodeView.swift` reads
   a printed QR code and brings its card in; no password for that.
 - `project.yml` makes the Xcode project: `xcodegen generate`, then open `CopingCards.xcodeproj`.

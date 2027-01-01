@@ -1,0 +1,41 @@
+{
+ "id": "minarets",
+ "order": 2,
+ "title": "Sway and settle",
+ "note": "With the minarets",
+ "about": "Watch two old towers rock and grow still. They are real, in Isfahan, Iran.",
+ "toy": {
+  "id": "minarets",
+  "name": "The Shaking Minarets",
+  "hint": "Tap a minaret, or hold it and rock it",
+  "shows": "Two minarets. Tap one to rock it",
+  "dark": false
+ },
+ "lines": [
+  {"say": "Get comfortable, sitting or lying down. Your eyes can stay open.", "rest": 5, "hand": {"hold": [0.06, 0.45]}},
+  {"say": "There's nothing to get right, and you can stop whenever you like.", "rest": 5},
+  {"say": "These are two old towers in Isfahan, built almost alike.", "rest": 5},
+  {"say": "One begins to sway.", "lasts": 6.5, "hand": {"tap": [0.06, 0.45], "times": 5, "every": 0.965}},
+  {"say": "And it settles, all by itself.", "rest": 8, "hand": {"hold": [0.06, 0.45], "after": 1.5}},
+  {"say": "Watch the other one this time.", "rest": 3},
+  {"say": "The first tower sways, and the roof carries it across. The second one answers.", "rest": 3, "hand": {"tap": [0.06, 0.45], "times": 8, "every": 0.965}},
+  {"say": "And both grow still.", "rest": 9, "hand": {"hold": [0.06, 0.45], "after": 1}},
+  {"say": "If you like, let your own body sway. Side to side, as small as you want, and slower than the towers.", "rest": 14},
+  {"say": "A little smaller now.", "rest": 6},
+  {"say": "Smaller still.", "rest": 6},
+  {"say": "Until you come to rest, somewhere in the middle.", "rest": 10},
+  {"say": "Now try the towers. Tap one, and it rocks.", "rest": 14},
+  {"say": "Hold a finger on it, and it grows quiet under your hand.", "rest": 13},
+  {"say": "A worry can move through us like this. One thing shakes, and then another.", "rest": 4, "hand": {"tap": [0.06, 0.45], "times": 6, "every": 0.965}},
+  {"say": "It doesn't have to be stopped. Give it a moment, and see what it does.", "rest": 9, "hand": {"hold": [0.06, 0.45], "after": 0.3}},
+  {"say": "These towers have stood for hundreds of years. They bend a little, and they stay.", "rest": 9},
+  {"say": "If it feels all right, rest a hand on your chest, or on your lap.", "rest": 4},
+  {"say": "Notice its weight, and its warmth if there is any.", "rest": 11},
+  {"say": "Feel both feet, or whatever is holding you up.", "rest": 10},
+  {"say": "One last time, it sways.", "lasts": 6.5, "hand": {"tap": [0.06, 0.45], "times": 5, "every": 0.965}},
+  {"say": "And it settles.", "rest": 10, "hand": {"hold": [0.06, 0.45], "after": 1.5}},
+  {"say": "See if anything in you feels steady, even a little. It's fine if not.", "rest": 12},
+  {"say": "When you're ready, move in any way that feels good, or stay just as you are.", "rest": 8},
+  {"say": "That's the end. The towers are yours for as long as you like.", "rest": 4}
+ ]
+}

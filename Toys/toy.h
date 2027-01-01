@@ -33,5 +33,5 @@ void toy_send(ToyShell *shell, const char *json);
 // A sound file of the reader's own (Toy::wants_file, Toy::opened: Screw's song), decoded and handed over
 // (left/right `frames` floats at `rate` Hz; right NULL for mono; copied).
 void toy_opened_audio(ToyShell *shell, const char *name, const float *left, const float *right, uint64_t frames, double rate);
-// 0 the minarets, 1 the bay: what the next toy_new opens.
-void toys_choose(uint32_t which);
+// What the next toy_new opens, by its name in Toys/src/lib.rs.
+void toys_choose(const char *name);
