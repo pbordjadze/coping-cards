@@ -47,7 +47,8 @@ struct StepFace: View {
                 Text("\(step.count)").font(font(34)).foregroundStyle(look.accent.color)
             }
             .multilineTextAlignment(.center)
-            .padding(PageLook.inset + 15)
+            // clear of the towers, which are wider than the other boxes' sides
+            .padding(.vertical, PageLook.inset + 15).padding(.horizontal, PageLook.inset + (look == .minarets ? 22 : 15))
             .id(place)
             .transition(.opacity)
             // along one side with each tap, as long as a widget may move for

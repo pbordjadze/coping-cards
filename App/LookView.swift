@@ -9,28 +9,35 @@ struct LookRow<More: View>: View {
     @ViewBuilder var more: More
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 12) {
-                LookTile(name: "Plain", on: look == nil && !elsewhere, tap: { look = nil }) {
-                    Color.white.overlay { VStack(alignment: .leading, spacing: 7) { Tape(.waves, seed: 3).frame(width: 44, height: 12).rotationEffect(.degrees(-3)); ForEach(0..<3, id: \.self) { _ in Capsule().fill(.black.opacity(0.15)).frame(width: 64, height: 3) } } }
-                }
-                ForEach(PageLook.allCases) { l in
-                    LookTile(name: l.rawValue, on: look == l && !elsewhere, tap: { look = l }) {
-                        // its art, its lettering and its line: what tells it from the others
-                        l.ground.color
-                            .overlay(alignment: .top) { LookArt(look: l, wide: 150, about: 0.24) }
-                            .overlay(alignment: .bottom) {
-                                Text("Aa").font(Faces.font(l.titleFace, 24, l.titleWeight)).foregroundStyle(l.accent.color).fixedSize()
-                                    .frame(width: 84, height: 30, alignment: l.centered ? .center : .leading)
-                                    .overlay(alignment: .bottom) { Inked { z in l.rule(z.width, 12, 0, l.dyes()) }.frame(height: 1) }
-                                    .padding(.bottom, 7)
-                            }
-                    }
-                }
-                more
-            }
-            .padding(.vertical, 4)
+        ScrollViewReader { row in
+            ScrollView(.horizontal, showsIndicators: false) { tiles }
+                // the chosen one is in sight from the start
+                .onAppear { if let look, !elsewhere { row.scrollTo(look, anchor: .center) } }
         }
+    }
+
+    private var tiles: some View {
+        HStack(alignment: .top, spacing: 12) {
+            LookTile(name: "Plain", on: look == nil && !elsewhere, tap: { look = nil }) {
+                Color.white.overlay { VStack(alignment: .leading, spacing: 7) { Tape(.waves, seed: 3).frame(width: 44, height: 12).rotationEffect(.degrees(-3)); ForEach(0..<3, id: \.self) { _ in Capsule().fill(.black.opacity(0.15)).frame(width: 64, height: 3) } } }
+            }
+            ForEach(PageLook.allCases) { l in
+                LookTile(name: l.rawValue, on: look == l && !elsewhere, tap: { look = l }) {
+                    // its art, its lettering and its line: what tells it from the others
+                    l.ground.color
+                        .overlay(alignment: .top) { LookArt(look: l, wide: 150, about: 0.24) }
+                        .overlay(alignment: .bottom) {
+                            Text("Aa").font(Faces.font(l.titleFace, 24, l.titleWeight)).foregroundStyle(l.accent.color).fixedSize()
+                                .frame(width: 84, height: 30, alignment: l.centered ? .center : .leading)
+                                .overlay(alignment: .bottom) { Inked { z in l.rule(z.width, 12, 0, l.dyes()) }.frame(height: 1) }
+                                .padding(.bottom, 7)
+                        }
+                }
+                .id(l)
+            }
+            more
+        }
+        .padding(.vertical, 4)
     }
 }
 

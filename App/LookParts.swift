@@ -328,7 +328,7 @@ extension PageLook {
                 p.shape(s, t)
             }
         case .ink:
-            p.shape(Self.brushed(w / 2, h * 0.36, min(w, h) * 0.29, 3.2, 3.6 + CGFloat(i) * 0.9), d.ink, 0.85)
+            p.shape(Self.brushed(w / 2, h * 0.345, min(w, h) * 0.235, 2.8, 3.6 + CGFloat(i) * 0.9), d.ink, 0.85)
             p.shape(Painter.ribbon(Self.wander(CGPoint(x: w * 0.12, y: h - 3), CGPoint(x: w * 0.9, y: h - 3), 1, &r)) { (t: CGFloat) -> CGFloat in 1.7 - t * 1.4 }, d.ink, 0.55)
         case .glow:
             let q = Self.rounded(w, h, 3, 22)

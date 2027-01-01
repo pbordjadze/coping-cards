@@ -141,11 +141,11 @@ struct HandoutView: View {
             }
             ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { finish() } }
         }
-        .tint(dress?.look == nil ? Theme.accent : dress?.accent)
         .toolbar(.hidden, for: .tabBar)
         // dark icons by night too, over a white page
         .toolbarColorScheme(dark ? .dark : .light, for: .navigationBar)
         .foot { bar }
+        .tint(dress?.look == nil ? Theme.accent : dress?.accent)
         .overlay { if finishing { GemWait().padding(22).glassEffect(.regular, in: .rect(cornerRadius: Theme.corner)) } }
         .disabled(finishing)
     }
@@ -472,6 +472,7 @@ struct DressView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } } }
         }
+        .tint(handout.style?.accent.color ?? Theme.accent)
         .presentationDetents([.medium, .large])
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
     }
