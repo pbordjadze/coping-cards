@@ -117,7 +117,7 @@ final class ToyUIView: UIView {
     private var link: CADisplayLink?
     private var voice: ToyVoice?
     private var fingers: [ObjectIdentifier: UInt64] = [:]
-    private var next: UInt64 = 1
+    private var count: UInt64 = 1
     private var over = false
     private let feels: [String: UIImpactFeedbackGenerator] = ["tick": .init(style: .light), "soft": .init(style: .soft), "firm": .init(style: .medium), "thud": .init(style: .heavy)]
     private var metal: CAMetalLayer { layer as! CAMetalLayer }
@@ -197,7 +197,7 @@ final class ToyUIView: UIView {
         guard let shell else { return }
         for t in touches {
             let key = ObjectIdentifier(t), p = t.location(in: self)
-            let id = fingers[key] ?? { defer { next += 1 }; fingers[key] = next; return next }()
+            let id = fingers[key] ?? { defer { count += 1 }; fingers[key] = count; return count }()
             toy_pointer(shell, id, phase, p.x, p.y, t.timestamp)
             if phase >= 2 { fingers[key] = nil }
         }
