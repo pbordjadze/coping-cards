@@ -13,6 +13,15 @@ import UIKit
         switch Handout.Letters(rawValue: face) { case .serif: "New York"; case .plain: "San Francisco"; case .rounded: "San Francisco Rounded"; case nil: face }
     }
 
+    /// From one line of writing to the next, as it is set on the page.
+    static func advance(_ face: String, _ size: CGFloat, bold: Bool, italic: Bool) -> CGFloat {
+        let letters = Handout.Letters(rawValue: face)
+        var font = UIFont.systemFont(ofSize: size, weight: bold ? .bold : .regular)
+        if letters == nil, let name = member(face, bold ? .bold : .regular, italic), let own = UIFont(name: name, size: size) { font = own } else if let d = font.fontDescriptor.withDesign(letters == .serif ? .serif : letters == .rounded ? .rounded : .default) { font = UIFont(descriptor: d, size: size) }
+        func tall(_ s: String) -> CGFloat { NSAttributedString(string: s, attributes: [.font: font]).boundingRect(with: CGSize(width: 1000, height: 1000), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height }
+        return tall("g\ng") - tall("g")
+    }
+
     static func font(_ face: String, _ size: CGFloat, _ weight: Font.Weight = .regular, italic: Bool = false) -> Font {
         let letters = Handout.Letters(rawValue: face)
         if letters == nil, let name = member(face, weight, italic) { return Font.custom(name, fixedSize: size) }

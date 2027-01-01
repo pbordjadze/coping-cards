@@ -99,18 +99,28 @@ struct PageTop: View {
     }
 }
 
+/// A place on a page for the typing to start: in a piece, or in one of its blanks.
+struct Start: Equatable {
+    var block: UUID
+    var blank: Int?
+    /// How long a menu takes to get out of the way.
+    var wait = Duration.zero
+}
+
 /// One block as it looks on the page. The same view is typed into, printed and sent.
 struct BlockView: View {
     @Binding var block: Block
     var dress: Dress
     var medium = Medium.phone
     var editing = false
-    /// Just put on the page, so the typing starts in it.
-    var fresh = false
+    /// Where the typing should start, when it should start here.
+    var start: Start?
+    /// Told which of its blanks is being written in.
+    var reached: (Int) -> Void = { _ in }
 
     var body: some View {
         let worn = dress.on(block), frame = block.frame ?? .bare, pad = frame == .bare ? 0 : dress.size * 0.9
-        BlockBody(block: $block, dress: worn, medium: medium, editing: editing, fresh: fresh, inset: pad)
+        BlockBody(block: $block, dress: worn, medium: medium, editing: editing, start: start, reached: reached, inset: pad)
             .padding(pad)
             .background { if frame == .tint || frame == .tape { RoundedRectangle(cornerRadius: frame == .tape ? 3 : 10).fill(worn.accent.opacity(0.1)) } }
             .overlay { if frame == .line { RoundedRectangle(cornerRadius: 10).strokeBorder(worn.accent, lineWidth: 1.2) } }
@@ -125,7 +135,8 @@ private struct BlockBody: View {
     var dress: Dress
     var medium: Medium
     var editing: Bool
-    var fresh: Bool
+    var start: Start?
+    var reached: (Int) -> Void
     /// What the frame around it takes from each side.
     var inset: CGFloat
     @FocusState private var item: Int?
@@ -143,10 +154,10 @@ private struct BlockBody: View {
             case .lines:
                 VStack(alignment: .leading, spacing: 0) {
                     question
-                    ForEach(0..<max(1, block.rows), id: \.self) { _ in rule.frame(height: dress.size * dress.room, alignment: .bottom) }
+                    ruled
                 }
             case .scale: scale
-            case .table: if medium == .phone && block.items.count > 4 { boxes } else { table }
+            case .table: if medium == .phone, !editing, block.items.count > 4, block.names.allSatisfy(\.isEmpty), block.answers == nil { boxes } else { table }
             case .blanks: blanks
             case .diagram:
                 VStack(alignment: .leading, spacing: dress.size) {
@@ -169,12 +180,19 @@ private struct BlockBody: View {
         }
         .foregroundStyle(dress.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .task {
-            guard fresh, editing else { return }
-            // once the menu it came from has closed
-            try? await Task.sleep(for: .milliseconds(350))
-            switch block.kind { case .bullets, .numbers, .checks: item = 0; case .heading, .words, .lines: typing = true; default: break }
+        .task(id: start) {
+            guard let start, editing else { return }
+            try? await Task.sleep(for: start.wait)
+            if Task.isCancelled { return }
+            switch block.kind {
+            case .heading, .words: typing = true
+            case .lines: if let n = start.blank { item = n } else { typing = true }
+            case .bullets, .numbers, .checks: item = start.blank ?? 0
+            case .table, .blanks: if let n = start.blank { item = n }
+            default: break
+            }
         }
+        .onChange(of: item) { _, now in if let now { reached(now) } }
     }
 
     /// The width there is to draw in, in points.
@@ -193,7 +211,9 @@ private struct BlockBody: View {
             ForEach(block.items.indices, id: \.self) { i in
                 HStack(alignment: .bottom, spacing: dress.size * 0.5) {
                     Words(text: at(i), hint: "Label", editing: editing).font(dress.font(1, .semibold)).fixedSize(horizontal: true, vertical: false)
-                    rule.frame(maxWidth: .infinity).layoutPriority(-1)
+                    if editing || !block[answer: i].isEmpty {
+                        Words(text: answer(i), hint: "", editing: editing).font(dress.font()).focused($item, equals: i).frame(maxWidth: .infinity).overlay(alignment: .bottom) { rule }.layoutPriority(-1).accessibilityLabel(block.items[i])
+                    } else { rule.frame(maxWidth: .infinity).layoutPriority(-1) }
                 }
             }
         }
@@ -211,6 +231,25 @@ private struct BlockBody: View {
     @ViewBuilder private var question: some View {
         if editing || !block.text.isEmpty { words("What to ask").font(dress.font(1, .semibold)) }
     }
+
+    /// Lines to write on. What is typed sits on them, one line to each, and more come when it runs over.
+    private var ruled: some View {
+        let pitch = dress.size * dress.room, above = max(0, pitch - Faces.advance(dress.face, dress.size, bold: dress.bold == true, italic: dress.italic))
+        return Group {
+            if editing || !block[answer: 0].isEmpty {
+                Words(text: answer(0), hint: "Write here", editing: editing).font(dress.font()).lineSpacing(above).focused($item, equals: 0).accessibilityLabel(block.text.isEmpty ? "Lines to write on" : block.text)
+            } else { Color.clear.frame(height: 1) }
+        }
+        .padding(.top, above)
+        // down onto the rule, its tails below it
+        .offset(y: dress.size * 0.14)
+        .frame(maxWidth: .infinity, minHeight: pitch * CGFloat(max(1, block.rows)), alignment: .topLeading)
+        .background { Rules(pitch: pitch).fill(pale) }
+        .contentShape(.rect)
+        .onTapGesture { if editing { item = 0 } }
+    }
+
+    private func answer(_ i: Int) -> Binding<String> { Binding { block[answer: i] } set: { block[answer: i] = $0 } }
 
     /// An item by its place, safe while the list is changing under it.
     private func at(_ i: Int) -> Binding<String> {
@@ -231,7 +270,8 @@ private struct BlockBody: View {
                             line(bullet)
                         }
                         if !editing, block.items[i].isEmpty { Text(" ").font(dress.font()).frame(maxWidth: .infinity).overlay(alignment: .bottom) { rule } } else {
-                            Words(text: at(i), hint: "Item", editing: editing).font(dress.font()).focused($item, equals: i)
+                            Words(text: at(i), hint: block.kind == .checks ? "Write here" : "Item", editing: editing).font(dress.font()).focused($item, equals: i)
+                                .overlay(alignment: .bottom) { if block.kind == .checks, at(i).wrappedValue.isEmpty { rule } }
                                 .onChange(of: at(i).wrappedValue) { _, new in split(i, new) }
                         }
                     }
@@ -254,11 +294,12 @@ private struct BlockBody: View {
     /// A mark in the middle of one line of the words beside it.
     private func line(_ mark: some View) -> some View { Text(" ").font(dress.font()).frame(width: dress.size).overlay { mark }.accessibilityHidden(true) }
 
-    /// Return makes the next item, and a pasted list becomes one.
+    /// Return goes on to the next item if it is waiting to be filled in, or else makes one, and a pasted list becomes one.
     private func split(_ i: Int, _ new: String) {
         guard new.contains("\n"), i < block.items.count else { return }
         let parts = new.components(separatedBy: "\n")
         if parts.count == 2, parts.allSatisfy(\.isEmpty) { block.items[i] = ""; item = nil; return }
+        if parts.count == 2, parts[1].isEmpty, i + 1 < block.items.count, block.items[i + 1].isEmpty { block.items[i] = parts[0]; item = i + 1; return }
         block.items.replaceSubrange(i...i, with: parts)
         Task { item = i + parts.count - 1 }
     }
@@ -270,12 +311,22 @@ private struct BlockBody: View {
                 let d = medium == .paper ? dress.size * 2.1 : 27
                 ForEach(0..<11, id: \.self) { n in
                     if n > 0 { Spacer(minLength: 1) }
+                    let on = block[answer: 0] == "\(n)"
                     Text("\(n)").font(dress.font(medium == .paper ? 0.9 : 0.75, .medium)).minimumScaleFactor(0.5).lineLimit(1).padding(3)
+                        .foregroundStyle(on ? dress.ground : dress.ink)
                         .frame(width: d, height: d)
+                        .background { if on { Circle().fill(dress.accent) } }
                         .overlay { Circle().strokeBorder(dress.accent, lineWidth: 1) }
+                        .contentShape(Rectangle().inset(by: -7))
+                        .onTapGesture { if editing { block[answer: 0] = on ? "" : "\(n)" } }
                 }
             }
-            .accessibilityElement(children: .ignore).accessibilityLabel("0 to 10")
+            .accessibilityElement(children: .ignore).accessibilityLabel("0 to 10").accessibilityValue(block[answer: 0])
+            .accessibilityAdjustableAction { way in
+                guard editing else { return }
+                let now = Int(block[answer: 0]) ?? 5
+                block[answer: 0] = "\(min(10, max(0, way == .increment ? now + 1 : now - 1)))"
+            }
             HStack(alignment: .top) {
                 Words(text: at(0), hint: "Low end", editing: editing)
                 Words(text: at(1), hint: "High end", editing: editing, side: .trailing).multilineTextAlignment(.trailing)
@@ -294,7 +345,7 @@ private struct BlockBody: View {
     private var small: Bool { medium == .phone && block.items.count > 2 }
 
     /// Even columns, unless the rows are named: then a column is as wide as its heading suggests.
-    private var weights: [CGFloat] { block.items.map { block.names.isEmpty ? 1 : CGFloat(max(4, $0.count)).squareRoot() } }
+    private var weights: [CGFloat] { block.items.map { block.names.isEmpty || block.items.count < 3 ? 1 : CGFloat(max(4, $0.count)).squareRoot() } }
 
     private var table: some View {
         VStack(spacing: 0) {
@@ -303,10 +354,18 @@ private struct BlockBody: View {
                     ForEach(block.items.indices, id: \.self) { i in
                         Group {
                             if row == 0 { Words(text: at(i), hint: "Heading", editing: editing).font(dress.font(small ? 0.72 : 0.95, .semibold)).padding(dress.size * (small ? 0.4 : 0.6)) } else if i == 0 {
-                                Words(text: name(row - 1), hint: "", editing: editing).font(dress.font(small ? 0.72 : 0.95)).padding(.horizontal, dress.size * (small ? 0.4 : 0.6)).frame(minHeight: dress.size * (dress.room + 0.7))
-                            } else { Color.clear.frame(height: dress.size * (dress.room + 0.7)) }
+                                Words(text: name(row - 1), hint: "", editing: editing).focused($item, equals: (row - 1) * Block.across).font(dress.font(small ? 0.72 : 0.95)).padding(.horizontal, dress.size * (small ? 0.4 : 0.6)).frame(minHeight: dress.size * (dress.room + 0.7))
+                            } else {
+                                let n = (row - 1) * Block.across + i
+                                if editing || !block[answer: n].isEmpty {
+                                    Words(text: answer(n), hint: "", editing: editing).font(dress.font(small ? 0.72 : 0.95)).focused($item, equals: n).padding(.horizontal, dress.size * (small ? 0.4 : 0.6)).padding(.vertical, 4).frame(minHeight: dress.size * (dress.room + 0.7))
+                                        .accessibilityLabel([block.items[i], name(row - 1).wrappedValue].filter { !$0.isEmpty }.joined(separator: ", "))
+                                } else { Color.clear.frame(height: dress.size * (dress.room + 0.7)) }
+                            }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .contentShape(.rect)
+                        .onTapGesture { if editing, row > 0 { item = (row - 1) * Block.across + i } }
                         .overlay(alignment: .leading) { if i > 0 { Rectangle().fill(pale).frame(width: 1) } }
                     }
                 }
@@ -327,6 +386,17 @@ private struct BlockBody: View {
                     RoundedRectangle(cornerRadius: 8).stroke(pale, lineWidth: 0.75).frame(height: dress.size * 1.5 * CGFloat(max(2, block.rows)))
                 }
             }
+        }
+    }
+}
+
+/// Ruled lines, each at the foot of its row.
+private struct Rules: Shape {
+    var pitch: CGFloat
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            guard pitch > 1 else { return }
+            for i in 1...max(1, Int((r.height + 2) / pitch)) { p.addRect(CGRect(x: r.minX, y: r.minY + CGFloat(i) * pitch - 1, width: r.width, height: 1)) }
         }
     }
 }

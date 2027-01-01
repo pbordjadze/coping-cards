@@ -22,6 +22,7 @@ struct ToolsView: View {
             }
             .background(Theme.paper)
             .navigationTitle("Tools")
+            .toolbarTitleDisplayMode(.inlineLarge)
             .opensTools(zoom)
         }
         #if DEBUG

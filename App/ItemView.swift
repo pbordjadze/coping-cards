@@ -18,6 +18,7 @@ struct ItemView: View {
     @State private var deleting = false
     @State private var using: Using?
     @State private var renaming = false
+    @State private var reading: Reader.Open?
     #if DEBUG
     @State private var shown = false
     #endif
@@ -46,13 +47,19 @@ struct ItemView: View {
             .sheet(item: $using) { UseView(page: library.page(id), first: $0.first) }
             .onAppear {
                 #if DEBUG
-                if !shown { shown = true; if ["use", "usepage"].contains(show) || first != nil { using = Using(first: first) } }
+                if !shown { shown = true; if show == "reader" { read() }; if ["use", "usepage"].contains(show) || first != nil { using = Using(first: first) } }
                 #endif
             }
     }
 
+    private func read() { let leaves = library.leaves([library.page(id)]); reading = Reader.Open(leaves: leaves, first: side == .back && leaves.count > 1 ? 1 : 0) }
+
     private var asking: some View {
         picture
+            .contentShape(.rect)
+            .onTapGesture { read() }
+            .accessibilityAction(named: "Full screen") { read() }
+            .fullScreenCover(item: $reading) { Reader($0) }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.paper)
             .foot { UseButtons(card: card != nil || handout?.isCard == true) { using = Using(first: $0) } }
@@ -88,6 +95,7 @@ struct ItemView: View {
     }
 
     @ViewBuilder private var more: some View {
+        Button("Full screen", systemImage: "arrow.up.left.and.arrow.down.right") { read() }
         FavoriteButton(page: library.page(id))
         Button("Rename", systemImage: "pencil") { name = handout?.title ?? card?.name ?? ""; renaming = true }
         if let handout { Button("Duplicate", systemImage: "plus.square.on.square") { let copy = library.duplicate(handout); open(.page(.handout(copy.id))) } }
@@ -133,7 +141,7 @@ struct HandoutSheet: View {
                 Image(uiImage: image).resizable().scaledToFit()
                     .clipShape(.rect(cornerRadius: 6)).shadow(color: .black.opacity(0.15), radius: 8, y: 3)
                     .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 24)
-                    .accessibilityLabel(([handout.name] + handout.blocks.flatMap { [$0.text] + $0.items }).filter { !$0.isEmpty }.joined(separator: ". "))
+                    .accessibilityLabel(([handout.name] + handout.blocks.flatMap(\.said)).filter { !$0.isEmpty }.joined(separator: ". "))
             }
         }
         .overlay { if shown == nil { GemWait() } }

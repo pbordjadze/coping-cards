@@ -50,7 +50,7 @@ jobs:
     needs: [where, toys]
     if: github.event_name == 'push' && needs.where.outputs.mac != ''
     runs-on: ${{ needs.where.outputs.mac }}
-    timeout-minutes: ${{ needs.where.outputs.mac == 'xcode-27' && 20 || 80 }}
+    timeout-minutes: ${{ needs.where.outputs.mac == 'xcode-27' && 35 || 80 }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v6

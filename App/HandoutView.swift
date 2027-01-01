@@ -12,10 +12,15 @@ struct HandoutView: View {
     /// Begun just now, over the app: it can be let go of whole.
     var new = false
     /// As it was when it opened.
-    @State private var start: Handout?
+    @State private var was: Handout?
     @State private var leaving = false
-    /// The piece just added, until it has been scrolled to.
-    @State private var fresh: UUID?
+    /// Done, and its picture is being drawn.
+    @State private var finishing = false
+    /// Where to scroll to and start typing: a piece just added, or the next blank.
+    @State private var start: Start?
+    /// The blank last typed in, and whether the keyboard is up.
+    @State private var spot: Start?
+    @State private var typing = false
     @State private var page: Handout?
     @State private var dress: Dress?
     @State private var dressing = false
@@ -33,7 +38,7 @@ struct HandoutView: View {
     @State private var last: Handout?
 
     var body: some View {
-        sheets
+        kept
             .photosPicker(isPresented: $choosing, selection: $chosen, matching: .images)
             .onChange(of: chosen) { _, item in
                 guard let item else { return }
@@ -63,11 +68,16 @@ struct HandoutView: View {
                     if let page { library.keep(page) }
                 }
             }
+    }
+
+    /// The page, kept as it changes.
+    private var kept: some View {
+        sheets
             .onAppear {
                 library.editing = id
                 guard page == nil else { return }
                 page = library.handout(id)
-                start = page
+                was = page
                 last = page
                 if page == nil { dismiss() }
                 #if DEBUG
@@ -88,6 +98,8 @@ struct HandoutView: View {
             }
             // the app may not come back from here
             .onChange(of: phase) { _, now in if now != .active { save() }; if now == .background { drawItsCard() } }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
             .onChange(of: styling || dressing) { _, up in if up { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) } }
     }
 
@@ -132,6 +144,8 @@ struct HandoutView: View {
         // dark icons by night too, over a white page
         .toolbarColorScheme(dark ? .dark : .light, for: .navigationBar)
         .foot { bar }
+        .overlay { if finishing { GemWait().padding(22).glassEffect(.regular, in: .rect(cornerRadius: Theme.corner)) } }
+        .disabled(finishing)
     }
 
     /// At the foot of the page, and over the keyboard while typing. Its own, not the system's bar, whose glass goes by the
@@ -156,7 +170,7 @@ struct HandoutView: View {
             }
             .menuOrder(.fixed).buttonBorderShape(.circle).labelStyle(.iconOnly)
             Spacer()
-            Button("Page style") { dressing = true }
+            if typing, let next { Button("Next blank") { touched = next.block; start = next } } else { Button("Page style") { dressing = true } }
             Spacer()
             format.buttonBorderShape(.circle).labelStyle(.iconOnly)
         }
@@ -179,7 +193,7 @@ struct HandoutView: View {
             if let look = dress.look { LookArt(look: look, wide: UIScreen.main.bounds.width, about: 0.34).listRowSeparator(.hidden).listRowBackground(dress.ground).listRowInsets(EdgeInsets()) }
             PageTop(title: h.title, dress: dress, editing: true).plain(dress.ground)
             ForEach(h.blocks) { block in
-                BlockView(block: block, dress: dress, editing: true, fresh: fresh == block.wrappedValue.id)
+                BlockView(block: block, dress: dress, editing: true, start: start?.block == block.wrappedValue.id ? start : nil) { spot = Start(block: block.wrappedValue.id, blank: $0) }
                     .id(place(of: block.wrappedValue))
                     .overlay { if block.wrappedValue.kind == .drawing { Color.clear.contentShape(.rect).onTapGesture { drawing = block.wrappedValue }.accessibilityLabel("Draw on it again").accessibilityAddTraits(.isButton) } }
                     .plain(dress.ground)
@@ -212,12 +226,13 @@ struct HandoutView: View {
         .environment(\.colorScheme, dark ? .dark : .light)
         .scrollDismissesKeyboard(.interactively)
         .animation(.snappy, value: h.wrappedValue.blocks.map(\.id))
-        .task(id: fresh) {
-            guard let fresh else { return }
-            try? await Task.sleep(for: .milliseconds(150))
-            if let b = page?.blocks.first(where: { $0.id == fresh }) { withAnimation(.snappy) { to.scrollTo(place(of: b), anchor: .center) } }
+        .task(id: start) {
+            guard let start else { return }
+            // a piece just added has to be on the page first
+            try? await Task.sleep(for: start.wait / 2)
+            if let b = page?.blocks.first(where: { $0.id == start.block }) { withAnimation(.snappy) { to.scrollTo(place(of: b), anchor: .center) } }
             try? await Task.sleep(for: .milliseconds(900))
-            if !Task.isCancelled { self.fresh = nil }
+            if !Task.isCancelled { self.start = nil }
         }
         }
     }
@@ -251,7 +266,15 @@ struct HandoutView: View {
         let i = page?.blocks.firstIndex { $0.id == touched }.map { $0 + 1 } ?? page?.blocks.count ?? 0
         page?.blocks.insert(block, at: i)
         touched = block.id
-        fresh = block.id
+        start = Start(block: block.id, wait: .milliseconds(350))
+    }
+
+    /// The blank after the one being typed in, or from the top again.
+    private var next: Start? {
+        guard let blocks = page?.blocks else { return nil }
+        let here = blocks.firstIndex { $0.id == touched } ?? -1, blank = spot?.block == touched ? spot?.blank ?? -1 : -1
+        let all = blocks.enumerated().flatMap { i, b in b.blanks.map { (i, $0) } }.filter { $0 != (here, blank) }
+        return (all.first { $0 > (here, blank) } ?? all.first).map { Start(block: blocks[$0.0].id, blank: $0.1) }
     }
 
     private var format: some View { Button("Format", systemImage: "textformat") { styling = true }.disabled(piece == nil) }
@@ -299,17 +322,26 @@ struct HandoutView: View {
         page?.blocks.insert(copy, at: i + 1)
     }
 
-    private var changed: Bool { page.map { now in var was = start ?? now; was.changed = now.changed; return was != now } ?? false }
+    private var changed: Bool { page.map { now in var old = was ?? now; old.changed = now.changed; return old != now } ?? false }
     /// Nothing on it, and nothing done to it.
     private var untouched: Bool { !changed && page?.title.isEmpty == true && page?.blocks.allSatisfy { $0.kind == .words && $0.text.isEmpty } == true }
 
     private func finish() {
-        guard new else { save(); dismiss(); return }
+        guard new else { save(); leave { dismiss() }; return }
         if untouched { letGo(); return }
         save()
-        // the library turns to it unseen, and this uncovers it
-        library.show(.page(.handout(id)))
-        dismiss()
+        leave {
+            // the library turns to it unseen, and this uncovers it
+            library.show(.page(.handout(id)))
+            dismiss()
+        }
+    }
+
+    /// A card's picture is drawn before it is shown, so what is uncovered is what was typed.
+    private func leave(_ go: @escaping () -> Void) {
+        guard library.handout(id)?.isCard == true else { go(); return }
+        finishing = true
+        Task { await library.settle([.handout(id)]); go() }
     }
 
     private func letGo() {
@@ -320,7 +352,8 @@ struct HandoutView: View {
     private func drawItsCard() { Task { await library.settle([.handout(id)]) } }
 
     private func save() {
-        guard let page, let old = library.handout(id) else { return }
+        guard var page, let old = library.handout(id) else { return }
+        page.blocks = page.blocks.map(\.tidied)
         var same = page
         same.changed = old.changed
         if same != old { library.keep(page) }

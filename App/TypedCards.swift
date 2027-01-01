@@ -28,7 +28,7 @@ extension Library {
             card.long = face.fits ? nil : true
             card.name = h.title
             card.made = h.made
-            card.words = ([h.title] + h.blocks.flatMap { [$0.text] + $0.items }).filter { !$0.isEmpty }.joined(separator: "\n")
+            card.words = ([h.title] + h.blocks.flatMap(\.said)).filter { !$0.isEmpty }.joined(separator: "\n")
             // the pieces are counted afresh in a new picture
             card.leaving = []
             if keep(card, redraw: true) { tellWidgets() }

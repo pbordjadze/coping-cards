@@ -306,6 +306,38 @@ final class CardTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(CGPDFDocument(XCTUnwrap(CGDataProvider(data: data as CFData)))).numberOfPages, 2)
     }
 
+    /// What is written in a page's blanks stays with them, and a page from before blanks could be typed in still opens.
+    func testBlanksAreFilledInOneAfterAnother() throws {
+        var h = CopingCards.Template.copingCard.handout
+        XCTAssertEqual(h.blocks.map(\.blanks), [[0], [0], [], [0, 1, 2], [0]])
+        h.blocks[0][answer: 0] = "A loud room"
+        h.blocks[3].items[1] = "Step outside"
+        let back = try JSONDecoder().decode(CopingCards.Handout.self, from: JSONEncoder().encode(h))
+        XCTAssertEqual(back, h)
+        XCTAssertEqual(back.blocks.map(\.blanks), [[], [0], [], [0, 2], [0]])
+        h.blocks[0][answer: 0] = ""
+        XCTAssertNil(h.blocks[0].answers)
+
+        var t = Block(kind: .table, items: ["Day", "Plan", "Mood"], names: ["Mon", "Tue"], rows: 2)
+        XCTAssertEqual(t.blanks, [1, 2, 6, 7])
+        t[answer: 6] = "Walk"
+        t[answer: 2] = "4"
+        t.rows = 1
+        XCTAssertEqual(t.tidied.said, ["", "Day", "Plan", "Mood", "Mon", "Tue", "", "", "4", "", "", "", ""])
+    }
+
+    /// Writing on the lines never makes the page shorter, and a long answer makes room for itself.
+    @MainActor func testAnswersSitOnTheirLines() throws {
+        func tall(_ words: String) throws -> CGFloat {
+            var h = CopingCards.Handout(title: "T", blocks: [Block(kind: .lines, text: "Q", rows: 2)])
+            h.blocks[0][answer: 0] = words
+            return try XCTUnwrap(Press.picture(h, scale: 1)).size.height
+        }
+        let empty = try tall(""), one = try tall("Short"), many = try tall(String(repeating: "a longer answer ", count: 20))
+        XCTAssertEqual(empty, one, accuracy: 1)
+        XCTAssertGreaterThan(many, one + 60)
+    }
+
     func testEveryTemplateHasItsPlace() {
         // each has an id of its own that never changes, since favorites remember it
         XCTAssertEqual(Set(CopingCards.Template.pages.map(\.id)).count, CopingCards.Template.allCases.count)

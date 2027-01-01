@@ -24,12 +24,18 @@ online for its QR code.
   things start, `App/ToolsView.swift` the tools. The rules that keep them one app:
   - Anything made opens in `App/ItemView.swift`, large, with Edit at the top and "Use this card" at the foot
     (`App/UseView.swift`, one step deep). Editing is a step further, and its Done lands back there.
+  - `App/Reader.swift` gives a card, a handout or a whole pack the full screen: a tap on the picture, or Look through.
+  - Something new opens over Create, and is kept with Done or let go with Cancel; then the library shows it.
   - Packs and clients are one screen, `App/SetView.swift`. A client's name is shown nowhere but there and in Add to.
   - A screen has one main button (`MainLabel`, `.mainButton()`), at its foot (`.foot {}`, which the rest fades under). What only the person can do on their phone
     comes after it, in `StepsView`, never as text on the way.
   - A look is a style for a template and lives in Create; a pack has a purpose and lives in the library.
 - `App/TypedCards.swift`: a handout whose type is a card keeps a drawn `SavedCard` under the same id, redrawn as its words
   change, so widgets, wallpapers and codes treat it as any card. Packs, sets and favorites name it by its handout.
+- Blanks: lines, table boxes, scales, labels and empty checklist items are all written in right on the page
+  (`Block.answers`), and "Next blank" goes through them. One left empty prints blank, to write on by hand.
+- `App/Drawn.swift` keeps every picture once it is drawn or read, at the size it is shown. Only the main thread can draw a
+  page, so anything new that shows one goes through `Drawn.picture`, never `Press.picture` in a view.
 - `App/PacksView.swift`: packs, collections to work from. The app's own templates are the first; people make their own
   from their library and send them as files. `Genre` sorts what is in them by type.
 - `App/Parcel.swift`: a `.copingset` file carries cards and handouts to someone else who has the app, finished

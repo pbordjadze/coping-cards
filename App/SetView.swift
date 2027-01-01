@@ -8,6 +8,7 @@ struct SetView: View {
     @State private var picking = false
     @State private var sending = false
     @State private var renaming = false
+    @State private var reading: Reader.Open?
     @State private var deleting = false
     @State private var name = ""
 
@@ -33,7 +34,11 @@ struct SetView: View {
                 }
             }
             .background(Theme.paper)
-            .foot { if !pages.isEmpty { Button { sending = true } label: { MainLabel("Send or print") }.mainButton() } }
+            .foot { if !pages.isEmpty { HStack(spacing: 12) {
+                Button { reading = Reader.Open(leaves: library.leaves(pages)) } label: { Text("Look through").font(.headline).lineLimit(1).minimumScaleFactor(0.7).padding(.vertical, 4) }.buttonStyle(.glass).controlSize(.large)
+                Button { sending = true } label: { Text("Send or print").font(.headline).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 8).padding(.vertical, 4) }.mainButton()
+            }.padding(.horizontal, 16) } }
+            .fullScreenCover(item: $reading) { Reader($0) }
             .toolbar(.hidden, for: .tabBar)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -54,6 +59,9 @@ struct SetView: View {
             .sheet(isPresented: $picking) {
                 PickView(title: "Add", taken: Set(pages)) { p in keep(pages.contains(p) ? pages.filter { $0 != p } : pages + [p]) }
             }
+            #if DEBUG
+            .onAppear { if UserDefaults.standard.string(forKey: "show") == "through" { reading = Reader.Open(leaves: library.leaves(pages), first: 1) } }
+            #endif
             // never the client's name: these are what the files are called
             .sheet(isPresented: $sending) { SendView(pages: pages, name: pack?.name ?? "Cards and handouts", pack: pack) }
             .alert("Rename", isPresented: $renaming) {

@@ -83,6 +83,7 @@ struct EmptySheets: View {
 struct StarterView: View {
     let id: UUID
     var zoom: Namespace.ID
+    @State private var reading: Reader.Open?
 
     var body: some View {
         if let s = Starter.all.first(where: { $0.id == id }) {
@@ -103,6 +104,8 @@ struct StarterView: View {
                 .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 40)
             }
             .background(Theme.paper)
+            .foot { Button { reading = Reader.Open(leaves: s.pages.map(Reader.Leaf.handout)) } label: { MainLabel("Look through") }.mainButton() }
+            .fullScreenCover(item: $reading) { Reader($0) }
             .navigationTitle(s.name)
             .navigationBarTitleDisplayMode(.large)
             .toolbar(.hidden, for: .tabBar)
@@ -122,10 +125,15 @@ struct SampleView: View {
     @Environment(Library.self) private var library
     let id: UUID
     var open: (Spot) -> Void
+    @State private var reading: Reader.Open?
 
     var body: some View {
         if let h = Template.find(id) {
             HandoutSheet(handout: h)
+                .contentShape(.rect)
+                .onTapGesture { reading = Reader.Open(leaves: [.handout(h)]) }
+                .accessibilityAction(named: "Full screen") { reading = Reader.Open(leaves: [.handout(h)]) }
+                .fullScreenCover(item: $reading) { Reader($0) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.paper)
                 .foot {

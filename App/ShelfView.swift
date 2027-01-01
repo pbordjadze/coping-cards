@@ -29,7 +29,7 @@ struct ShelfView: View {
         var made: Date { switch self { case .card(let c): c.made; case .handout(let h): h.made } }
         var note: String { (isCard ? "Card" : "Handout") + " · " + made.formatted(.dateTime.month(.abbreviated).day()) }
         var isCard: Bool { if case .card = self { true } else { false } }
-        var words: [String] { switch self { case .card(let c): [c.title, c.words ?? ""]; case .handout(let h): [h.name] + h.blocks.flatMap { [$0.text] + $0.items } } }
+        var words: [String] { switch self { case .card(let c): [c.title, c.words ?? ""]; case .handout(let h): [h.name] + h.blocks.flatMap(\.said) } }
     }
 
     private func go(_ spots: [Spot]) { path = NavigationPath(spots) }
@@ -260,8 +260,17 @@ struct ShelfView: View {
             Task { await library.settle([.handout(h.id)]); library.show(edits ? .edit(h.id) : .page(.handout(h.id))) }
         case "starter": go([.starter(Starter.all[0].id)])
         case "sample": go([.starter(Starter.all[0].id), .sample(Starter.all[0].pages[2].id)])
-        case "typed", "typedwidget": if let c = library.cards.first(where: { $0.typed == true }) { go([.page(.handout(c.id))]) }
-        case "pack": if let p = library.packs.first { go([.set(p.id)]) }
+        case "filled", "fill":
+            var h = Template.pages[0].copied()
+            if UserDefaults.standard.string(forKey: "show") == "filled" {
+                h.blocks[0][answer: 0] = "My chest gets tight before a hard phone call, and I want to put it off"
+                h.blocks[1][answer: 0] = "It has been fine before"
+                h.blocks[3].items = ["Box breathing", "", ""]
+            }
+            library.keep(h)
+            library.show(.edit(h.id))
+        case "typed", "typedwidget", "reader": if let c = library.cards.first(where: { $0.typed == true }) { go([.page(.handout(c.id))]) }
+        case "pack", "through": if let p = library.packs.first { go([.set(p.id)]) }
         case "emptypack": if let p = library.packs.last { go([.set(p.id)]) }
         case "client": if let c = library.clients.first { go([.set(c.id)]) }
         default: break
@@ -327,7 +336,7 @@ struct CardPicture: View {
     @State private var image: UIImage?
     var body: some View {
         ZStack {
-            if let image = Shown.now(Shelf.clean(card.id, side), long: long) ?? image {
+            if let image = Shown.now(Shelf.clean(card.id, side), long: long) ?? image ?? Shown.now(Shelf.clean(card.id, side), long: 640) {
                 let picture = Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 4)).shadow(color: .black.opacity(0.18), radius: 5, y: 2)
                 if taped { picture.modifier(Taped(id: card.id)) } else { picture }
             } else { Color.clear }

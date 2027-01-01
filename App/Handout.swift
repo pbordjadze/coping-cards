@@ -103,6 +103,9 @@ struct Block: Codable, Identifiable, Equatable {
     var items: [String] = []
     /// What a table's rows are called, where they have names.
     var names: [String] = []
+    /// What was written in its blanks: on the lines, after each label, in a table's boxes (five to a row), or the number
+    /// chosen on a scale. What is left out prints blank, to write in by hand.
+    var answers: [String]?
     /// Lines to write on, or empty rows in a table.
     var rows = 0
     var card: UUID?
@@ -129,6 +132,42 @@ struct Block: Codable, Identifiable, Equatable {
     enum Mark: String, Codable, CaseIterable, Sendable { case line = "Line", dots = "Dots", tape = "Tape" }
 
     enum Width: Double, Codable, CaseIterable { case small = 0.34, medium = 0.6, large = 1 }
+
+    /// A place for writing in, by its number.
+    subscript(answer i: Int) -> String {
+        get { answers.flatMap { i < $0.count ? $0[i] : nil } ?? "" }
+        set {
+            var all = answers ?? []
+            while all.count <= i { all.append("") }
+            all[i] = newValue
+            answers = all.allSatisfy(\.isEmpty) ? nil : all
+        }
+    }
+    static let across = 5
+
+    /// The places still to be written in, in the order they are read.
+    var blanks: [Int] {
+        switch kind {
+        case .lines: self[answer: 0].isEmpty ? [0] : []
+        case .words: hint != nil && text.isEmpty ? [0] : []
+        case .checks: items.indices.filter { items[$0].isEmpty }
+        case .blanks: items.indices.filter { self[answer: $0].isEmpty }
+        // the first box of a row is its name
+        case .table: (0..<max(1, rows)).flatMap { r in items.indices.filter { $0 == 0 ? r >= names.count || names[r].isEmpty : self[answer: r * Self.across + $0].isEmpty }.map { r * Self.across + $0 } }
+        default: []
+        }
+    }
+
+    /// Everything that can be read on it.
+    var said: [String] { [text] + items + names + (answers ?? []) }
+
+    /// Without what was written in rows, columns and labels taken away since.
+    var tidied: Block {
+        guard let answers else { return self }
+        var b = self
+        for i in answers.indices where kind == .table ? i / Self.across >= max(1, rows) || i % Self.across >= items.count : kind == .blanks && i >= items.count { b[answer: i] = "" }
+        return b
+    }
 
     static func diagram(_ d: Diagram, _ items: [String] = []) -> Block {
         var b = Block(kind: .diagram, items: items, rows: d.start)
