@@ -199,7 +199,7 @@ struct HandoutView: View {
                     .overlay { if block.wrappedValue.kind == .drawing { Color.clear.contentShape(.rect).onTapGesture { drawing = block.wrappedValue }.accessibilityLabel("Draw on it again").accessibilityAddTraits(.isButton) } }
                     .plain(dress.ground)
                     .background { if touched == block.wrappedValue.id { RoundedRectangle(cornerRadius: 10).strokeBorder(Craft.blue.opacity(0.35), lineWidth: 1).padding(.horizontal, -9).padding(.vertical, -5) } }
-                    .overlay(alignment: .bottomTrailing) { if block.wrappedValue.kind.hasRows, touched == block.wrappedValue.id { rows(block).transition(.opacity) } }
+                    .overlay(alignment: .bottomTrailing) { if block.wrappedValue.kind.hasRows, touched == block.wrappedValue.id, !typing { rows(block).transition(.opacity) } }
                     .contentShape(.rect)
                     .simultaneousGesture(TapGesture().onEnded { withAnimation(.snappy) { touched = block.wrappedValue.id } })
                     .swipeActions { Button("Remove", systemImage: "trash", role: .destructive) { remove(block.wrappedValue) } }
