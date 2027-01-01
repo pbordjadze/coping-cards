@@ -7,6 +7,7 @@ struct CardWidgets: WidgetBundle {
         CardWidget()
         SetWidget()
         StepWidget()
+        AffirmationWidget()
         LockCardWidget()
     }
 }

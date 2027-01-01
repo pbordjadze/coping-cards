@@ -87,6 +87,43 @@ final class CardTests: XCTestCase {
         }
     }
 
+    @MainActor func testAffirmations() throws {
+        var a = Affirmations(own: [.init(text: "Mine")], hidden: [0])
+        XCTAssertEqual(a.words.count, Affirmations.ready.count)
+        XCTAssertEqual(a.words.prefix(2), ["Mine", Affirmations.ready[1]])
+        let count = a.words.count
+        Turn.start(Affirmations.key)
+        XCTAssertEqual(a.now()?.words, "Mine")
+        Turn.next(Affirmations.key, of: count, restarts: false)
+        XCTAssertEqual(a.now()?.words, Affirmations.ready[1])
+        for _ in 1..<count { Turn.next(Affirmations.key, of: count, restarts: false) }
+        XCTAssertEqual(a.now()?.words, "Mine")
+        // putting one away, or deleting one, leaves the one showing where it was
+        XCTAssertEqual(Affirmations(hidden: [0]).place(after: a, 3), 2)
+        XCTAssertEqual(Affirmations(own: a.own, hidden: [0, 1]).place(after: a, 1), 1)
+        // the longest ready-made one still fits the smallest widget
+        a = Affirmations(own: [.init(text: Affirmations.ready.max { $0.count < $1.count }!)])
+        for l in [nil] + PageLook.allCases.map(Optional.some) {
+            a.look = l?.rawValue
+            for (f, w, h) in [(WidgetFamily.systemSmall, 158.0, 158.0), (.systemMedium, 338, 158)] {
+                let r = ImageRenderer(content: AffirmationWidgetView(entry: AffirmationProvider.entry(a, .app, f, w), of: f).frame(width: w, height: h).background(l.map { Color(.sRGB, red: Double($0.ground.r), green: Double($0.ground.g), blue: Double($0.ground.b)) } ?? Theme.surface))
+                r.scale = 3
+                try write(r.uiImage, "widget-affirmation-\(l.map { "\($0)" } ?? "plain")-\(f == .systemSmall ? "small" : "medium")")
+            }
+        }
+        // and the longest one of a person's own
+        a = Affirmations(own: [.init(text: "When the evening gets loud and heavy I can put my phone down, breathe out slowly, and call the friend who always picks up")])
+        for l in [PageLook.cut, .glow, .engraved] {
+            a.look = l.rawValue
+            let r = ImageRenderer(content: AffirmationWidgetView(entry: AffirmationProvider.entry(a, .app, .systemSmall, 158), of: .systemSmall).frame(width: 158, height: 158).background(.gray))
+            r.scale = 3
+            try write(r.uiImage, "widget-affirmation-long-\(l)")
+        }
+        a = Affirmations(hidden: Set(Affirmations.ready.indices))
+        XCTAssertNil(a.now())
+        Turn.start(Affirmations.key)
+    }
+
     func testATapTurnsToTheNextAndExercisesStartOver() {
         let key = UUID().uuidString, now = Date.now
         XCTAssertEqual(Turn.at(key, restarts: false, now), 0)
@@ -141,9 +178,9 @@ final class CardTests: XCTestCase {
 
     /// Every look on a short page and on the fullest one: each still prints on a single sheet.
     @MainActor func testEveryLookFillsItsPages() throws {
-        XCTAssertEqual(Set(PageLook.allCases.map(\.number)).count, PageLook.allCases.count)
+        XCTAssertEqual(Set(CopingCards.PageLook.allCases.map(\.number)).count, CopingCards.PageLook.allCases.count)
         XCTAssertNil(CopingCards.Handout(title: "From a newer app", look: "Something else").style)
-        for l in PageLook.allCases {
+        for l in CopingCards.PageLook.allCases {
             let all = CopingCards.Template.pages(in: l)
             XCTAssertEqual(CopingCards.Template.find(all[2].id)?.look, l.rawValue)
             for h in all {

@@ -39,6 +39,8 @@ online for its QR code.
 - `App/ToolsView.swift`: things to do in the moment (box breathing, five senses). `Shared/Exercise.swift` holds their
   steps, for the app and the widget alike. `Widgets/TurnWidgets.swift`: a pack turned a card at a time, or an exercise a
   step at a time, by tapping; iOS lets a widget move for two seconds at most, so paced breathing is in the app.
+- Affirmations: `Shared/Affirmations.swift` is the list (the person's own first), `App/AffirmationsView.swift` the tool,
+  `Widgets/AffirmationWidget.swift` the widget that turns to the next with a tap.
 - Looks: `App/Looks.swift` draws six (the art, colours and lettering of a whole page) from nothing; `tools/looks/look.sh`
   shows them without a Mac. Any page can wear one, and every template comes in all of them.
 - `App/Tool.swift`: the tools and the ready-made packs (`Starter`: pages and tools for one purpose, in one look), as data.

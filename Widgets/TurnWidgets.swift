@@ -14,6 +14,8 @@ struct TurnOver: AppIntent {
     init(_ key: String, of count: Int, restarts: Bool) { self.key = key; self.count = count; self.restarts = restarts }
     func perform() async throws -> some IntentResult {
         Turn.next(key, of: count, restarts: restarts)
+        // every affirmations widget shows the same one
+        if key == Affirmations.key { WidgetCenter.shared.reloadTimelines(ofKind: key) }
         return .result()
     }
 }

@@ -3,12 +3,11 @@ import UIKit
 
 /// The lettering a page can use. A face is a name: one of the system's own three, as handouts first had them
 /// ("Book", "Plain", "Soft"), or any font family on the iPhone.
-@MainActor enum Faces {
+@MainActor extension Faces {
     /// The ones that suit a handout, first in the list.
     static let picks: [String] = ["Avenir", "Avenir Next", "Helvetica Neue", "Futura", "Gill Sans", "Optima", "Verdana", "Georgia", "Palatino", "Baskerville", "Charter", "Hoefler Text", "Didot",
                                   "American Typewriter", "Courier New", "Chalkboard SE", "Noteworthy", "Bradley Hand", "Marker Felt", "Snell Roundhand", "Copperplate"].filter(here.contains)
     static let all: [String] = UIFont.familyNames.filter { !$0.hasPrefix(".") }.sorted()
-    private static let here = Set(UIFont.familyNames)
 
     static func name(_ face: String) -> String {
         switch Handout.Letters(rawValue: face) { case .serif: "New York"; case .plain: "San Francisco"; case .rounded: "San Francisco Rounded"; case nil: face }
@@ -20,24 +19,6 @@ import UIKit
         // a font from someone else's phone that isn't on this one
         let plain = Font.system(size: size, weight: weight, design: letters == .serif ? .serif : letters == .rounded ? .rounded : .default)
         return italic ? plain.italic() : plain
-    }
-
-    private static var found: [String: String] = [:]
-
-    /// The family's own font nearest to a weight and slant.
-    static func member(_ family: String, _ weight: Font.Weight, _ italic: Bool) -> String? {
-        guard here.contains(family) else { return nil }
-        let want: UIFont.Weight = switch weight { case .bold: .bold; case .semibold: .semibold; case .medium: .medium; default: .regular }
-        let key = "\(family) \(want.rawValue) \(italic)"
-        if let name = found[key] { return name }
-        func far(_ name: String) -> CGFloat {
-            guard let d = UIFont(name: name, size: 12)?.fontDescriptor else { return 99 }
-            let traits = d.object(forKey: .traits) as? [UIFontDescriptor.TraitKey: Any], heavy = (traits?[.weight] as? NSNumber).map { CGFloat($0.doubleValue) } ?? 0
-            return abs(heavy - want.rawValue) + (d.symbolicTraits.contains(.traitItalic) == italic ? 0 : 3) + (d.symbolicTraits.contains(.traitCondensed) ? 2 : 0)
-        }
-        let best = UIFont.fontNames(forFamilyName: family).min { far($0) < far($1) }
-        found[key] = best
-        return best
     }
 }
 

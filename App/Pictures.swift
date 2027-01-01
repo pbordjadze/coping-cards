@@ -39,10 +39,6 @@ extension Pixels {
     }
 }
 
-extension Tint {
-    var color: Color { Color(.sRGB, red: Double(r), green: Double(g), blue: Double(b)) }
-}
-
 /// A QR code, one pixel a square, to be drawn without smoothing.
 func qrCode(_ link: URL) -> UIImage? {
     let f = CIFilter.qrCodeGenerator()

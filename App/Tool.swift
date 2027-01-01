@@ -2,13 +2,14 @@ import SwiftUI
 
 /// Something to do in the moment, with the phone in hand.
 enum Tool: String, CaseIterable, Identifiable {
-    case box, senses, sounds, bay, minarets
+    case box, senses, affirmations, sounds, bay, minarets
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .box: Exercise.box.title
         case .senses: Exercise.senses.title
+        case .affirmations: "Affirmations"
         case .sounds: "Sleep sounds"
         case .bay: "Mosquito Bay"
         case .minarets: "The Shaking Minarets"
@@ -18,6 +19,7 @@ enum Tool: String, CaseIterable, Identifiable {
         switch self {
         case .box: "Breathe in fours"
         case .senses: "Come back to right now"
+        case .affirmations: "Something kind to read"
         case .sounds: "Noise, rain and waves"
         case .bay: "Water that glows"
         case .minarets: "Rock one or both"
@@ -49,9 +51,9 @@ struct Starter: Identifiable {
     /// The numbers never change; a new pack takes the next one.
     static let all = [
         Starter(1, "Sleep", "Wind down, drift off", .glow, [.awake, .windDown, .sleepTips, .sleepWeek], [.sounds, .bay, .minarets, .box]),
-        Starter(2, "Grounding", "Back to right now", .ink, [.copingCard, .senses, .breathing, .gauge], [.senses, .box]),
+        Starter(2, "Grounding", "Back to right now", .ink, [.copingCard, .senses, .breathing, .gauge], [.senses, .box, .affirmations]),
         Starter(3, "Worry", "Sort out a busy mind", .cut, [.control, .circles, .thoughts, .loop], [.box]),
-        Starter(4, "Feelings", "Notice and name them", .pencil, [.checkIn, .gauge, .both, .copingCard], [.senses]),
+        Starter(4, "Feelings", "Notice and name them", .pencil, [.checkIn, .gauge, .both, .copingCard], [.affirmations, .senses]),
         Starter(5, "Between sessions", "From week to week", .poster, [.session, .week, .checkIn], []),
         Starter(6, Template.pack, "Every page, plain", nil, Template.allCases, []),
     ]
@@ -89,16 +91,16 @@ private struct ToolPage: View {
     var tool: Tool
     @State private var adding = false
     var body: some View {
-        Group { switch tool { case .senses: SensesView(); case .sounds: SoundsView(); default: BreatheView() } }
+        Group { switch tool { case .senses: SensesView(); case .affirmations: AffirmationsView(); case .sounds: SoundsView(); default: BreatheView() } }
             .navigationTitle(tool.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .tabBar)
             .toolbar {
-                if Exercise(rawValue: tool.rawValue) != nil {
+                if tool == .affirmations || Exercise(rawValue: tool.rawValue) != nil {
                     ToolbarItem(placement: .primaryAction) { Button("Widget") { adding = true }.accessibilityLabel("Add as a widget") }
                 }
             }
-            .sheet(isPresented: $adding) { StepsView(title: "Add the widget", steps: StepsView.widget("Exercise", "“\(tool.title)”"), note: "Each tap on it shows the next step.") }
+            .sheet(isPresented: $adding) { StepsView(title: "Add the widget", steps: tool == .affirmations ? Array(StepsView.widget(tool.title, "").prefix(2)) : StepsView.widget("Exercise", "“\(tool.title)”"), note: tool == .affirmations ? "Each tap on it shows the next one." : "Each tap on it shows the next step.") }
     }
 }
 
@@ -113,6 +115,8 @@ struct ToolPicture: View {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 ForEach([5, 4, 3, 2, 1], id: \.self) { n in Text("\(n)").font(.system(size: 20 + CGFloat(n) * 6, weight: .bold, design: .serif)).foregroundStyle(Theme.accent) }
             }
+        case .affirmations:
+            AffirmationFace(words: "Small steps count.", look: .cut, art: 0.36, size: 19).background(PageLook.cut.ground.color)
         case .sounds:
             GeometryReader { g in LookArt(look: .glow, wide: g.size.width, about: 1.02) }.background(PageLook.glow.ground.color)
         case .bay: Image(.bay).resizable().scaledToFill()

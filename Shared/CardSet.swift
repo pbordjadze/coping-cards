@@ -27,6 +27,8 @@ enum Turn {
         restarts && date.timeIntervalSince(last(key)) >= rest ? 0 : max(0, store.integer(forKey: "turn-\(key)"))
     }
 
+    static func start(_ key: String, at place: Int = 0) { store.set(place, forKey: "turn-\(key)") }
+
     static func next(_ key: String, of count: Int, restarts: Bool, _ date: Date = .now) {
         store.set((at(key, restarts: restarts, date) + 1) % max(1, count), forKey: "turn-\(key)")
         store.set(date.timeIntervalSinceReferenceDate, forKey: "turned-\(key)")

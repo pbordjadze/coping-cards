@@ -64,7 +64,7 @@ targets:
   CardWidgets:
     type: app-extension
     platform: iOS
-    sources: [Widgets, Shared, App/Craft.swift, App/Theme.swift]
+    sources: [Widgets, Shared, App/Craft.swift, App/Theme.swift, App/Looks.swift, App/LookArt.swift, App/FaceFinder.swift, App/AffirmationFace.swift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.pbordjadze.copingcards.widgets
@@ -92,6 +92,10 @@ targets:
       - Shared
       - App/Craft.swift
       - App/Theme.swift
+      - App/Looks.swift
+      - App/LookArt.swift
+      - App/FaceFinder.swift
+      - App/AffirmationFace.swift
     dependencies:
       - target: CopingCards
       - package: CardKit
