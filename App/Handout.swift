@@ -9,6 +9,12 @@ struct Handout: Codable, Identifiable, Equatable {
     var title = ""
     var blocks: [Block] = []
     var letters = Letters.serif
+    /// The font of its words, when it isn't one of those three, and of its title and headings, when that differs.
+    var face: String?
+    var titleFace: String?
+    /// Its main colour, when it isn't the tape's or the card's.
+    var color: Tint?
+    var centered: Bool?
     /// Larger type, for eyes that want it.
     var large = false
     /// The card it borrows its trim, picture and colour from.
@@ -22,7 +28,15 @@ struct Handout: Codable, Identifiable, Equatable {
 
     var name: String { title.isEmpty ? "Untitled handout" : title }
     /// What was said, or what it looks like: something to fill in, or something to read.
-    var sort: Genre { material ?? (blocks.contains { [.lines, .scale, .table, .checks].contains($0.kind) } ? .worksheets : .reading) }
+    var sort: Genre { material ?? (blocks.contains { [.lines, .scale, .table, .checks, .blanks, .diagram].contains($0.kind) } ? .worksheets : .reading) }
+
+    /// The words' font as one name, whichever way it was chosen.
+    var text: String? {
+        get { face ?? letters.rawValue }
+        set {
+            if let plain = newValue.flatMap({ Letters(rawValue: $0) }) { letters = plain; face = nil } else { face = newValue }
+        }
+    }
 
     /// The same page as a new one, its pictures copied beside it.
     @MainActor func copied() -> Handout {
@@ -47,24 +61,32 @@ enum Genre: String, Codable, CaseIterable, Identifiable {
 /// One thing on a page, in the order it is read.
 struct Block: Codable, Identifiable, Equatable {
     enum Kind: String, Codable, CaseIterable {
-        case heading = "Heading", words = "Text", bullets = "List", checks = "Checklist"
-        case lines = "Lines to write on", scale = "0 to 10 scale", table = "Table", card = "Card", picture = "Picture", drawing = "Drawing"
+        case heading = "Heading", words = "Text", bullets = "List", numbers = "Numbered list", checks = "Checklist"
+        case lines = "Lines to write on", scale = "0 to 10 scale", table = "Table", blanks = "Name and date", diagram = "Diagram", divider = "Divider", space = "Space", card = "Card", picture = "Picture", drawing = "Drawing"
         var icon: String {
             switch self {
             case .heading: "textformat.size"
             case .words: "text.alignleft"
             case .bullets: "list.bullet"
+            case .numbers: "list.number"
             case .checks: "checklist"
             case .lines: "pencil.line"
             case .scale: "slider.horizontal.below.rectangle"
             case .table: "tablecells"
+            case .blanks: "signature"
+            case .diagram: "circle.grid.cross"
+            case .divider: "minus"
+            case .space: "arrow.up.and.down"
             case .card: "rectangle.portrait.on.rectangle.portrait"
             case .picture: "photo"
             case .drawing: "pencil.and.scribble"
             }
         }
         /// Whether it has rows a person can add to.
-        var hasRows: Bool { self == .lines || self == .table }
+        var hasRows: Bool { self == .lines || self == .table || self == .space }
+        /// Whether there are words on it to style, and whether they can be moved to a side.
+        var hasWords: Bool { !isPicture && self != .divider && self != .space }
+        var aligns: Bool { [.heading, .words, .lines, .scale].contains(self) }
         /// Whether it is a picture, which can be made smaller.
         var isPicture: Bool { self == .card || self == .picture || self == .drawing }
     }
@@ -85,15 +107,43 @@ struct Block: Codable, Identifiable, Equatable {
     /// How much of the page's width a picture takes.
     var width = Width.large
 
+    // How it looks, where that differs from the rest of the page. Nothing here means it goes with the page.
+    var diagram: Diagram?
+    var mark: Mark?
+    var face: String?
+    /// The size of its words, as a share of the page's.
+    var size: Double?
+    var bold: Bool?
+    var italic: Bool?
+    var align: Align?
+    var color: Tint?
+    var frame: Frame?
+
+    enum Align: String, Codable, CaseIterable, Sendable {
+        case left = "Left", center = "Center", right = "Right"
+        var icon: String { switch self { case .left: "text.alignleft"; case .center: "text.aligncenter"; case .right: "text.alignright" } }
+    }
+    enum Frame: String, Codable, CaseIterable, Sendable { case bare = "Nothing", tint = "Tint", line = "Outline", tape = "Taped" }
+    enum Mark: String, Codable, CaseIterable, Sendable { case line = "Line", dots = "Dots", tape = "Tape" }
+
     enum Width: Double, Codable, CaseIterable { case small = 0.34, medium = 0.6, large = 1 }
+
+    static func diagram(_ d: Diagram, _ items: [String] = []) -> Block {
+        var b = Block(kind: .diagram, items: items, rows: d.start)
+        b.diagram = d
+        return b
+    }
 
     static func blank(_ kind: Kind) -> Block {
         switch kind {
-        case .bullets, .checks: Block(kind: kind, items: [""])
+        case .bullets, .numbers, .checks: Block(kind: kind, items: [""])
+        case .blanks: Block(kind: kind, items: ["Name", "Date"])
+        case .space: Block(kind: kind, rows: 2)
+        case .diagram: .diagram(.venn)
         case .lines: Block(kind: kind, rows: 3)
         case .scale: Block(kind: kind, items: ["Not at all", "Completely"])
         case .table: Block(kind: kind, items: ["", ""], rows: 3)
-        case .heading, .words, .card, .picture, .drawing: Block(kind: kind)
+        case .heading, .words, .card, .picture, .drawing, .divider: Block(kind: kind)
         }
     }
 }

@@ -3,7 +3,14 @@ import SwiftUI
 
 /// What a handout wears: its lettering, and what it borrowed from a card.
 struct Dress {
-    var letters = Handout.Letters.serif
+    var face = Handout.Letters.serif.rawValue
+    /// The font of its title and headings.
+    var titleFace = Handout.Letters.serif.rawValue
+    var bold: Bool?
+    var italic = false
+    var centered = false
+    /// What its plain words are written in.
+    var ink = Color.black
     /// The size of its plain text, in points.
     var size: CGFloat = 13
     var accent = Craft.blue
@@ -14,7 +21,10 @@ struct Dress {
     var emblem: UIImage?
 
     @MainActor init(_ h: Handout, on page: Medium) {
-        letters = h.letters
+        face = h.text ?? face
+        titleFace = h.titleFace ?? face
+        centered = h.centered == true
+        defer { if let own = h.color { accent = own.color } }
         size = (page == .paper ? 13 : 17) * (h.large ? 1.35 : 1)
         guard let id = h.dress else {
             tape = h.tape
@@ -29,9 +39,18 @@ struct Dress {
         if let data = try? Data(contentsOf: Shelf.accent(id)), let c = try? JSONDecoder().decode(Tint.self, from: data) { accent = c.color }
     }
 
-    func font(_ k: CGFloat = 1, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: size * k, weight: weight, design: letters == .serif ? .serif : letters == .rounded ? .rounded : .default)
+    /// What one piece of the page wears: the page's own, and whatever was chosen for it.
+    func on(_ b: Block) -> Dress {
+        var d = self
+        d.face = b.face ?? (b.kind == .heading ? titleFace : face)
+        d.size = size * CGFloat(min(max(b.size ?? 1, 0.5), 3))
+        d.bold = b.bold
+        d.italic = b.italic == true
+        if let c = b.color { d.accent = c.color; if b.kind == .words { d.ink = c.color } }
+        return d
     }
+
+    @MainActor func font(_ k: CGFloat = 1, _ weight: Font.Weight = .regular) -> Font { Faces.font(face, size * k, bold.map { $0 ? .bold : .regular } ?? weight, italic: italic) }
 }
 
 /// Where a page is read: on paper, or on a phone, where a wide table can't be.
@@ -56,11 +75,11 @@ struct PageTop: View {
     var dress: Dress
     var editing = false
     var body: some View {
-        VStack(alignment: .leading, spacing: dress.size) {
+        VStack(alignment: dress.centered ? .center : .leading, spacing: dress.size) {
             if let trim = dress.trim { Image(uiImage: trim).resizable().scaledToFit().accessibilityHidden(true) }
             if let tape = dress.tape { Tape(tape, seed: 3).frame(width: dress.size * 9, height: dress.size * 1.7).rotationEffect(.degrees(-1.6)).padding(.vertical, 2) }
             HStack(alignment: .center, spacing: dress.size) {
-                Words(text: $title, hint: "Title", editing: editing).font(dress.font(2, .bold)).foregroundStyle(dress.accent).accessibilityAddTraits(.isHeader)
+                Words(text: $title, hint: "Title", editing: editing, side: dress.centered ? .center : .leading).multilineTextAlignment(dress.centered ? .center : .leading).font(Faces.font(dress.titleFace, dress.size * 2, .bold)).foregroundStyle(dress.accent).accessibilityAddTraits(.isHeader)
                 if let emblem = dress.emblem { Image(uiImage: emblem).resizable().scaledToFit().clipShape(.rect(cornerRadius: 3)).frame(width: dress.size * 7, height: dress.size * 6).rotationEffect(.degrees(2)).accessibilityHidden(true) }
             }
         }
@@ -74,6 +93,26 @@ struct BlockView: View {
     var dress: Dress
     var medium = Medium.phone
     var editing = false
+
+    var body: some View {
+        let worn = dress.on(block), frame = block.frame ?? .bare, pad = frame == .bare ? 0 : dress.size * 0.9
+        BlockBody(block: $block, dress: worn, medium: medium, editing: editing, inset: pad)
+            .padding(pad)
+            .background { if frame == .tint || frame == .tape { RoundedRectangle(cornerRadius: frame == .tape ? 3 : 10).fill(worn.accent.opacity(0.1)) } }
+            .overlay { if frame == .line { RoundedRectangle(cornerRadius: 10).strokeBorder(worn.accent, lineWidth: 1.2) } }
+            .overlay(alignment: .top) { if frame == .tape { Tape(dress.tape ?? .suns, seed: 4).frame(width: dress.size * 6, height: dress.size * 1.2).rotationEffect(.degrees(-2)).offset(y: -dress.size * 0.6) } }
+            .padding(.top, frame == .tape ? dress.size * 0.6 : 0)
+    }
+}
+
+/// What is in the block, without what is behind it.
+private struct BlockBody: View {
+    @Binding var block: Block
+    var dress: Dress
+    var medium: Medium
+    var editing: Bool
+    /// What the frame around it takes from each side.
+    var inset: CGFloat
     @FocusState private var item: Int?
 
     // rules are a whole point: thinner ones are rounded away on some lines of a printed page
@@ -84,7 +123,7 @@ struct BlockView: View {
             switch block.kind {
             case .heading: words("Heading").font(dress.font(1.3, .semibold)).foregroundStyle(dress.accent).accessibilityAddTraits(.isHeader)
             case .words: words(block.hint ?? "Text").font(dress.font()).lineSpacing(dress.size * 0.25)
-            case .bullets, .checks: list
+            case .bullets, .numbers, .checks: list
             case .lines:
                 VStack(alignment: .leading, spacing: 0) {
                     question
@@ -92,22 +131,59 @@ struct BlockView: View {
                 }
             case .scale: scale
             case .table: if medium == .phone && block.items.count > 4 { boxes } else { table }
+            case .blanks: blanks
+            case .diagram:
+                VStack(alignment: .leading, spacing: dress.size) {
+                    question
+                    DiagramView(block: $block, dress: dress, wide: wide, editing: editing).frame(maxWidth: .infinity)
+                }
+            case .divider: divider
+            case .space: Color.clear.frame(height: dress.size * 1.5 * CGFloat(max(1, block.rows)))
+                .overlay { if editing { RoundedRectangle(cornerRadius: 6).strokeBorder(.black.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [4, 4])) } }.accessibilityLabel("Space")
             case .card, .picture, .drawing:
                 if let picture = UIImage(contentsOfFile: (block.kind == .card ? block.card.map { Shelf.clean($0, .front) } : Papers.picture(block.id))?.path ?? "") {
                     // the space it is given is measured by a shape, since a printed page has no screen to measure
-                    let shape = picture.size.width / max(1, picture.size.height), page: CGFloat = medium == .paper ? Press.paper.width - 108 : 342
-                    let wide = min(page * block.width.rawValue, (medium == .paper ? 420 : 460) * shape)
+                    let shape = picture.size.width / max(1, picture.size.height)
+                    let wide = min(self.wide * block.width.rawValue, (medium == .paper ? 420 : 460) * shape)
                     Image(uiImage: picture).resizable().frame(width: wide, height: wide / shape).clipShape(.rect(cornerRadius: block.kind == .card ? 6 : 0))
                         .frame(maxWidth: .infinity)
                         .accessibilityLabel(block.kind == .drawing ? "Drawing" : "Picture")
                 }
             }
         }
-        .foregroundStyle(.black)
+        .foregroundStyle(dress.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func words(_ hint: String) -> some View { Words(text: $block.text, hint: hint, editing: editing) }
+    /// The width there is to draw in, in points.
+    private var wide: CGFloat { (medium == .paper ? Press.paper.width - 108 : editing ? min(342, UIScreen.main.bounds.width - 48) : 342) - 2 * inset }
+
+    private func words(_ hint: String) -> some View {
+        let side = block.align ?? .left
+        return Words(text: $block.text, hint: hint, editing: editing, side: side == .left ? .leading : side == .center ? .center : .trailing)
+            .multilineTextAlignment(side == .left ? .leading : side == .center ? .center : .trailing)
+    }
+
+    /// Labels, each with a line to write on after it.
+    private var blanks: some View {
+        HStack(alignment: .lastTextBaseline, spacing: dress.size) {
+            ForEach(block.items.indices, id: \.self) { i in
+                HStack(alignment: .lastTextBaseline, spacing: dress.size * 0.5) {
+                    Words(text: at(i), hint: "Label", editing: editing).font(dress.font(1, .semibold)).fixedSize(horizontal: true, vertical: false)
+                    rule.frame(maxWidth: .infinity).layoutPriority(-1)
+                }
+            }
+        }
+        .padding(.top, dress.size * 0.6)
+    }
+
+    @ViewBuilder private var divider: some View {
+        switch block.mark ?? .line {
+        case .line: Rectangle().fill(dress.accent.opacity(0.6)).frame(height: 1.5).padding(.vertical, dress.size * 0.4)
+        case .dots: HStack(spacing: dress.size) { ForEach(0..<3, id: \.self) { _ in Circle().fill(dress.accent).frame(width: dress.size * 0.45, height: dress.size * 0.45) } }.frame(maxWidth: .infinity).padding(.vertical, dress.size * 0.3)
+        case .tape: Tape(dress.tape ?? .waves, seed: 6).frame(height: dress.size * 1.1).padding(.vertical, 2)
+        }
+    }
     private var rule: some View { Rectangle().fill(pale).frame(height: 1) }
     @ViewBuilder private var question: some View {
         if editing || !block.text.isEmpty { words("What to ask").font(dress.font(1, .semibold)) }
@@ -125,6 +201,8 @@ struct BlockView: View {
                     HStack(alignment: .firstTextBaseline, spacing: dress.size * 0.7) {
                         if block.kind == .checks {
                             RoundedRectangle(cornerRadius: 3).stroke(dress.accent, lineWidth: 1.2).frame(width: dress.size, height: dress.size).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+                        } else if block.kind == .numbers {
+                            Text("\(i + 1).").font(dress.font(1, .semibold)).foregroundStyle(dress.accent).monospacedDigit()
                         } else {
                             Circle().fill(dress.accent).frame(width: dress.size * 0.38, height: dress.size * 0.38).alignmentGuide(.firstTextBaseline) { $0[.bottom] + dress.size * 0.14 }
                         }
@@ -138,7 +216,7 @@ struct BlockView: View {
         }
         .onChange(of: item) { _, now in
             // items left empty go when the list is left, but a checklist may keep blanks to fill in
-            if now == nil, block.kind == .bullets, block.items.contains(where: { !$0.isEmpty }) { block.items.removeAll { $0.isEmpty } }
+            if now == nil, block.kind != .checks, block.items.contains(where: { !$0.isEmpty }) { block.items.removeAll { $0.isEmpty } }
         }
     }
 

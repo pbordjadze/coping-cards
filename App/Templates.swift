@@ -3,7 +3,7 @@ import Foundation
 /// Starting points, written for this app and meant to be changed. No safety plan: the standard one's authors
 /// ask for written permission before it goes in an app, or its wording changes. Add none that resembles it.
 enum Template: String, CaseIterable, Identifiable {
-    case copingCard, senses, week, session, breathing, thoughts, control, checkIn
+    case copingCard, senses, week, session, breathing, thoughts, control, checkIn, loop, circles, both, gauge
     var id: String { rawValue }
 
     /// The pack these make up, by name.
@@ -19,15 +19,15 @@ enum Template: String, CaseIterable, Identifiable {
     /// The same id on every phone and at every launch, so a template can be a favorite. The numbers never change;
     /// a new template takes the next one.
     private var steady: UUID {
-        let n: UInt8 = switch self { case .copingCard: 1; case .senses: 2; case .week: 3; case .session: 4; case .breathing: 5; case .thoughts: 6; case .control: 7; case .checkIn: 8 }
+        let n: UInt8 = switch self { case .copingCard: 1; case .senses: 2; case .week: 3; case .session: 4; case .breathing: 5; case .thoughts: 6; case .control: 7; case .checkIn: 8; case .loop: 9; case .circles: 10; case .both: 11; case .gauge: 12 }
         return UUID(uuid: (0x7E, 0x3A, 0x11, 0x5C, 0x20, 0x4B, 0x4D, 0x90, 0x8F, 0x61, 0, 0, 0, 0, 0, n))
     }
 
     private var material: Genre {
         switch self {
         case .copingCard: .cards
-        case .thoughts, .control: .worksheets
-        case .week, .checkIn: .checkIns
+        case .thoughts, .control, .loop, .circles, .both: .worksheets
+        case .week, .checkIn, .gauge: .checkIns
         case .senses, .breathing, .session: .reading
         }
     }
@@ -69,6 +69,27 @@ enum Template: String, CaseIterable, Identifiable {
         case .checkIn: Handout(title: "How am I doing?", blocks: [
             scale("My mood", "Very low", "Very good"), scale("My worry", "None", "The most ever"), scale("My energy", "Empty", "Full"),
             lines("Something that helped", 2), lines("Something that was hard", 2), lines("What I need next", 2),
+        ])
+        case .loop: Handout(title: "How it goes around", blocks: [
+            lines("What happened", 1),
+            .diagram(.cycle, ["What I think", "What I feel", "What I do"]),
+            words("Each one leads to the next. A small change in one changes the others."),
+            lines("One small thing I could change", 2),
+        ])
+        case .circles: Handout(title: "Where my worry sits", blocks: [
+            words("Write each worry in the circle where it belongs."),
+            .diagram(.rings, ["Mine to change", "I can have a say", "Out of my hands"]),
+            lines("Something in the middle I can do this week", 2),
+        ])
+        case .both: Handout(title: "Two things can be true", blocks: [
+            words("Put one on each side. In the middle, write what holds for both."),
+            .diagram(.venn, ["One thing", "Another thing"]),
+            lines("What I notice when I look at both", 2),
+        ])
+        case .gauge: Handout(title: "How strong is it?", blocks: [
+            lines("The feeling", 1),
+            .diagram(.gauge, ["Too much", "Strong", "There", "Calm"]),
+            lines("What helps when it's near the top", 2),
         ])
         case .week: Handout(title: "My week", blocks: [
             lines("This week I want more of", 1),

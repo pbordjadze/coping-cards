@@ -133,6 +133,62 @@ final class CardTests: XCTestCase {
         }
     }
 
+    /// Every diagram, and what the tools can do to a page, as it is sent.
+    @MainActor func testTheDesignToolsDraw() throws {
+        typealias Block = CopingCards.Block
+        let inside = CGRect(x: 0, y: 0, width: 1, height: 2)
+        var all = CopingCards.Handout(title: "Diagrams")
+        for d in CopingCards.Diagram.allCases {
+            for n in d.parts ?? d.start...d.start {
+                let page = CGRect(x: 0, y: 0, width: 1, height: d.height(n))
+                for slot in d.slots(n) { XCTAssertTrue(page.contains(slot.box) && inside.contains(slot.box), "\(d) \(n) \(slot.box)") }
+            }
+            all.blocks.append(.diagram(d, d.slots(d.start).map(\.hint)))
+        }
+        try write(XCTUnwrap(CopingCards.Press.picture(all, scale: 1.5)), "phone-diagrams")
+        XCTAssertLessThan(CopingCards.Diagram.size("a much longer thought than fits", in: CGSize(width: 60, height: 40), base: 17), 17)
+
+        var h = CopingCards.Handout(title: "Made from scratch")
+        h.text = "Avenir"
+        h.titleFace = "Didot"
+        h.color = CardKit.Tint(0.38, 0.22, 0.60)
+        h.centered = true
+        var big = Block(kind: .words, text: "Big, bold and in the middle")
+        big.size = 1.5; big.bold = true; big.align = .center
+        var tint = Block(kind: .words, text: "A thought worth keeping, on a tint, in its own color and font.")
+        tint.frame = .tint; tint.color = CardKit.Tint(0.10, 0.42, 0.47); tint.face = "Noteworthy"
+        var taped = Block(kind: .bullets, items: ["Taped down", "Like a card"])
+        taped.frame = .tape
+        var lined = Block.diagram(.venn, ["Me", "You", "", "Us"])
+        lined.frame = .line
+        var dots = Block.blank(.divider)
+        dots.mark = .dots
+        h.blocks = [.blank(.blanks), big, tint, dots, Block(kind: .numbers, items: ["First", "Then"]), taped, .blank(.space), lined]
+        try write(XCTUnwrap(CopingCards.Press.picture(h, scale: 2)), "phone-scratch")
+        let back = try JSONDecoder().decode(CopingCards.Handout.self, from: JSONEncoder().encode(h))
+        XCTAssertEqual(back.blocks, h.blocks)
+        XCTAssertEqual(back.text, "Avenir")
+        h.text = "Soft"
+        XCTAssertNil(h.face)
+        XCTAssertEqual(h.letters, .rounded)
+    }
+
+    /// Handouts kept by the first build, before there were fonts and styles to choose.
+    func testAnOlderHandoutStillOpens() throws {
+        let old = #"{"id":"7E3A115C-204B-4D90-8F61-0000000000AA","title":"Old","letters":"Plain","large":false,"tape":"waves","made":0,"changed":0,"blocks":[{"id":"7E3A115C-204B-4D90-8F61-0000000000AB","kind":"Text","text":"Hi","items":[],"names":[],"rows":0,"width":1}]}"#
+        let h = try JSONDecoder().decode(CopingCards.Handout.self, from: Data(old.utf8))
+        XCTAssertEqual(h.text, "Plain")
+        XCTAssertEqual(h.blocks.first?.text, "Hi")
+    }
+
+    @MainActor func testAvenirComesInItsWeights() throws {
+        XCTAssertTrue(CopingCards.Faces.picks.contains("Avenir"))
+        let plain = try XCTUnwrap(CopingCards.Faces.member("Avenir", .regular, false)), bold = try XCTUnwrap(CopingCards.Faces.member("Avenir", .bold, false)), slanted = try XCTUnwrap(CopingCards.Faces.member("Avenir", .regular, true))
+        print("fonts: \(plain), \(bold), \(slanted)")
+        XCTAssertEqual(Set([plain, bold, slanted]).count, 3)
+        XCTAssertNil(CopingCards.Faces.member("Not A Font", .regular, false))
+    }
+
     @MainActor func testALongHandoutRunsOntoMorePages() throws {
         var h = Handout(title: "Long")
         h.blocks = (0..<30).map { Block(kind: .lines, text: "Question \($0)", rows: 3) }

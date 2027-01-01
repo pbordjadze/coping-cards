@@ -17,6 +17,8 @@ online for its QR code.
   Screen one. The app draws every widget's picture ahead of time.
 - Handouts and clients stay in the app's own folder, unreadable while the phone is locked, and a client's name is
   never on what is sent. People's own photos never go in this repository; `Sample.jpg` is made up.
+- `App/Diagram.swift` is the diagrams as plain geometry; `tools/diagrams/look.sh` shows them all without a Mac.
+  `App/Faces.swift` is the fonts, `App/PieceView.swift` the tools for one piece of a page.
 - `tools/icon.py` draws the icon.
 - `App/PacksView.swift`: packs, collections to work from. The app's own templates are the first; people make their own
   from their library and send them as files. `Genre` sorts what is in them by type.

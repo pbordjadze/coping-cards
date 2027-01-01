@@ -227,7 +227,7 @@ final class Library {
             let (s, clean) = await Studio.off { let s = Studio.find(photo).scan; return (s, Studio.clean(Studio.straighten(photo, s), s)) }
             let card = SavedCard(name: "Box breathing", front: s)
             await keep(card, .front, photo: sample.photo, clean: clean)
-            for t in [Template.senses, .copingCard, .thoughts] { var h = t.handout; if t != .thoughts { h.dress = card.id }; keep(h) }
+            for t in [Template.senses, .both, .copingCard, .thoughts] { var h = t.handout; if t != .thoughts { h.dress = card.id }; keep(h) }
             keep(Client(name: "J.", pages: [.card(card.id)] + handouts.prefix(2).map { .handout($0.id) }))
             keep(Client(name: "Sunflower", pages: [.card(card.id)]))
             favor(.card(card.id))

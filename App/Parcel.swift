@@ -90,6 +90,7 @@ extension Library {
                 let old = b.id.uuidString
                 b.id = UUID()
                 b.rows = min(max(b.rows, 0), 40)
+                b.size = b.size.map { min(max($0, 0.5), 3) }
                 b.items = Array(b.items.prefix(60))
                 if b.kind == .card { b.card = b.card.flatMap { known[$0] }; if b.card == nil { continue } }
                 if b.kind == .picture || b.kind == .drawing {

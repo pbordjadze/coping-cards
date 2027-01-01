@@ -196,6 +196,7 @@ struct ShelfView: View {
         switch UserDefaults.standard.string(forKey: "show") {
         case "scan": scan = NewScan.sample
         case "templates": templates = true
+        case "piece": if let h = library.handouts.first(where: { $0.blocks.contains { $0.kind == .diagram } }) { path = [.handout(h.id)] }
         case "handout", "dress": if let h = library.handouts.first { path = [.handout(h.id)] }
         case "card", "decorate", "print": if let c = library.cards.first { path = [.card(c.id)] }
         default: break
