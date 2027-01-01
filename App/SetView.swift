@@ -33,13 +33,14 @@ struct SetView: View {
                 }
             }
             .background(Theme.paper)
+            .safeAreaInset(edge: .bottom) { if !pages.isEmpty { Button { sending = true } label: { MainLabel("Send or print") }.mainButton().padding(.bottom, 8) } }
+            .toolbar(.hidden, for: .tabBar)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     if !pages.isEmpty {
                         Button("Add", systemImage: "plus") { picking = true }
-                        Button("Share", systemImage: "square.and.arrow.up") { sending = true }
                     }
                     Menu("More", systemImage: "ellipsis") {
                         Button("Rename", systemImage: "pencil") { name = title; renaming = true }
@@ -187,6 +188,7 @@ struct SendList: View {
                 ShareLink(items: pictures) { Choice(title: pages.count == 1 ? "As a picture" : "As pictures", note: "For a text message", icon: "message") }.disabled(pictures.isEmpty)
                 if let pdf { ShareLink(item: pdf) { Choice(title: "As a PDF", note: "For email, or to keep", icon: "doc.richtext") } }
                 if let parcel { ShareLink(item: parcel) { Choice(title: "To this app", note: "If they have it, they can make widgets too", icon: "square.grid.2x2") } }
+                if !prints { NavigationLink(value: UseView.Next.code) { Choice(title: "As a QR code", note: "They scan it, and the card opens on their phone", icon: "qrcode") } }
                 if prints { Button { if let pdf { print(pdf) } } label: { Choice(title: "Print", icon: "printer") }.disabled(pdf == nil) }
             } footer: { if ready, pictures.isEmpty, pdf == nil { Text("These couldn't be made. Is the iPhone full?") } else if pack != nil { Text("In a group text, everyone sees each other's number.") } }
         }

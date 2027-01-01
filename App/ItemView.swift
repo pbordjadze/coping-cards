@@ -7,6 +7,8 @@ struct ItemView: View {
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
     let id: UUID
+    /// Opens something else in this one's place.
+    var open: (Spot) -> Void
     @State private var name = ""
     @State private var side = Side.front
     @State private var edit: Editing?
@@ -14,12 +16,14 @@ struct ItemView: View {
     @State private var choosing = false
     @State private var chosen: PhotosPickerItem?
     @State private var deleting = false
-    @State private var using = false
+    @State private var using: Using?
     @State private var renaming = false
     #if DEBUG
     @State private var shown = false
     #endif
 
+    /// The sheet, and where it opens when that isn't its start.
+    private struct Using: Identifiable { let id = UUID(); var first: UseView.Next? }
     private struct Editing: Identifiable { let id = UUID(); var side: Side; var photo: UIImage }
 
     private var card: SavedCard? { library[id] }
@@ -39,10 +43,10 @@ struct ItemView: View {
                 chosen = nil
                 Task { if let photo = await item.photo() { edit = Editing(side: .back, photo: photo) } else { library.problem = "That photo couldn't be opened." } }
             }
-            .sheet(isPresented: $using) { UseView(page: library.page(id), first: first) }
+            .sheet(item: $using) { UseView(page: library.page(id), first: $0.first) }
             .onAppear {
                 #if DEBUG
-                if !shown { shown = true; using = ["use", "typedwidget", "usepage"].contains(show) || UseView.Next(rawValue: show) != nil }
+                if !shown { shown = true; if ["use", "usepage"].contains(show) || first != nil { using = Using(first: first) } }
                 #endif
             }
     }
@@ -51,7 +55,7 @@ struct ItemView: View {
         picture
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.paper)
-            .safeAreaInset(edge: .bottom) { UseButton(card: card != nil || handout?.isCard == true) { using = true }.padding(.bottom, 8) }
+            .safeAreaInset(edge: .bottom) { UseButtons(card: card != nil || handout?.isCard == true) { using = Using(first: $0) }.padding(.bottom, 8) }
             .navigationTitle(card?.title ?? handout?.name ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .tabBar)
@@ -86,7 +90,7 @@ struct ItemView: View {
     @ViewBuilder private var more: some View {
         FavoriteButton(page: library.page(id))
         Button("Rename", systemImage: "pencil") { name = handout?.title ?? card?.name ?? ""; renaming = true }
-        if let handout { Button("Duplicate", systemImage: "plus.square.on.square") { let copy = library.duplicate(handout); library.show(.page(.handout(copy.id))) } }
+        if let handout { Button("Duplicate", systemImage: "plus.square.on.square") { let copy = library.duplicate(handout); open(.page(.handout(copy.id))) } }
         if let card, card.typed != true, card.back == nil {
             Menu("Add the back", systemImage: "rectangle.on.rectangle") {
                 if Camera.ready { Button("Take a photo", systemImage: "camera") { camera = true } }
@@ -99,8 +103,6 @@ struct ItemView: View {
     #if DEBUG
     private var show: String { UserDefaults.standard.string(forKey: "show") ?? "" }
     private var first: UseView.Next? { show == "typedwidget" ? .widget : UseView.Next(rawValue: show) }
-    #else
-    private let first: UseView.Next? = nil
     #endif
 
     private func rename() {

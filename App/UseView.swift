@@ -10,7 +10,8 @@ struct UseView: View {
     /// Whether a page that isn't a card would fit on one; nothing until it has been tried.
     @State private var fits: Bool?
 
-    enum Next: String, Hashable { case widget, wallpaper, send, print, code, add }
+    /// `printed` is a print that carries its QR code.
+    enum Next: String, Hashable { case widget, wallpaper, send, print, printed, code, add }
 
     private var id: UUID { page.id }
     private var name: String { library[id]?.title ?? library.handout(id)?.name ?? "" }
@@ -25,10 +26,10 @@ struct UseView: View {
                     } header: { Text("On a phone") } footer: { if library[id]?.long == true { Text("There's a lot on this card, so its words will be small. The large widget reads best.") } }
                 }
                 Section("Give it to someone") {
-                    go(.send, "Send", "square.and.arrow.up")
+                    go(.send, "Send", "square.and.arrow.up", "In a text or an email")
                     if library[id] != nil {
                         go(.print, "Print", "printer")
-                        go(.code, "QR code", "qrcode")
+                        go(.code, "QR code", "qrcode", "They scan it, and the card opens on their phone")
                     }
                 }
                 Section { go(.add, "Add to a pack or client", "tray.and.arrow.down", inside) } header: { Text("Keep it with others") }
@@ -45,6 +46,7 @@ struct UseView: View {
                 case .wallpaper: DecorateView(id: id, widgets: false)
                 case .send: SendList(pages: [page], name: name, prints: library[id] == nil)
                 case .print: PrintView(id: id)
+                case .printed: PrintView(id: id, sheet: .handouts)
                 case .code: CodePage(id: id)
                 case .add: AddToView(page: page)
                 }
@@ -79,7 +81,8 @@ struct UseView: View {
     /// The packs by name, and only how many clients: someone may be looking on.
     private var inside: String {
         let clients = library.clients.count { $0.pages.contains(page) }
-        let names = library.packs.filter { $0.pages.contains(page) }.map(\.name) + (clients == 0 ? [] : [clients == 1 ? "1 client's set" : "\(clients) clients' sets"])
+        var names: [String] = library.packs.filter { $0.pages.contains(page) }.map(\.name)
+        if clients > 0 { names.append(clients == 1 ? "1 client's set" : "\(clients) clients' sets") }
         return names.isEmpty ? "" : "In \(names.formatted(.list(type: .and)))"
     }
 
@@ -101,12 +104,15 @@ struct Choice: View {
     }
 }
 
-/// The one button under a card or a handout.
-struct UseButton: View {
+/// What is under a card or a handout: sending it, in plain sight, and everything else it can become.
+struct UseButtons: View {
     var card: Bool
-    var tap: () -> Void
+    var tap: (UseView.Next?) -> Void
     var body: some View {
-        Button(action: tap) { MainLabel(card ? "Use this card" : "Use this handout") }.mainButton()
+        HStack(spacing: 12) {
+            Button { tap(.send) } label: { Label("Send", systemImage: "square.and.arrow.up").font(.headline).padding(.vertical, 4) }.buttonStyle(.glass).controlSize(.large)
+            Button { tap(nil) } label: { Text(card ? "Use this card" : "Use this handout").font(.headline).padding(.horizontal, 8).padding(.vertical, 4) }.mainButton()
+        }
     }
 }
 

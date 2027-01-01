@@ -162,8 +162,8 @@ struct DecorateView: View {
             told = "To save them, allow Photos in Settings, Apps, Coping Cards."
             return
         }
-        let use = kit.without(leaving), style = style, wanted = wanted, n = UIScreen.main.nativeBounds.size
-        let pictures = await Studio.off { Spot.allCases.filter(wanted.contains).compactMap { ($0 == .lock ? use.lockScreen(style, width: Int(n.width), height: Int(n.height)) : use.homeScreen(style, width: Int(n.width), height: Int(n.height))).image.pngData() } }
+        let use = kit.without(leaving), style = style, wanted = wanted, n = UIScreen.main.nativeBounds.size, w = Int(n.width), h = Int(n.height)
+        let pictures = await Studio.off { Spot.allCases.filter(wanted.contains).compactMap { spot -> Data? in let picture = spot == .lock ? use.lockScreen(style, width: w, height: h) : use.homeScreen(style, width: w, height: h); return picture.image.pngData() } }
         do {
             try await PHPhotoLibrary.shared().performChanges { for d in pictures { PHAssetCreationRequest.forAsset().addResource(with: .photo, data: d, options: nil) } }
             next = true

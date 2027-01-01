@@ -34,7 +34,9 @@ struct ShelfView: View {
     private func match(_ words: String) -> Bool { search.isEmpty || words.localizedStandardContains(search) }
     private var made: [Made] {
         var all: [Made] = []
-        if kind != .handouts { all += library.cards.map(Made.card) }
+        // a search looks at everything; and a page that just stopped being a card is only listed once
+        let kind = search.isEmpty ? kind : .both
+        if kind != .handouts { all += library.cards.filter { library.handout($0.id)?.isCard != false }.map(Made.card) }
         if kind != .cards { all += library.sheets.map(Made.handout) }
         all = all.filter { search.isEmpty || $0.words.contains(where: match) }
         return byName ? all.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } : all.sorted { $0.made > $1.made }
@@ -49,7 +51,7 @@ struct ShelfView: View {
                 .background(Theme.paper)
                 .navigationTitle("Library")
                 .navigationDestination(for: Spot.self) { place($0) }
-                .toolbar { ToolbarItem(placement: .primaryAction) { tool } }
+                .toolbar { if part != .all || !bare { ToolbarItem(placement: .primaryAction) { tool } } }
                 .confirmationDialog(farewell, isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { spot in
                     Button("Delete", role: .destructive) { delete(spot) }
                 }
@@ -73,7 +75,7 @@ struct ShelfView: View {
 
     @ViewBuilder private func place(_ spot: Spot) -> some View {
         switch spot {
-        case .page(let p): ItemView(id: p.id).navigationTransition(.zoom(sourceID: spot, in: zoom))
+        case .page(let p): ItemView(id: p.id) { path[path.count - 1] = $0 }.navigationTransition(.zoom(sourceID: spot, in: zoom))
         case .set(let id): SetView(id: id).navigationTransition(.zoom(sourceID: spot, in: zoom))
         case .edit(let id): HandoutView(id: id)
         }
@@ -83,7 +85,7 @@ struct ShelfView: View {
         switch part {
         case .all:
             if !bare {
-                Menu("Show and sort", systemImage: "line.3.horizontal.decrease") {
+                Menu("Show and sort", systemImage: kind == .both ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
                     Picker("Show", selection: $kind) { ForEach(Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
                     Picker("Sort", selection: $byName) { Text("Newest first").tag(false); Text("By name").tag(true) }
                 }
@@ -99,6 +101,7 @@ struct ShelfView: View {
             VStack(alignment: .leading, spacing: 28) {
                 if search.isEmpty {
                     Picker("Show", selection: $part) { ForEach(Part.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+                    nothing
                     switch part {
                     case .all: if !bare { everything }
                     case .packs: packGrid
@@ -109,7 +112,7 @@ struct ShelfView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 40)
         }
-        .overlay { if search.isEmpty { nothing } else if made.isEmpty, packs.isEmpty, clients.isEmpty { ContentUnavailableView.search(text: search) } }
+        .overlay { if !search.isEmpty, made.isEmpty, packs.isEmpty, clients.isEmpty { ContentUnavailableView.search(text: search) } }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
         .animation(.snappy, value: library.cards.map(\.id))
         .animation(.snappy, value: library.handouts.map(\.id))
@@ -121,13 +124,17 @@ struct ShelfView: View {
     @ViewBuilder private var nothing: some View {
         switch part {
         case .all where bare:
-            Nothing(title: "Start with something you made", words: "Photograph a card you drew, or type one. Everything you make is kept here.", button: "Make the first one") { library.place = .create }
+            lone("Start with something you made", "Photograph a card you drew, or type one. Everything you make is kept here.", "Make the first one") { library.place = .create }
         case .packs where library.packs.isEmpty:
-            Nothing(title: "No packs yet", words: "Keep what goes together in a pack, to send at once or turn through in a widget.", button: "New pack") { naming = .pack }
+            lone("No packs yet", "Keep what goes together in a pack, to send at once or turn through in a widget.", "New pack") { naming = .pack }
         case .clients where library.clients.isEmpty:
-            Nothing(title: "No clients yet", words: "Put together a set for each one. Use a nickname; it stays on this iPhone and is never on what you send.", button: "New client") { naming = .client }
+            lone("No clients yet", "Put together a set for each one. Use a nickname; it stays on this iPhone and is never on what you send.", "New client") { naming = .client }
         default: EmptyView()
         }
+    }
+
+    private func lone(_ title: String, _ words: String, _ button: String, _ tap: @escaping () -> Void) -> some View {
+        Nothing(title: title, words: words, button: button, tap: tap).containerRelativeFrame(.vertical) { h, _ in h * 0.7 }
     }
 
     /// The favorites first, then everything else; nothing is shown twice.
@@ -174,12 +181,12 @@ struct ShelfView: View {
         }
     }
 
-    private func packTile(_ p: Pack) -> some View { setTile(p.id, p.name, p.pages) }
+    private func packTile(_ p: Pack) -> some View { setTile(p.id, p.name, p.pages, p.by) }
     private func clientTile(_ c: Client) -> some View { setTile(c.id, c.name, c.pages) }
 
-    private func setTile(_ id: UUID, _ name: String, _ pages: [Client.Page]) -> some View {
+    private func setTile(_ id: UUID, _ name: String, _ pages: [Client.Page], _ by: String = "") -> some View {
         link(.set(id)) {
-            Tile(title: name, note: pages.isEmpty ? "Empty" : pages.count == 1 ? "1 item" : "\(pages.count) items") { Fan(sheets: library.sheets(pages), scale: 1.9) }
+            Tile(title: name, note: !by.isEmpty ? by : pages.isEmpty ? "Empty" : pages.count == 1 ? "1 item" : "\(pages.count) items") { Fan(sheets: library.sheets(pages), scale: 1.9) }
         }
         .contextMenu { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = .set(id) } }
     }
@@ -207,7 +214,7 @@ struct ShelfView: View {
         case "piece": if let h = library.sheets.first(where: { $0.blocks.contains { $0.kind == .diagram } }) { library.show(.edit(h.id)) }
         case "handout", "dress": if let h = library.sheets.first { library.show(.edit(h.id)) }
         case "read", "usepage": if let h = library.sheets.first { path = [.page(.handout(h.id))] }
-        case "card", "use", "widget", "wallpaper", "print", "code", "add": if let c = library.scanned.first { path = [.page(.card(c.id))] }
+        case "card", "use", "widget", "wallpaper", "print", "code", "send", "add": if let c = library.scanned.first { path = [.page(.card(c.id))] }
         case "typed", "typedwidget": if let c = library.cards.first(where: { $0.typed == true }) { path = [.page(.handout(c.id))] }
         case "pack": if let p = library.packs.first { path = [.set(p.id)] }
         case "emptypack": if let p = library.packs.last { path = [.set(p.id)] }

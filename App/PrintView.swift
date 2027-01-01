@@ -5,9 +5,11 @@ import SwiftUI
 struct PrintView: View {
     @Environment(Library.self) private var library
     let id: UUID
-    @State private var sheet = Sheet.copies
+    @State private var sheet: Sheet
     @State private var page: URL?
     @State private var preview: UIImage?
+
+    init(id: UUID, sheet: Sheet = .copies) { self.id = id; _sheet = State(initialValue: sheet) }
 
     enum Sheet: String, CaseIterable { case copies = "Cards", handouts = "Cards with code", labels = "Codes only" }
     private struct Wanted: Equatable { var sheet: Sheet; var changed: Date?; var link: URL? }
@@ -82,7 +84,7 @@ struct CodePage: View {
         Section {
             if let on = card.online {
                 if let code = qrCode(on.url) { Image(uiImage: code).interpolation(.none).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 200).padding(8).background(.white).accessibilityLabel("QR code for \(card.title)") }
-                NavigationLink(value: UseView.Next.print) { Label("Print it", systemImage: "printer") }
+                NavigationLink(value: UseView.Next.printed) { Label("Print it with the card", systemImage: "printer") }
                 ShareLink(item: on.url) { Label("Share the link", systemImage: "link") }
                 Button("Update the online card", systemImage: "arrow.triangle.2.circlepath") { put(card) }.disabled(busy)
                 Button("Take it offline", systemImage: "icloud.slash", role: .destructive) { removing = true }.disabled(busy)

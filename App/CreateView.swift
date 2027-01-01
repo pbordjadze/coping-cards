@@ -38,7 +38,7 @@ struct CreateView: View {
             }
             .background(Theme.paper)
             .navigationTitle("Create")
-            .toolbar { ToolbarItem(placement: .primaryAction) { if CodeView.possible { Button("Scan a QR code", systemImage: "qrcode.viewfinder") { code = true } } } }
+            .toolbar { if CodeView.possible { ToolbarItem(placement: .primaryAction) { Button("Scan a QR code", systemImage: "qrcode.viewfinder") { code = true } } } }
         }
         .fullScreenCover(isPresented: $camera) { Camera { photo in camera = false; if let photo { scan = NewScan(photo: photo) } }.ignoresSafeArea() }
         .photosPicker(isPresented: $choosing, selection: $chosen, maxSelectionCount: 30, matching: .images)
