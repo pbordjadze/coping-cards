@@ -5,7 +5,8 @@ import SwiftUI
 struct ShelfView: View {
     @Environment(Library.self) private var library
     @Namespace private var zoom
-    @State private var path: [Spot] = []
+    /// Spots, and tools from inside a pack.
+    @State private var path = NavigationPath()
     @State private var search = ""
     @State private var part = Part.first
     @State private var kind = Kind.both
@@ -30,6 +31,8 @@ struct ShelfView: View {
         var isCard: Bool { if case .card = self { true } else { false } }
         var words: [String] { switch self { case .card(let c): [c.title, c.words ?? ""]; case .handout(let h): [h.name] + h.blocks.flatMap { [$0.text] + $0.items } } }
     }
+
+    private func go(_ spots: [Spot]) { path = NavigationPath(spots) }
 
     private func match(_ words: String) -> Bool { search.isEmpty || words.localizedStandardContains(search) }
     private var made: [Made] {
@@ -60,15 +63,15 @@ struct ShelfView: View {
         }
         .naming($naming) { kind, name in
             switch kind {
-            case .pack: let p = Pack(name: name); library.keep(p); path = [.set(p.id)]
-            case .client: let c = Client(name: name); library.keep(c); path = [.set(c.id)]
+            case .pack: let p = Pack(name: name); library.keep(p); go([.set(p.id)])
+            case .client: let c = Client(name: name); library.keep(c); go([.set(c.id)])
             }
         }
         .onChange(of: library.asked, initial: true) { _, spot in
             guard let spot else { return }
             library.asked = nil
             // leaving the editor lands on what was made
-            if case .edit(let id) = spot { path = [.page(.handout(id)), spot] } else { path = [spot] }
+            if case .edit(let id) = spot { go([.page(.handout(id)), spot]) } else { go([spot]) }
         }
         #if DEBUG
         .onChange(of: library.filled, initial: true) { if library.filled { showForPictures() } }
@@ -77,11 +80,11 @@ struct ShelfView: View {
 
     @ViewBuilder private func place(_ spot: Spot) -> some View {
         switch spot {
-        case .page(let p): ItemView(id: p.id) { path[path.count - 1] = $0 }.navigationTransition(.zoom(sourceID: spot, in: zoom))
+        case .page(let p): ItemView(id: p.id) { path.removeLast(); path.append($0) }.navigationTransition(.zoom(sourceID: spot, in: zoom))
         case .set(let id): SetView(id: id).navigationTransition(.zoom(sourceID: spot, in: zoom))
         case .edit(let id): HandoutView(id: id)
         case .starter(let id): StarterView(id: id, zoom: zoom).navigationTransition(.zoom(sourceID: spot, in: zoom))
-        case .sample(let id): SampleView(id: id) { path[path.count - 1] = $0 }.navigationTransition(.zoom(sourceID: spot, in: zoom))
+        case .sample(let id): SampleView(id: id) { path.removeLast(); path.append($0) }.navigationTransition(.zoom(sourceID: spot, in: zoom))
         }
     }
 
@@ -242,18 +245,18 @@ struct ShelfView: View {
         switch UserDefaults.standard.string(forKey: "show") {
         case "piece": if let h = library.sheets.first(where: { $0.blocks.contains { $0.kind == .diagram } }) { library.show(.edit(h.id)) }
         case "handout", "dress": if let h = library.sheets.first { library.show(.edit(h.id)) }
-        case "read", "usepage": if let h = library.sheets.first { path = [.page(.handout(h.id))] }
-        case "card", "use", "widget", "wallpaper", "print", "code", "send", "add": if let c = library.scanned.first { path = [.page(.card(c.id))] }
+        case "read", "usepage": if let h = library.sheets.first { go([.page(.handout(h.id))]) }
+        case "card", "use", "widget", "wallpaper", "print", "code", "send", "add": if let c = library.scanned.first { go([.page(.card(c.id))]) }
         case "looked", "lookcard":
             let edits = UserDefaults.standard.string(forKey: "show") == "looked", h = edits ? Template.pages(in: .glow)[4].copied() : Template.pages(in: .cut)[0].copied()
             library.keep(h)
             Task { await library.settle([.handout(h.id)]); library.show(edits ? .edit(h.id) : .page(.handout(h.id))) }
-        case "starter": path = [.starter(Starter.all[0].id)]
-        case "sample": path = [.starter(Starter.all[0].id), .sample(Starter.all[0].pages[2].id)]
-        case "typed", "typedwidget": if let c = library.cards.first(where: { $0.typed == true }) { path = [.page(.handout(c.id))] }
-        case "pack": if let p = library.packs.first { path = [.set(p.id)] }
-        case "emptypack": if let p = library.packs.last { path = [.set(p.id)] }
-        case "client": if let c = library.clients.first { path = [.set(c.id)] }
+        case "starter": go([.starter(Starter.all[0].id)])
+        case "sample": go([.starter(Starter.all[0].id), .sample(Starter.all[0].pages[2].id)])
+        case "typed", "typedwidget": if let c = library.cards.first(where: { $0.typed == true }) { go([.page(.handout(c.id))]) }
+        case "pack": if let p = library.packs.first { go([.set(p.id)]) }
+        case "emptypack": if let p = library.packs.last { go([.set(p.id)]) }
+        case "client": if let c = library.clients.first { go([.set(c.id)]) }
         default: break
         }
     }
