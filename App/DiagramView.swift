@@ -11,7 +11,7 @@ struct DiagramView: View {
     var body: some View {
         let d = block.diagram ?? .venn, n = d.count(block.rows), tall = d.height(n) * wide
         ZStack(alignment: .topLeading) {
-            Canvas { c, size in d.draw(c, size, n, dress.accent) }.accessibilityHidden(true)
+            Canvas { c, size in d.draw(c, size, n, dress.accent, on: dress.ground) }.accessibilityHidden(true)
             ForEach(Array(d.slots(n).enumerated()), id: \.offset) { i, slot in
                 let box = CGSize(width: slot.box.width * wide, height: slot.box.height * wide), words = at(i).wrappedValue
                 let size = Diagram.size(words.isEmpty ? slot.hint : words, in: box, base: dress.size * (slot.bold ? 1 : 0.9))

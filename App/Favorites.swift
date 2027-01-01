@@ -26,7 +26,7 @@ struct FavoritesRow: View {
         if let card = library[p.id] { CardTile(card: card) } else if let h = library.handout(p.id) ?? template(p.id) { HandoutTile(handout: h) }
     }
 
-    private func template(_ id: UUID) -> Handout? { Template.pages.first { $0.id == id } }
+    private func template(_ id: UUID) -> Handout? { Template.find(id) }
 
     /// A template is copied to be used; anything else opens as it is.
     private func tap(_ p: Client.Page) {

@@ -59,18 +59,19 @@ extension Press {
     /// A handout on an index card: lying down if it is short, else standing, with the largest type that leaves room for it all.
     /// Past 480 wide its words would print under 7 points on a 3 by 5, too small to read.
     static func card(_ h: Handout) -> Face? {
-        func laid(_ wide: CGFloat) -> some View {
+        func laid(_ wide: CGFloat, across: CGFloat? = nil) -> some View {
             var dress = Dress(h, on: .phone)
             dress.wide = wide - 48
-            return VStack(alignment: .leading, spacing: dress.size * 1.2) { ForEach(Array(pieces(h, dress).enumerated()), id: \.offset) { $0.element } }.padding(24).frame(width: wide)
+            return sheet(h, dress, wide, across: across, art: 0.24)
         }
+        let look = h.style, ground = look?.ground.color ?? .white
         func tall(_ wide: CGFloat) -> CGFloat {
             var s = CGSize.zero
             ImageRenderer(content: laid(wide)).render { size, _ in s = size }
             return s.height
         }
         func face(_ wide: CGFloat, _ high: CGFloat, upright: Bool, fits: Bool, inside: CGFloat? = nil) -> Face? {
-            let r = ImageRenderer(content: laid(inside ?? wide).frame(width: wide, height: high).clipped().background(.white))
+            let r = ImageRenderer(content: laid(inside ?? wide, across: wide).frame(width: wide, height: high, alignment: look == nil ? .center : .top).clipped().background(ground))
             r.scale = 1800 / max(wide, high)
             r.isOpaque = true
             return r.uiImage.map { Face(image: $0, size: .threeByFive, upright: upright, fits: fits) }

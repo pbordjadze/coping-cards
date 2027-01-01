@@ -68,7 +68,7 @@ struct HandoutView: View {
                 if show == "piece" { touched = page?.blocks.first { $0.kind == .diagram }?.id; styling = touched != nil }
                 #endif
             }
-            .onChange(of: Look(page, library.trims), initial: true) { dress = page.map { Dress($0, on: .phone) } }
+            .onChange(of: Seen(page, library.trims), initial: true) { dress = page.map { Dress($0, on: .phone) } }
             // made a card, or kept one, from elsewhere
             .onChange(of: library.handout(id)?.material) { _, now in if page?.material != now { page?.material = now } }
             // kept a moment after the typing stops, and before anything is sent
@@ -96,7 +96,7 @@ struct HandoutView: View {
             if let binding = Binding($page), let dress { sheetOfPaper(binding, dress) } else { Color.white }
         }
         // under the keyboard's round corners too
-        .background { Color.white.ignoresSafeArea() }
+        .background { (dress?.ground ?? .white).ignoresSafeArea() }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -136,11 +136,13 @@ struct HandoutView: View {
             }
         }
         .toolbar(.hidden, for: .tabBar)
-        // dark icons by night too, over the white page
-        .toolbarColorScheme(.light, for: .navigationBar, .bottomBar)
+        // dark icons by night too, over a white page
+        .toolbarColorScheme(dark ? .dark : .light, for: .navigationBar, .bottomBar)
     }
 
-    private struct Look: Equatable {
+    private var dark: Bool { dress?.look?.dark == true }
+
+    private struct Seen: Equatable {
         var page: Handout?, trims: Int
         /// The page without its words and pieces.
         init(_ h: Handout?, _ trims: Int) { page = h; page?.title = ""; page?.blocks = []; self.trims = trims }
@@ -148,12 +150,13 @@ struct HandoutView: View {
 
     private func sheetOfPaper(_ h: Binding<Handout>, _ dress: Dress) -> some View {
         List {
-            PageTop(title: h.title, dress: dress, editing: true).plain()
+            if let look = dress.look { LookArt(look: look, wide: UIScreen.main.bounds.width, about: 0.34).listRowSeparator(.hidden).listRowBackground(dress.ground).listRowInsets(EdgeInsets()) }
+            PageTop(title: h.title, dress: dress, editing: true).plain(dress.ground)
             ForEach(h.blocks) { block in
                 BlockView(block: block, dress: dress, editing: true)
                     .id(block.wrappedValue.kind.isPicture ? "\(block.wrappedValue.id) \(library.pictures)" : "\(block.wrappedValue.id)")
                     .overlay { if block.wrappedValue.kind == .drawing { Color.clear.contentShape(.rect).onTapGesture { drawing = block.wrappedValue }.accessibilityLabel("Draw on it again").accessibilityAddTraits(.isButton) } }
-                    .plain()
+                    .plain(dress.ground)
                     .background { if touched == block.wrappedValue.id { RoundedRectangle(cornerRadius: 10).strokeBorder(Craft.blue.opacity(0.35), lineWidth: 1).padding(.horizontal, -9).padding(.vertical, -5) } }
                     .overlay(alignment: .bottomTrailing) { if block.wrappedValue.kind.hasRows, touched == block.wrappedValue.id { rows(block).transition(.opacity) } }
                     .contentShape(.rect)
@@ -178,9 +181,9 @@ struct HandoutView: View {
         .listStyle(.plain)
         .contentMargins(.bottom, 72, for: .scrollContent)
         .scrollContentBackground(.hidden)
-        .background(.white)
-        // the page is paper: white, with dark words, by night too
-        .environment(\.colorScheme, .light)
+        .background(dress.ground)
+        // the page is paper: as light or dark as it is, by day and by night
+        .environment(\.colorScheme, dark ? .dark : .light)
         .scrollDismissesKeyboard(.interactively)
         .animation(.snappy, value: h.wrappedValue.blocks.map(\.id))
     }
@@ -267,8 +270,8 @@ struct HandoutView: View {
 }
 
 private extension View {
-    func plain() -> some View {
-        listRowSeparator(.hidden).listRowBackground(Color.white).listRowInsets(EdgeInsets(top: 10, leading: 24, bottom: 10, trailing: 24))
+    func plain(_ ground: Color) -> some View {
+        listRowSeparator(.hidden).listRowBackground(ground).listRowInsets(EdgeInsets(top: 10, leading: 24, bottom: 10, trailing: 24))
     }
 }
 
@@ -342,6 +345,10 @@ struct DressView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Look") {
+                    LookRow(look: Binding { handout.style } set: { handout = handout.wearing($0) }) {}
+                        .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 0))
+                }
                 Section(library.scanned.isEmpty ? "Tape" : "Tape, or match a card") {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 14) {
@@ -358,7 +365,7 @@ struct DressView: View {
                     Toggle("Large print", isOn: $handout.large)
                     Toggle("Center the title", isOn: $handout.centered.or(false))
                 } header: { Text("Fonts") }
-                Section("Color") { Swatches(color: $handout.color, own: handout.dress == nil ? handout.tape?.ink ?? Craft.blue : Craft.blue) }
+                Section("Color") { Swatches(color: $handout.color, own: handout.dress == nil ? handout.style?.accent.color ?? handout.tape?.ink ?? Craft.blue : Craft.blue) }
                 Section { Toggle("This is a card", isOn: Binding { handout.isCard } set: { handout.material = $0 ? .cards : nil }).disabled(online) } footer: { Text(online ? "Its printed QR code opens it as a card. Take it offline first to change this." : "A card can be a widget and a wallpaper, and has copies to print at the size of an index card.") }
                 Section { TextField("Your name or practice", text: $foot) } footer: { Text("Printed small at the foot of every handout.") }
             }

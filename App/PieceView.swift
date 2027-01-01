@@ -20,7 +20,7 @@ struct PieceView: View {
                     Section { Picker("Divider", selection: $block.mark.or(.line)) { ForEach(Block.Mark.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented) }
                 }
                 if block.kind.hasWords { words }
-                if block.kind != .space, !block.kind.isPicture { Section("Color") { Swatches(color: $block.color, own: block.kind == .words ? .black : dress.accent) } }
+                if block.kind != .space, !block.kind.isPicture { Section("Color") { Swatches(color: $block.color, own: block.kind == .words ? dress.ink : dress.accent) } }
                 if block.kind != .space, block.kind != .divider {
                     Section { Picker("Behind it", selection: $block.frame.or(.bare)) { ForEach(Block.Frame.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented) } header: { Text("Behind it") }
                 }

@@ -24,6 +24,12 @@ targets:
         # here and not for the whole project, where XcodeGen's own "iPhone and iPad" would win
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # the toys, built by ci/toys.sh
+        SWIFT_OBJC_BRIDGING_HEADER: Toys/toy.h
+        "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": $(SRCROOT)/Toys/lib/device
+        "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": $(SRCROOT)/Toys/lib/simulator
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+        OTHER_LDFLAGS: [-ltoys, -lc++, -framework, Metal, -framework, QuartzCore]
     info:
       path: Generated/App-Info.plist
       properties:
@@ -31,6 +37,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        # sleep sounds go on with the screen locked
+        UIBackgroundModes: [audio]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: Takes the photo of your card and reads cards' QR codes. Photos stay on this iPhone unless you share them.

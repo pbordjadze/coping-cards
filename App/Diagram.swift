@@ -98,12 +98,12 @@ enum Diagram: String, Codable, CaseIterable, Identifiable {
     }
 
     /// Everything but the words.
-    func draw(_ c: GraphicsContext, _ size: CGSize, _ n: Int, _ accent: Color) {
+    func draw(_ c: GraphicsContext, _ size: CGSize, _ n: Int, _ accent: Color, on paper: Color = .white) {
         let k = size.width, edge = max(1, k * 0.0028)
         func at(_ r: CGRect) -> CGRect { CGRect(x: r.minX * k, y: r.minY * k, width: r.width * k, height: r.height * k).insetBy(dx: edge / 2, dy: edge / 2) }
         func round(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path { Path(ellipseIn: at(CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))) }
         func paint(_ p: Path, _ depth: Double = 0.12) { c.fill(p, with: .color(accent.opacity(depth))); c.stroke(p, with: .color(accent), lineWidth: edge) }
-        func solid(_ p: Path) { c.fill(p, with: .color(.white)); paint(p) }
+        func solid(_ p: Path) { c.fill(p, with: .color(paper)); paint(p) }
         func line(_ a: CGPoint, _ b: CGPoint) { c.stroke(Path { $0.move(to: CGPoint(x: a.x * k, y: a.y * k)); $0.addLine(to: CGPoint(x: b.x * k, y: b.y * k)) }, with: .color(accent), lineWidth: edge) }
         func arrow(_ p: CGPoint, _ a: CGFloat) {
             c.fill(Path { q in
@@ -153,7 +153,7 @@ enum Diagram: String, Codable, CaseIterable, Identifiable {
             c.stroke(bulb, with: .color(accent), lineWidth: edge)
             var inside = c
             inside.clip(to: glass)
-            inside.fill(glass, with: .color(.white))
+            inside.fill(glass, with: .color(paper))
             for i in 0...n {
                 let y: CGFloat = i == 0 ? 0 : 0.04 + CGFloat(i) * 0.15, foot: CGFloat = i == n ? 1 : 0.04 + CGFloat(i + 1) * 0.15
                 inside.fill(Path(CGRect(x: 0, y: y * k, width: k, height: (foot - y) * k)), with: .color(accent.opacity(0.1 + 0.7 * Double(n - i) / Double(n))))

@@ -38,7 +38,6 @@ struct ShelfView: View {
                         switch spot {
                         case .page(let p): PageView(id: p.id)
                         case .edit(let id): HandoutView(id: id)
-                        case .templates: TemplatePackView { h in library.keep(h); path.append(.edit(h.id)) }
                         case .pack(let id): PackView(id: id) { path.append(.page($0)) }
                         case .client(let id): ClientView(id: id)
                         }
@@ -107,7 +106,7 @@ struct ShelfView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 40)
         }
-        .overlay { if !search.isEmpty, cards.isEmpty, handouts.isEmpty, packs.isEmpty, clients.isEmpty, !match(Template.pack) { ContentUnavailableView.search(text: search) } }
+        .overlay { if !search.isEmpty, cards.isEmpty, handouts.isEmpty, packs.isEmpty, clients.isEmpty { ContentUnavailableView.search(text: search) } }
         .searchable(text: $search, prompt: "Search")
         .animation(.snappy, value: library.cards.map(\.id))
         .animation(.snappy, value: library.handouts.map(\.id))
@@ -128,18 +127,14 @@ struct ShelfView: View {
     }
 
     private var packShelf: some View {
-        // the app's own pack comes first, under an id that is no pack's
-        let own: [UUID] = match(Template.pack) ? [CardSet.favorites] : [], ids: [UUID] = own + packs.map(\.id)
-        return section(.packs, ids, none: "") { id in
-            if let p = library.pack(id) { packTile(.pack(id), p.name, p.by.isEmpty ? (p.pages.count == 1 ? "1 thing" : "\(p.pages.count) things") : p.by, library.sheets(p.pages)) } else {
-                packTile(.templates, Template.pack, "\(Template.pages.count) to start from", Template.pages.map(Fan.Sheet.handout))
-            }
+        section(.packs, packs.map(\.id), none: "Gather cards and handouts that go together.") { id in
+            if let p = library.pack(id) { packTile(.pack(id), p.name, p.by.isEmpty ? (p.pages.count == 1 ? "1 thing" : "\(p.pages.count) things") : p.by, library.sheets(p.pages)).modifier(Deletable(what: "pack") { library.delete(p) }) }
         }
     }
 
     private var clientShelf: some View {
         section(.clients, clients.map(\.id), none: "A set of cards and handouts for each client, kept on this iPhone.") { id in
-            if let c = library.client(id) { packTile(.client(id), c.name, c.pages.count == 1 ? "1 thing" : "\(c.pages.count) things", library.sheets(c.pages)) }
+            if let c = library.client(id) { packTile(.client(id), c.name, c.pages.count == 1 ? "1 thing" : "\(c.pages.count) things", library.sheets(c.pages)).modifier(Deletable(what: "client") { library.delete(c) }) }
         }
     }
 
@@ -216,6 +211,10 @@ struct ShelfView: View {
     private func showForPictures() {
         switch UserDefaults.standard.string(forKey: "show") {
         case "piece": if let h = library.sheets.first(where: { $0.blocks.contains { $0.kind == .diagram } }) { path = [.edit(h.id)] }
+        case "looked", "lookcard":
+            let show = UserDefaults.standard.string(forKey: "show"), h = show == "looked" ? Template.pages(in: .glow)[4].copied() : Template.pages(in: .cut)[0].copied()
+            library.keep(h)
+            Task { await library.settle([.handout(h.id)]); path = [show == "looked" ? .edit(h.id) : .page(.handout(h.id))] }
         case "handout", "dress", "usepage": if let h = library.sheets.first { path = [.edit(h.id)] }
         case "card", "use", "widget", "wallpaper", "print", "add": if let c = library.scanned.first { path = [.page(.card(c.id))] }
         case "typed", "typedwidget": if let c = library.cards.first(where: { $0.typed == true }) { path = [.page(.handout(c.id))] }
@@ -226,6 +225,18 @@ struct ShelfView: View {
         }
     }
     #endif
+}
+
+/// Touch and hold to delete a pack or a client's set. What is in it stays in the library.
+struct Deletable: ViewModifier {
+    var what: String
+    var delete: () -> Void
+    @State private var asking = false
+    func body(content: Content) -> some View {
+        content
+            .contextMenu { Button("Delete \(what)…", systemImage: "trash", role: .destructive) { asking = true } }
+            .confirmationDialog("Delete this \(what)? The cards and handouts stay in your library.", isPresented: $asking, titleVisibility: .visible) { Button("Delete", role: .destructive, action: delete) }
+    }
 }
 
 /// A card, or else a page to type on. Which one is settled as it opens: a page made into a card is still being typed.
@@ -240,7 +251,7 @@ private struct PageView: View {
 }
 
 /// Somewhere in the library.
-enum Spot: Hashable { case page(Client.Page), edit(UUID), templates, pack(UUID), client(UUID) }
+enum Spot: Hashable { case page(Client.Page), edit(UUID), pack(UUID), client(UUID) }
 
 struct CardTile: View {
     var card: SavedCard
@@ -256,7 +267,7 @@ struct HandoutTile: View {
 
     var body: some View {
         Tile(title: handout.name) {
-            Color.white.overlay(alignment: .top) { if let image { Image(uiImage: image).resizable().scaledToFill() } }
+            (handout.style?.ground.color ?? .white).overlay(alignment: .top) { if let image { Image(uiImage: image).resizable().scaledToFill() } }
         }
         .task(id: Look(handout: handout, trims: library.trims, pictures: library.pictures)) { image = Press.picture(handout, scale: 1.5) }
     }
@@ -268,7 +279,7 @@ struct HandoutPicture: View {
     var handout: Handout
     @State private var image: UIImage?
     var body: some View {
-        Color.white
+        (handout.style?.ground.color ?? .white)
             .overlay(alignment: .top) { if let image { Image(uiImage: image).resizable().scaledToFill() } }
             .aspectRatio(0.77, contentMode: .fit)
             .clipShape(.rect(cornerRadius: 3))

@@ -24,25 +24,6 @@ struct ByMaterial<Item: View>: View {
     }
 }
 
-/// The app's own templates. A tap makes one yours.
-struct TemplatePackView: View {
-    var use: (Handout) -> Void
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
-                ByMaterial(handouts: Template.pages) { h in
-                    Button { use(h.copied()) } label: { HandoutTile(handout: h).favored(.handout(h.id)) }.buttonStyle(Pressable()).contextMenu { FavoriteButton(page: .handout(h.id)) }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
-        }
-        .background(Theme.paper)
-        .navigationTitle(Template.pack)
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
 /// A pack made or received here.
 struct PackView: View {
     @Environment(Library.self) private var library

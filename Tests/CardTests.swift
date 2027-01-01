@@ -111,6 +111,69 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(Breath(after: 6, side: 4).full, 1)
     }
 
+    /// Ready-made packs hold real pages, and one put away stays away until asked back.
+    @MainActor func testStarters() {
+        XCTAssertEqual(Set(Starter.all.map(\.id)).count, Starter.all.count)
+        for s in Starter.all { XCTAssertFalse(s.pages.isEmpty); for h in s.pages { XCTAssertEqual(CopingCards.Template.find(h.id)?.title, h.title) } }
+        let library = Library()
+        library.restoreStarters()
+        library.hide(Starter.all[1])
+        XCTAssertFalse(Library().starters.contains { $0.id == Starter.all[1].id })
+        library.restoreStarters()
+        XCTAssertEqual(Library().starters.count, Starter.all.count)
+    }
+
+    /// The sleep sounds are steady, never harsh, and go quiet when told.
+    func testSounds() {
+        for i in Sound.allCases.indices {
+            let m = NoiseMaker()
+            m.want = i
+            m.loud = 1
+            var top: Float = 0, sum: Float = 0
+            for _ in 0..<480_000 { let (l, r) = m.next(48000); top = max(top, abs(l), abs(r)); sum += l * l }
+            XCTAssertLessThan(top, 0.95, Sound.allCases[i].rawValue)
+            XCTAssertGreaterThan((sum / 480_000).squareRoot(), 0.03, Sound.allCases[i].rawValue)
+            m.loud = 0
+            for _ in 0..<96000 { _ = m.next(48000) }
+            XCTAssertEqual(m.next(48000).0, 0)
+        }
+    }
+
+    /// Every look on a short page and on the fullest one: each still prints on a single sheet.
+    @MainActor func testEveryLookFillsItsPages() throws {
+        XCTAssertEqual(Set(PageLook.allCases.map(\.number)).count, PageLook.allCases.count)
+        XCTAssertNil(CopingCards.Handout(title: "From a newer app", look: "Something else").style)
+        for l in PageLook.allCases {
+            let all = CopingCards.Template.pages(in: l)
+            XCTAssertEqual(CopingCards.Template.find(all[2].id)?.look, l.rawValue)
+            for h in all {
+                let data = NSMutableData()
+                var box = CGRect(origin: .zero, size: Press.paper)
+                let c = try XCTUnwrap(CGContext(consumer: XCTUnwrap(CGDataConsumer(data: data as CFMutableData)), mediaBox: &box, nil))
+                Press.print(h, into: c)
+                c.closePDF()
+                let pdf = try XCTUnwrap(CGPDFDocument(XCTUnwrap(CGDataProvider(data: data as CFData))))
+                XCTAssertEqual(pdf.numberOfPages, 1, "\(l.rawValue), \(h.name)")
+                guard h.title == "Thought record" || h.title == "Box breathing" else { continue }
+                let page = try XCTUnwrap(pdf.page(at: 1))
+                try write(UIGraphicsImageRenderer(bounds: box).image { r in
+                    UIColor.white.setFill()
+                    r.fill(box)
+                    r.cgContext.translateBy(x: 0, y: box.height)
+                    r.cgContext.scaleBy(x: 1, y: -1)
+                    r.cgContext.drawPDFPage(page)
+                }, "look-page-\(l)-\(h.title.prefix(3))")
+            }
+            try write(XCTUnwrap(Press.picture(all[4], scale: 2)), "look-phone-\(l)")
+            try write(XCTUnwrap(Press.picture(all[10], scale: 2)), "look-both-\(l)")
+            let card = try XCTUnwrap(CopingCards.Press.card(all[0]))
+            XCTAssertTrue(card.fits, l.rawValue)
+            try write(card.image, "look-card-\(l)")
+            let kit = try XCTUnwrap(Pixels(card.image, long: 3000)).self
+            try write(Kit(card: kit, leaving: []).widget(.card, .small, Style()).image, "look-widget-\(l)")
+        }
+    }
+
     /// Every template, as the page that prints and the picture that is sent.
     @MainActor func testEveryTemplateFillsItsPages() throws {
         for t in Template.allCases {

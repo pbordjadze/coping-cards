@@ -4,49 +4,32 @@ import SwiftUI
 struct ToolsView: View {
     @Environment(Library.self) private var library
     @Namespace private var zoom
-    @State private var path: [Exercise] = []
+    @State private var path: [Tool] = []
+    #if DEBUG
+    @State private var toy: Toy?
+    #endif
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18, alignment: .top)], spacing: 26) {
-                        ForEach(Exercise.allCases) { e in
-                            NavigationLink(value: e) { Tile(title: e.title) { picture(e) } }
-                                .buttonStyle(Pressable())
-                                .matchedTransitionSource(id: e, in: zoom)
-                        }
+                        ForEach(Tool.allCases) { ToolTile(tool: $0, zoom: zoom) }
                     }
-                    Text("These come as a widget too, called Exercise. Each tap on it shows the next step.").font(.footnote).foregroundStyle(Theme.quiet)
+                    Text("Box breathing and Five senses come as a widget too, called Exercise. Each tap on it shows the next step.").font(.footnote).foregroundStyle(Theme.quiet)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
             }
             .background(Theme.paper)
             .navigationTitle("Exercises")
-            .navigationDestination(for: Exercise.self) { e in
-                Group { switch e { case .box: BreatheView(); case .senses: SensesView() } }
-                    .navigationTitle(e.title)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar(.hidden, for: .tabBar)
-                    .navigationTransition(.zoom(sourceID: e, in: zoom))
-            }
+            .opensTools(zoom)
         }
         #if DEBUG
-        .onChange(of: library.filled, initial: true) { if library.filled, let e = UserDefaults.standard.string(forKey: "show").flatMap(Exercise.init) { path = [e] } }
+        .onChange(of: library.filled, initial: true) { if library.filled, let e = UserDefaults.standard.string(forKey: "show").flatMap(Tool.init), e.toy == nil { path = [e] } }
+        .fullScreenCover(item: $toy) { ToyScreen(toy: $0) }
+        .onAppear { toy = UserDefaults.standard.string(forKey: "show").flatMap(Tool.init)?.toy }
         #endif
-    }
-
-    @ViewBuilder private func picture(_ e: Exercise) -> some View {
-        switch e {
-        case .box:
-            BreathBox(tape: 15).padding(34)
-                .overlay { GeometryReader { g in Gem().frame(width: 28, height: 28).position(BreathBox.corner(1, in: g.size, inset: 34)) } }
-        case .senses:
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
-                ForEach([5, 4, 3, 2, 1], id: \.self) { n in Text("\(n)").font(.system(size: 20 + CGFloat(n) * 6, weight: .bold, design: .serif)).foregroundStyle(Theme.accent) }
-            }
-        }
     }
 }
 

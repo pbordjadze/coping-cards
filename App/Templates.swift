@@ -3,7 +3,7 @@ import Foundation
 /// Starting points, written for this app and meant to be changed. No safety plan: the standard one's authors
 /// ask for written permission before it goes in an app, or its wording changes. Add none that resembles it.
 enum Template: String, CaseIterable, Identifiable {
-    case copingCard, senses, week, session, breathing, thoughts, control, checkIn, loop, circles, both, gauge
+    case copingCard, senses, week, session, breathing, thoughts, control, checkIn, loop, circles, both, gauge, sleepTips, windDown, sleepWeek, awake
     var id: String { rawValue }
 
     /// The pack these make up, by name.
@@ -12,26 +12,40 @@ enum Template: String, CaseIterable, Identifiable {
     static let pages: [Handout] = allCases.map { t in
         var h = t.handout
         h.material = t.material
-        h.id = t.steady
+        h.id = t.steady(nil)
         return h
     }
+
+    /// The same ones in each look.
+    static let dressed: [PageLook: [Handout]] = Dictionary(uniqueKeysWithValues: PageLook.allCases.map { l in
+        (l, allCases.map { t in
+            var h = pages[allCases.firstIndex(of: t)!].wearing(l)
+            h.id = t.steady(l)
+            return h
+        })
+    })
+    static func pages(in look: PageLook?) -> [Handout] { look.flatMap { dressed[$0] } ?? pages }
+    static func find(_ id: UUID) -> Handout? { pages.first { $0.id == id } ?? dressed.values.joined().first { $0.id == id } }
+
+    func page(in look: PageLook?) -> Handout { Self.pages(in: look)[Self.allCases.firstIndex(of: self)!] }
 
     /// One of these to keep, as Create makes it.
     @MainActor var page: Handout { Self.pages[Self.allCases.firstIndex(of: self)!].copied() }
 
     /// The same id on every phone and at every launch, so a template can be a favorite. The numbers never change;
     /// a new template takes the next one.
-    private var steady: UUID {
-        let n: UInt8 = switch self { case .copingCard: 1; case .senses: 2; case .week: 3; case .session: 4; case .breathing: 5; case .thoughts: 6; case .control: 7; case .checkIn: 8; case .loop: 9; case .circles: 10; case .both: 11; case .gauge: 12 }
-        return UUID(uuid: (0x7E, 0x3A, 0x11, 0x5C, 0x20, 0x4B, 0x4D, 0x90, 0x8F, 0x61, 0, 0, 0, 0, 0, n))
+    private func steady(_ look: PageLook?) -> UUID {
+        let n: UInt8 = switch self { case .copingCard: 1; case .senses: 2; case .week: 3; case .session: 4; case .breathing: 5; case .thoughts: 6; case .control: 7; case .checkIn: 8; case .loop: 9; case .circles: 10; case .both: 11; case .gauge: 12; case .sleepTips: 13; case .windDown: 14; case .sleepWeek: 15; case .awake: 16 }
+        return UUID(uuid: (0x7E, 0x3A, 0x11, 0x5C, 0x20, 0x4B, 0x4D, 0x90, 0x8F, 0x61, 0, 0, 0, 0, look?.number ?? 0, n))
     }
 
     private var material: Genre {
         switch self {
-        case .copingCard: .cards
+        case .copingCard, .awake: .cards
         case .thoughts, .control, .loop, .circles, .both: .worksheets
-        case .week, .checkIn, .gauge: .checkIns
-        case .senses, .breathing, .session: .reading
+        case .week, .checkIn, .gauge, .sleepWeek: .checkIns
+        case .windDown: .worksheets
+        case .senses, .breathing, .session, .sleepTips: .reading
         }
     }
 
@@ -93,6 +107,30 @@ enum Template: String, CaseIterable, Identifiable {
             lines("The feeling", 1),
             .diagram(.gauge, ["Too much", "Strong", "There", "Calm"]),
             lines("What helps when it's near the top", 2),
+        ])
+        // the habits health services commonly suggest (NHLBI's insomnia page; leaving the bed after about 20 minutes is AASM's), in our words
+        case .sleepTips: Handout(title: "Sleeping better", blocks: [
+            head("By day"), bullets("Get up at about the same time every day, weekends too", "Move your body, but not in the last hours before bed", "If you nap, keep it short and early"),
+            head("In the evening"), bullets("Leave out caffeine, nicotine and alcohol near bedtime", "Eat earlier, and drink less as the evening goes on", "Dim the lights and put screens away"),
+            head("In bed"), bullets("Keep the room dark, quiet and cool", "Keep the bed for sleep", "Still awake after about 20 minutes? Get up, do something calm in low light, and go back when you're sleepy"),
+            words("Pick one to try this week. If sleep stays hard for weeks, talk with a doctor."),
+        ])
+        case .windDown: Handout(title: "My wind-down", blocks: [
+            lines("I want to be in bed by", 1),
+            head("An hour before"), checks("Lights low", "Phone away from the bed", ""),
+            head("Half an hour before"), checks("Wash up", "Something quiet that I like", ""),
+            head("In bed"), checks("Ten slow breaths", ""),
+            lines("Something good from today", 2),
+        ])
+        case .sleepWeek: Handout(title: "My week of sleep", blocks: [
+            Block(kind: .table, items: ["Day", "To bed", "Up", "Times awake", "Rested, 0 to 10"], names: Calendar.current.shortWeekdaySymbols, rows: 7),
+            words("Fill it in each morning. A good guess is enough, so there's no need to watch the clock."),
+            lines("What seemed to help", 2), lines("What got in the way", 2),
+        ])
+        case .awake: Handout(title: "Awake at night", blocks: [
+            words("Nothing needs solving right now."),
+            bullets("Let the clock be", "Breathe out slowly, ten times", "Still awake? Get up, keep the lights low, go back when sleepy"),
+            lines("It can wait until morning", 1),
         ])
         case .week: Handout(title: "My week", blocks: [
             lines("This week I want more of", 1),
