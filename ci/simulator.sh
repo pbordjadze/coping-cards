@@ -1,6 +1,6 @@
 #!/bin/bash
-# Tests the app in a simulator and pictures it into out/ (app.yml). CI_PHONE is the simulator Paul's Mac made
-# for this job (nix-config's ci-turn); on GitHub's Macs, the newest iPhone Pro there is.
+# Tests the app in a simulator and pictures it into out/ (app.yml), on the newest iPhone Pro there is
+# or the one CI_PHONE names.
 set -e
 mkdir -p out
 PHONE=${CI_PHONE:-$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([p['udid'] for r in sorted(d) for p in d[r] if 'iOS' in r and p['name'].startswith('iPhone') and p['name'].endswith('Pro')][-1])")}
