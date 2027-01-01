@@ -37,7 +37,7 @@ struct SetView: View {
             .foot { if !pages.isEmpty { HStack(spacing: 12) {
                 Button { reading = Reader.Open(leaves: library.leaves(pages)) } label: { Text("Look through").font(.headline).lineLimit(1).minimumScaleFactor(0.7).padding(.vertical, 4) }.buttonStyle(.glass).controlSize(.large)
                 Button { sending = true } label: { Text("Send or print").font(.headline).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 8).padding(.vertical, 4) }.mainButton()
-            }.padding(.horizontal, 16) } }
+            }.twoUp() } }
             .fullScreenCover(item: $reading) { Reader($0) }
             .toolbar(.hidden, for: .tabBar)
             .navigationTitle(title)

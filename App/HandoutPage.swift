@@ -589,7 +589,9 @@ private struct Columns: Layout {
         let r = ImageRenderer(content: sheet(h, dress, 390).background(dress.ground))
         r.scale = scale
         r.isOpaque = true
-        return r.uiImage
+        // its height is seldom a whole number of pixels, and what is left over of the last row comes out black
+        guard let image = r.uiImage, let whole = image.cgImage, let cut = whole.cropping(to: CGRect(x: 0, y: 0, width: whole.width, height: whole.height - 1)) else { return nil }
+        return UIImage(cgImage: cut, scale: scale, orientation: .up)
     }
 
     /// Pictures of everything named, for a message.

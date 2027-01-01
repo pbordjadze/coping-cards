@@ -83,6 +83,7 @@ struct HandoutView: View {
                 #if DEBUG
                 let show = UserDefaults.standard.string(forKey: "show")
                 dressing = show == "dress"
+                if show == "fill" { Task { try? await Task.sleep(for: .seconds(1)); if let n = next { touched = n.block; start = n } } }
                 if show == "piece" { touched = page?.blocks.first { $0.kind == .diagram }?.id; styling = touched != nil }
                 #endif
             }

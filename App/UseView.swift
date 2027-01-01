@@ -119,7 +119,7 @@ struct UseButtons: View {
             Button { tap(.send) } label: { Label("Send", systemImage: "square.and.arrow.up").font(.headline).lineLimit(1).minimumScaleFactor(0.7).padding(.vertical, 4) }.buttonStyle(.glass).controlSize(.large)
             Button { tap(nil) } label: { Text(card ? "Use this card" : "Use this handout").font(.headline).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 8).padding(.vertical, 4) }.mainButton()
         }
-        .padding(.horizontal, 16)
+        .twoUp()
     }
 }
 

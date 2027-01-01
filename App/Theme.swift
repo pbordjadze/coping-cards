@@ -95,5 +95,8 @@ extension View {
         safeAreaBar(edge: .bottom) { inside().frame(maxWidth: .infinity).padding(.vertical, 8) }.scrollEdgeEffectStyle(.soft, for: .bottom)
     }
 
+    /// Two buttons beside each other at the foot: as large as their words can be and still be read whole.
+    func twoUp() -> some View { padding(.horizontal, 16).dynamicTypeSize(...DynamicTypeSize.xxLarge) }
+
     func mainButton() -> some View { buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large) }
 }

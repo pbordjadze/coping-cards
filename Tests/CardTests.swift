@@ -363,6 +363,16 @@ let told = "\(view.frames - frames) frames in 4 s, stood still \(view.stood) s a
         XCTAssertGreaterThan(many, one + 60)
     }
 
+    /// The last row of a page's picture is paper, not what was left over of a pixel.
+    @MainActor func testAPageEndsInPaper() throws {
+        for t in CopingCards.Template.pages {
+            let whole = try XCTUnwrap(Press.picture(t, scale: 1)?.cgImage), foot = try XCTUnwrap(whole.cropping(to: CGRect(x: 10, y: whole.height - 1, width: 1, height: 1)))
+            let c = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            c.draw(foot, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            XCTAssertGreaterThan(try XCTUnwrap(c.data).load(as: UInt8.self), 240, t.name)
+        }
+    }
+
     func testEveryTemplateHasItsPlace() {
         // each has an id of its own that never changes, since favorites remember it
         XCTAssertEqual(Set(CopingCards.Template.pages.map(\.id)).count, CopingCards.Template.allCases.count)
