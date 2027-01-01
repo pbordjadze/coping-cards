@@ -134,8 +134,8 @@ private struct Headed: ViewModifier {
 
     func body(content: Content) -> some View {
         if let look = dress.look, let dyes = dress.dyes {
-            let s = dress.size, room = room(look, s), long = Faces.wide(text, font.face, font.size, font.weight) + room.leading + 3
-            content.padding(room)
+            let s = dress.size, around = room(look, s), long = Faces.wide(text, font.face, font.size, font.weight) + around.leading + 3
+            content.padding(around)
                 .background { Inked { z in
                     // rules either side of a heading are for one in the middle
                     look == .engraved && !title && !mid ? look.heading(z, title: false, long: z.width, place, dyes) : look.heading(z, title: title, long: long, place, dyes)
