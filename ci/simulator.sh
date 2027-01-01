@@ -10,11 +10,21 @@ xcodebuild test -project CopingCards.xcodeproj -scheme CopingCards -destination 
 # the pictures are worth having even when a test fails
 [ -z "$FAILED" ] || xcrun xcresulttool get test-results summary --path tests.xcresult | grep -A3 failureText
 xcrun simctl install "$PHONE" build/Build/Products/Debug-iphonesimulator/CopingCards.app
-for show in empty shelf card typed reader through fill filled read use widget typedwidget wallpaper add usepage pageprint print code send create scan handout dress piece looks looked lookcard packs starter sample pack emptypack clients client exercises box senses affirmations sounds bay minarets bayguide minaretsguide; do
+for show in empty shelf card typed reader through fill filled read use widget typedwidget wallpaper add usepage pageprint print code send create scan handout dress piece looked lookcard packs starter sample pack emptypack clients client exercises box senses affirmations sounds bay minarets bayguide minaretsguide; do
   xcrun simctl launch --terminate-running-process "$PHONE" com.pbordjadze.copingcards -show $show
   # the first one with things in it also makes them
   sleep $([ $show = shelf ] && echo 40 || { [[ $show = *guide ]] && echo 13 || echo 9; })
   xcrun simctl io "$PHONE" screenshot out/app-$show.png
+done
+# Create and the page editor in each look
+i=0
+for look in "Cut paper" "Brush and ink" "Glowing bay" "Mid-century" "Colored pencil" "Engraved"; do
+  i=$((i + 1))
+  for show in create edit lookdress; do
+    xcrun simctl launch --terminate-running-process "$PHONE" com.pbordjadze.copingcards -show $show -createLook "$look"
+    sleep 7
+    xcrun simctl io "$PHONE" screenshot out/worn-$i-$show.png
+  done
 done
 xcrun simctl ui "$PHONE" appearance dark
 for show in shelf card handout reader emptypack create; do

@@ -40,6 +40,9 @@ struct Handout: Codable, Identifiable, Equatable {
         }
     }
 
+    /// A piece's turn among the others, for the looks that change colour down the page. Headings count only headings.
+    func turn(_ i: Int) -> Int { i < blocks.count && blocks[i].kind == .heading ? blocks[..<i].count { $0.kind == .heading } : i * 2 }
+
     /// The same page as a new one, its pictures copied beside it.
     @MainActor func copied() -> Handout {
         var copy = self

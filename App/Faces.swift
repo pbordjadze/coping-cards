@@ -22,6 +22,15 @@ import UIKit
         return tall("g\ng") - tall("g")
     }
 
+    /// A font that grows with the phone's text size, for a screen and not a page.
+    static func grown(_ face: String, _ size: CGFloat, _ style: Font.TextStyle, _ weight: Font.Weight) -> Font { member(face, weight, false).map { .custom($0, size: size, relativeTo: style) } ?? .system(style, weight: weight) }
+
+    /// How wide words are on one line.
+    static func wide(_ words: String, _ face: String, _ size: CGFloat, _ weight: Font.Weight) -> CGFloat {
+        let font = (Handout.Letters(rawValue: face) == nil ? member(face, weight, false) : nil).flatMap { UIFont(name: $0, size: size) } ?? .systemFont(ofSize: size, weight: .bold)
+        return (words as NSString).size(withAttributes: [.font: font]).width
+    }
+
     static func font(_ face: String, _ size: CGFloat, _ weight: Font.Weight = .regular, italic: Bool = false) -> Font {
         let letters = Handout.Letters(rawValue: face)
         if letters == nil, let name = member(face, weight, italic) { return Font.custom(name, fixedSize: size) }

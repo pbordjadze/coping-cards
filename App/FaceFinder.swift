@@ -9,7 +9,7 @@ import UIKit
     /// The family's own font nearest to a weight and slant.
     static func member(_ family: String, _ weight: Font.Weight, _ italic: Bool) -> String? {
         guard here.contains(family) else { return nil }
-        let want: UIFont.Weight = switch weight { case .bold: .bold; case .semibold: .semibold; case .medium: .medium; default: .regular }
+        let want: UIFont.Weight = switch weight { case .bold: .bold; case .semibold: .semibold; case .medium: .medium; case .black: .black; case .light: .light; default: .regular }
         let key = "\(family) \(want.rawValue) \(italic)"
         if let name = found[key] { return name }
         func far(_ name: String) -> CGFloat {

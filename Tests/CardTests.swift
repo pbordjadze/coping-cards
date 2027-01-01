@@ -234,11 +234,31 @@ final class CardTests: XCTestCase {
             }
             try write(XCTUnwrap(Press.picture(all[4], scale: 2)), "look-phone-\(l)")
             try write(XCTUnwrap(Press.picture(all[10], scale: 2)), "look-both-\(l)")
+            try write(XCTUnwrap(Press.picture(all[6], scale: 2)), "look-control-\(l)")
+            try write(XCTUnwrap(Press.picture(all[7], scale: 2)), "look-checkin-\(l)")
             let card = try XCTUnwrap(CopingCards.Press.card(all[0]))
             XCTAssertTrue(card.fits, l.rawValue)
             try write(card.image, "look-card-\(l)")
             let kit = try XCTUnwrap(Pixels(card.image, long: 3000)).self
             try write(Kit(card: kit, leaving: []).widget(.card, .small, Style()).image, "look-widget-\(l)")
+        }
+    }
+
+    /// Words can be read on everything a look puts behind them, on a screen and on paper.
+    func testEveryLookCanBeRead() {
+        func bright(_ t: Tint) -> Double {
+            func line(_ v: Float) -> Double { let v = Double(v); return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            return 0.2126 * line(t.r) + 0.7152 * line(t.g) + 0.0722 * line(t.b)
+        }
+        func apart(_ a: Tint, _ b: Tint) -> Double { let x = bright(a), y = bright(b); return (max(x, y) + 0.05) / (min(x, y) + 0.05) }
+        for l in CopingCards.PageLook.allCases {
+            XCTAssertGreaterThan(apart(l.words, l.surface), 7, l.rawValue)
+            for d in [l.dyes(), l.dyes(printed: true)] {
+                XCTAssertGreaterThan(apart(d.ink, d.paper), 7, l.rawValue)
+                XCTAssertGreaterThan(apart(d.accent, d.paper), 3.9, l.rawValue)
+                for i in 0..<5 { XCTAssertGreaterThan(apart(l.onTile(i, d), l.solid ? d.turn(i) : d.paper), 4, "\(l.rawValue) \(i)") }
+                for i in 0..<5 where l.solid { let b = l.behind(title: false, i, d); XCTAssertGreaterThan(apart(d.on(b), b), 4, "\(l.rawValue) \(i)") }
+            }
         }
     }
 

@@ -11,7 +11,7 @@ struct DiagramView: View {
     var body: some View {
         let d = block.diagram ?? .venn, n = d.count(block.rows), tall = d.height(n) * wide
         ZStack(alignment: .topLeading) {
-            Canvas { c, size in d.draw(c, size, n, dress.accent, on: dress.ground) }.accessibilityHidden(true)
+            Canvas { c, size in d.draw(c, size, n, dress.accent, on: dress.ground, look: dress.look, dyes: dress.dyes) }.accessibilityHidden(true)
             ForEach(Array(d.slots(n).enumerated()), id: \.offset) { i, slot in
                 let box = CGSize(width: slot.box.width * wide, height: slot.box.height * wide), words = at(i).wrappedValue
                 let size = Diagram.size(words.isEmpty ? slot.hint : words, in: box, base: dress.size * (slot.bold ? 1 : 0.9))
@@ -38,11 +38,13 @@ struct DiagramView: View {
 /// A diagram small, to choose by.
 struct DiagramTile: View {
     var diagram: Diagram
+    @Environment(\.pageLook) private var look
     var body: some View {
+        let paper = look?.ground.color ?? .white
         let n = diagram.start, tall = diagram.height(n)
         Tile(title: diagram.rawValue) {
-            Canvas { c, size in diagram.draw(c, size, n, Craft.blue) }.aspectRatio(1 / tall, contentMode: .fit).padding(16)
-                .background(.white, in: .rect(cornerRadius: 8)).frame(maxWidth: .infinity, maxHeight: .infinity).background(.white)
+            Canvas { c, size in diagram.draw(c, size, n, look?.accent.color ?? Craft.blue, on: paper, look: look, dyes: look?.dyes()) }.aspectRatio(1 / tall, contentMode: .fit).padding(16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity).background(paper)
         }
         .frame(width: 132)
     }

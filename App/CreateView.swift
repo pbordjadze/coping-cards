@@ -15,21 +15,31 @@ struct CreateView: View {
     @State private var opening = false
     @State private var code = false
     @State private var scan: NewScan?
+    /// The look this screen wears, and everything begun on it.
+    @AppStorage(PageLook.chosen) private var wears = ""
+    /// One of their packs, when its pages are what's shown.
+    @State private var pack: UUID?
+    private var look: PageLook? { PageLook(rawValue: wears) }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 32) {
-                    LazyVGrid(columns: [GridItem(spacing: 12), GridItem(spacing: 12)], spacing: 12) {
-                        way("Scan a card", "camera") { if Camera.ready { camera = true } else { choosing = true } }.disabled(busy)
-                        way("Scan from Photos", "photo.on.rectangle") { choosing = true }.disabled(busy)
-                        way("Blank card", "rectangle") { library.make(Handout(blocks: [.blank(.words)], material: .cards)) }
-                        way("Blank handout", "doc") { library.make(Handout(blocks: [.blank(.words)])) }
+                VStack(alignment: .leading, spacing: 28) {
+                    if let look {
+                        GeometryReader { g in LookArt(look: look, wide: g.size.width, about: 0.25) }.aspectRatio(1 / look.height(0.25), contentMode: .fit)
+                            .padding(.horizontal, -20).transition(.opacity)
                     }
-                    TemplateShelves { library.make($0) }
+                    looks
+                    LazyVGrid(columns: [GridItem(spacing: 12), GridItem(spacing: 12)], spacing: 12) {
+                        way(0, "Scan a card", "camera") { if Camera.ready { camera = true } else { choosing = true } }.disabled(busy)
+                        way(1, "Scan from Photos", "photo.on.rectangle") { choosing = true }.disabled(busy)
+                        way(2, "Blank card", "rectangle") { library.make(Handout(blocks: [.blank(.words)], material: .cards).wearing(look)) }
+                        way(3, "Blank handout", "doc") { library.make(Handout(blocks: [.blank(.words)]).wearing(look)) }
+                    }
+                    TemplateShelves(look: look, pack: pack) { library.make($0) }
                     part("Start with a diagram") {
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(alignment: .top, spacing: 14) { ForEach(Diagram.allCases) { d in Button { library.make(Handout(blocks: [.diagram(d)])) } label: { DiagramTile(diagram: d) }.buttonStyle(Pressable()) } }
+                            HStack(alignment: .top, spacing: 14) { ForEach(Diagram.allCases) { d in Button { library.make(Handout(blocks: [.diagram(d)]).wearing(look)) } label: { DiagramTile(diagram: d) }.buttonStyle(Pressable()) } }
                                 .padding(.horizontal, 20).padding(.bottom, 12)
                         }
                         .padding(.horizontal, -20).scrollClipDisabled()
@@ -38,10 +48,21 @@ struct CreateView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 40)
             }
-            .background(Theme.paper)
+            .background { if look == nil { Theme.paper.ignoresSafeArea() } }
+            .wearing(look)
+            .animation(.smooth, value: wears)
+            .animation(.snappy, value: pack)
+            .sensoryFeedback(.selection, trigger: wears)
             .navigationTitle("Create")
-            .toolbarTitleDisplayMode(.inlineLarge)
-            .toolbar { if CodeView.possible { ToolbarItem(placement: .primaryAction) { Button("Scan a QR code", systemImage: "qrcode.viewfinder") { code = true } } } }
+            .toolbarTitleDisplayMode(look == nil ? .inlineLarge : .inline)
+            .toolbar {
+                // the title in the look's own lettering, in the place of the system's
+                if let look {
+                    ToolbarItem(placement: .topBarLeading) { Text("Create").font(Faces.font(look.titleFace, 29, look.titleWeight)).foregroundStyle(look.accent.color).fixedSize().accessibilityAddTraits(.isHeader) }.sharedBackgroundVisibility(.hidden)
+                    ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+                }
+                if CodeView.possible { ToolbarItem(placement: .primaryAction) { Button("Scan a QR code", systemImage: "qrcode.viewfinder") { code = true } } }
+            }
         }
         .fullScreenCover(isPresented: $camera) { Camera { photo in camera = false; if let photo { scan = NewScan(photo: photo) } }.ignoresSafeArea() }
         .photosPicker(isPresented: $choosing, selection: $chosen, maxSelectionCount: 30, matching: .images)
@@ -76,15 +97,30 @@ struct CreateView: View {
         VStack(alignment: .leading, spacing: 16) { GridHeading(text: title); inside() }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func way(_ title: String, _ icon: String, _ tap: @escaping () -> Void) -> some View {
-        Button(action: tap) {
+    /// What everything here is made in, and then their own packs.
+    private var looks: some View {
+        LookRow(look: Binding { look } set: { wears = $0?.rawValue ?? ""; pack = nil }, elsewhere: pack.flatMap { library.pack($0) } != nil) {
+            ForEach(library.packs.filter { !library.templates($0).isEmpty }) { p in
+                LookTile(name: p.name, on: pack == p.id, tap: { pack = p.id }) { Theme.surface.overlay { Fan(sheets: library.sheets(p.pages), scale: 0.95) } }
+            }
+        }
+        .contentMargins(.horizontal, 20, for: .scrollContent)
+        .padding(.horizontal, -20)
+    }
+
+    private func way(_ i: Int, _ title: String, _ icon: String, _ tap: @escaping () -> Void) -> some View {
+        let dyes = look?.dyes(), on = look.flatMap { l in dyes.map { l.onTile(i, $0).color } }
+        return Button(action: tap) {
             VStack(spacing: 10) {
-                Image(systemName: icon).font(.title2).foregroundStyle(.tint).frame(height: 30)
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+                Image(systemName: icon).font(.title2).foregroundStyle(on.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.tint)).frame(height: 30)
+                Text(title).font(look.map { Faces.grown($0.face, 16, .subheadline, .semibold) } ?? .subheadline.weight(.semibold)).foregroundStyle(on ?? Color.primary).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 18).padding(.horizontal, 6)
-            .background(Theme.surface, in: .rect(cornerRadius: Theme.corner, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).strokeBorder(.primary.opacity(0.08), lineWidth: 0.5) }
+            .background {
+                if let look, let dyes { Inked { z in look.tile(z, i, dyes) } } else {
+                    RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Theme.surface).strokeBorder(.primary.opacity(0.08), lineWidth: 0.5)
+                }
+            }
             .contentShape(.rect)
         }
         .buttonStyle(Pressable())
@@ -126,38 +162,25 @@ struct CreateView: View {
     }
 }
 
-/// Starting points: the app's own, in any look, or a pack of someone's.
-struct TemplateShelves: View {
+/// Starting points: the app's own in a look, or a pack of someone's.
+private struct TemplateShelves: View {
     @Environment(Library.self) private var library
+    var look: PageLook?
+    var pack: UUID?
     var pick: (Handout) -> Void
-    @State private var look: PageLook?
-    /// One of their packs, when that is what's chosen.
-    @State private var pack: UUID?
-
-    private func pages(_ p: Pack) -> [Handout] { p.pages.compactMap { library.handout($0.id) } }
 
     var body: some View {
-        let own = pack.flatMap { library.pack($0) }, shown = own.map(pages) ?? Template.pages(in: look)
+        let shown = pack.flatMap { library.pack($0) }.map(library.templates) ?? Template.pages(in: look)
         VStack(alignment: .leading, spacing: 28) {
-            VStack(alignment: .leading, spacing: 12) {
-                GridHeading(text: "Templates")
-                LookRow(look: Binding { look } set: { look = $0; pack = nil }, elsewhere: own != nil) {
-                    ForEach(library.packs.filter { !pages($0).isEmpty }) { p in
-                        LookTile(name: p.name, on: pack == p.id, tap: { pack = p.id }) { Theme.surface.overlay { Fan(sheets: library.sheets(p.pages), scale: 0.95) } }
-                    }
-                }
-                .contentMargins(.horizontal, 20, for: .scrollContent)
-                .padding(.horizontal, -20)
-            }
             ByMaterial(handouts: shown) { h in Button { pick(h.copied()) } label: { HandoutTile(handout: h).favored(.handout(h.id)) }.buttonStyle(Pressable()).contextMenu { FavoriteButton(page: .handout(h.id)) } }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(.snappy, value: look)
-        .animation(.snappy, value: pack)
-        #if DEBUG
-        .onAppear { if UserDefaults.standard.string(forKey: "show") == "looks" { look = .poster } }
-        #endif
     }
+}
+
+private extension Library {
+    /// The pages of a pack that can be started from.
+    func templates(_ p: Pack) -> [Handout] { p.pages.compactMap { handout($0.id) } }
 }
 
 struct NewScan: Identifiable {

@@ -82,7 +82,7 @@ struct HandoutView: View {
                 if page == nil { dismiss() }
                 #if DEBUG
                 let show = UserDefaults.standard.string(forKey: "show")
-                dressing = show == "dress"
+                dressing = show == "dress" || show == "lookdress"
                 if show == "fill" { Task { try? await Task.sleep(for: .seconds(1)); if let n = next { touched = n.block; start = n } } }
                 if show == "piece" { touched = page?.blocks.first { $0.kind == .diagram }?.id; styling = touched != nil }
                 #endif
@@ -141,6 +141,7 @@ struct HandoutView: View {
             }
             ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { finish() } }
         }
+        .tint(dress?.look == nil ? Theme.accent : dress?.accent)
         .toolbar(.hidden, for: .tabBar)
         // dark icons by night too, over a white page
         .toolbarColorScheme(dark ? .dark : .light, for: .navigationBar)
@@ -171,7 +172,7 @@ struct HandoutView: View {
             }
             .menuOrder(.fixed).buttonBorderShape(.circle).labelStyle(.iconOnly)
             Spacer()
-            if typing, let next { Button("Next blank") { touched = next.block; start = next } } else { Button("Page style") { dressing = true } }
+            if typing, let next { Button("Next blank") { touched = next.block; start = next }.font(lettering) } else { Button("Page style") { dressing = true }.font(lettering) }
             Spacer()
             format.buttonBorderShape(.circle).labelStyle(.iconOnly)
         }
@@ -181,6 +182,8 @@ struct HandoutView: View {
         .environment(\.colorScheme, dark ? .dark : .light)
     }
 
+    /// The bar's words, written as the page's are.
+    private var lettering: Font { dress?.look.map { Faces.grown($0.face, 18, .headline, .semibold) } ?? .headline }
     private var dark: Bool { dress?.look?.dark == true }
 
     private struct Seen: Equatable {
@@ -190,15 +193,16 @@ struct HandoutView: View {
     }
 
     private func sheetOfPaper(_ h: Binding<Handout>, _ dress: Dress) -> some View {
-        ScrollViewReader { to in List {
+        let turns = Dictionary(h.wrappedValue.blocks.enumerated().map { ($1.id, h.wrappedValue.turn($0)) }, uniquingKeysWith: { a, _ in a })
+        return ScrollViewReader { to in List {
             if let look = dress.look { LookArt(look: look, wide: UIScreen.main.bounds.width, about: 0.34).listRowSeparator(.hidden).listRowBackground(dress.ground).listRowInsets(EdgeInsets()) }
-            PageTop(title: h.title, dress: dress, editing: true).plain(dress.ground)
+            PageTop(title: h.title, dress: dress, editing: true).plain(dress)
             ForEach(h.blocks) { block in
-                BlockView(block: block, dress: dress, editing: true, start: start?.block == block.wrappedValue.id ? start : nil) { spot = Start(block: block.wrappedValue.id, blank: $0) }
+                BlockView(block: block, dress: dress, editing: true, start: start?.block == block.wrappedValue.id ? start : nil, reached: { spot = Start(block: block.wrappedValue.id, blank: $0) }, place: turns[block.wrappedValue.id] ?? 0)
                     .id(place(of: block.wrappedValue))
                     .overlay { if block.wrappedValue.kind == .drawing { Color.clear.contentShape(.rect).onTapGesture { drawing = block.wrappedValue }.accessibilityLabel("Draw on it again").accessibilityAddTraits(.isButton) } }
-                    .plain(dress.ground)
-                    .background { if touched == block.wrappedValue.id { RoundedRectangle(cornerRadius: 10).strokeBorder(Craft.blue.opacity(0.35), lineWidth: 1).padding(.horizontal, -9).padding(.vertical, -5) } }
+                    .plain(dress)
+                    .background { if touched == block.wrappedValue.id { RoundedRectangle(cornerRadius: 10).strokeBorder((dress.look == nil ? Craft.blue : dress.accent).opacity(0.35), lineWidth: 1).padding(.horizontal, -9).padding(.vertical, -5) } }
                     .overlay(alignment: .bottomTrailing) { if block.wrappedValue.kind.hasRows, touched == block.wrappedValue.id, !typing { rows(block).transition(.opacity) } }
                     .contentShape(.rect)
                     .simultaneousGesture(TapGesture().onEnded { withAnimation(.snappy) { touched = block.wrappedValue.id } })
@@ -218,11 +222,12 @@ struct HandoutView: View {
                     }
             }
             .onMove { h.wrappedValue.blocks.move(fromOffsets: $0, toOffset: $1) }
+            if let look = dress.look { LookFoot(look: look, wide: UIScreen.main.bounds.width).listRowSeparator(.hidden).listRowBackground(Color.clear).listRowInsets(EdgeInsets()).accessibilityHidden(true) }
         }
         .listStyle(.plain)
         .contentMargins(.bottom, 24, for: .scrollContent)
         .scrollContentBackground(.hidden)
-        .background(dress.ground)
+        .background { if let look = dress.look { PagePaper(look: look).ignoresSafeArea() } else { dress.ground } }
         // the page is paper: as light or dark as it is, by day and by night
         .environment(\.colorScheme, dark ? .dark : .light)
         .scrollDismissesKeyboard(.interactively)
@@ -362,8 +367,9 @@ struct HandoutView: View {
 }
 
 private extension View {
-    func plain(_ ground: Color) -> some View {
-        listRowSeparator(.hidden).listRowBackground(ground).listRowInsets(EdgeInsets(top: 10, leading: 24, bottom: 10, trailing: 24))
+    /// A piece on the page. A look's paper shows through from behind them all.
+    func plain(_ dress: Dress) -> some View {
+        listRowSeparator(.hidden).listRowBackground(dress.look == nil ? dress.ground : .clear).listRowInsets(EdgeInsets(top: 10, leading: 24, bottom: 10, trailing: 24))
     }
 }
 
@@ -436,7 +442,7 @@ struct DressView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            Form { Group {
                 Section("Look") {
                     LookRow(look: Binding { handout.style } set: { if $0 != handout.style { handout = handout.wearing($0) } }) {}
                         .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 0))
@@ -460,7 +466,8 @@ struct DressView: View {
                 Section("Color") { Swatches(color: $handout.color, own: handout.dress == nil ? handout.style?.accent.color ?? handout.tape?.ink ?? Craft.blue : Craft.blue) }
                 Section { Toggle("This is a card", isOn: Binding { handout.isCard } set: { handout.material = $0 ? .cards : nil }).disabled(online) } footer: { Text(online ? "Its printed QR code opens it as a card. Take it offline first to change this." : "A card can be a widget and a wallpaper, and has copies to print at the size of an index card.") }
                 Section { TextField("Your name or practice", text: $foot) } footer: { Text("Printed small at the foot of every handout.") }
-            }
+            }.listRowBackground(PageLook.row(handout.style)) }
+            .wearing(handout.style)
             .navigationTitle("Page style")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } } }

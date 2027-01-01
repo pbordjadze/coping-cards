@@ -12,12 +12,12 @@ enum PageLook: String, CaseIterable, Identifiable, Sendable {
 
     var ground: Tint {
         switch self {
-        case .cut: Tint(0.988, 0.961, 0.910)
-        case .ink: Tint(0.973, 0.961, 0.929)
+        case .cut: Tint(0.992, 0.910, 0.816)
+        case .ink: Tint(0.949, 0.953, 0.937)
         case .glow: Tint(0.035, 0.066, 0.165)
-        case .poster: Tint(1, 0.992, 0.965)
-        case .pencil: Tint(0.996, 0.992, 0.976)
-        case .engraved: Tint(0.965, 0.933, 0.863)
+        case .poster: Tint(0.976, 0.847, 0.525)
+        case .pencil: Tint(1, 1, 0.996)
+        case .engraved: Tint(0.925, 0.871, 0.757)
         }
     }
     var words: Tint {
@@ -48,6 +48,20 @@ enum PageLook: String, CaseIterable, Identifiable, Sendable {
     var titleFace: String { switch self { case .cut: "Gill Sans"; case .ink: "Hoefler Text"; case .glow: "Avenir Next"; case .poster: "Futura"; case .pencil: "Bradley Hand"; case .engraved: "Didot" } }
     var face: String { switch self { case .cut: "Gill Sans"; case .ink: "Hoefler Text"; case .glow: "Avenir Next"; case .poster: "Avenir"; case .pencil: "Chalkboard SE"; case .engraved: "Baskerville" } }
     var centered: Bool { self == .ink || self == .engraved }
+
+    /// Rows and tiles on its paper.
+    var surface: Tint {
+        switch self {
+        case .cut: Tint(1, 0.965, 0.925)
+        case .ink: Tint(1, 1, 0.996)
+        case .glow: Tint(0.075, 0.120, 0.255)
+        case .poster: Tint(1, 0.937, 0.745)
+        case .pencil: Tint(0.965, 0.970, 0.990)
+        case .engraved: Tint(0.975, 0.945, 0.875)
+        }
+    }
+    /// How round its corners are, in points.
+    var corner: CGFloat { switch self { case .cut: 3; case .ink: 2; case .glow: 24; case .poster: 0; case .pencil: 9; case .engraved: 5 } }
 }
 
 /// One thing painted: a shape filled in, or a line of one thickness. Sizes are in widths of the page.
@@ -116,7 +130,7 @@ extension PageLook {
         p.sheet(p.hill(h * 0.93, h * 0.05, 1.3, 1.0), p.ground)
     }
 
-    private func frond(_ p: inout Painter, _ foot: CGPoint, _ lean: CGFloat, _ tall: CGFloat, _ tint: Tint) {
+    func frond(_ p: inout Painter, _ foot: CGPoint, _ lean: CGFloat, _ tall: CGFloat, _ tint: Tint) {
         func stem(_ t: CGFloat) -> CGPoint { CGPoint(x: foot.x + lean * tall * t * t, y: foot.y - tall * t) }
         for i in 2..<8 {
             let t = CGFloat(i) / 8, at = stem(t), long = tall * 0.36 * (1.15 - t)

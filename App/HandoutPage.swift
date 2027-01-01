@@ -24,8 +24,13 @@ struct Dress {
     var emblem: UIImage?
     /// The width of the page's words, in points, where it isn't the usual one.
     var wide: CGFloat?
+    /// What its look draws with: its own colours, unless others were chosen.
+    var dyes: Dyes?
+    /// On a screen, where light can glow and paper can cast a shadow.
+    var lit: Bool
 
     @MainActor init(_ h: Handout, on page: Medium) {
+        lit = page == .phone
         face = h.text ?? face
         titleFace = h.titleFace ?? face
         centered = h.centered == true
@@ -36,8 +41,13 @@ struct Dress {
             accent = (print ? look.printed : look.accent).color
             ink = print && look.dark ? .black : look.words.color
             ground = print ? .white : look.ground.color
+            dyes = look.dyes(printed: print)
         }
-        defer { if let own = h.color { accent = own.color } }
+        let usual = accent
+        defer {
+            if let own = h.color { accent = own.color }
+            if accent != usual { dyes?.take(Tint(accent)) }
+        }
         size = (page == .paper ? 13 : 17) * (h.large ? 1.35 : 1)
         guard let id = h.dress else {
             tape = h.tape
@@ -57,8 +67,14 @@ struct Dress {
         d.size = size * CGFloat(min(max(b.size ?? 1, 0.5), 3))
         d.bold = b.bold
         d.italic = b.italic == true
-        if let c = b.color { d.accent = c.color; if b.kind == .words { d.ink = c.color } }
+        if let c = b.color { d.accent = c.color; d.dyes?.take(c); if b.kind == .words { d.ink = c.color } }
         return d
+    }
+
+    /// What a title or a heading is written in where it stands on a solid piece of its look's colour.
+    func on(title: Bool, _ place: Int = 0) -> Color? {
+        guard let look, look.solid, let dyes else { return nil }
+        return dyes.on(look.behind(title: title, place, dyes)).color
     }
 
     @MainActor func font(_ k: CGFloat = 1, _ weight: Font.Weight = .regular) -> Font { Faces.font(face, size * k, bold.map { $0 ? .bold : .regular } ?? weight, italic: italic) }
@@ -73,10 +89,12 @@ struct Words: View {
     var hint: String
     var editing: Bool
     var side = Alignment.leading
+    /// Its colour, where it isn't on the page's own paper.
+    var on: Color?
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         if editing {
-            TextField(hint, text: $text, prompt: Text(hint).foregroundStyle((scheme == .dark ? Color.white : .black).opacity(0.4)), axis: .vertical).fixedSize(horizontal: false, vertical: true)
+            TextField(hint, text: $text, prompt: Text(hint).foregroundStyle(on?.opacity(0.7) ?? (scheme == .dark ? Color.white : .black).opacity(0.4)), axis: .vertical).fixedSize(horizontal: false, vertical: true)
         } else { Text(text).frame(maxWidth: .infinity, alignment: side).fixedSize(horizontal: false, vertical: true) }
     }
 }
@@ -86,16 +104,55 @@ struct PageTop: View {
     @Binding var title: String
     var dress: Dress
     var editing = false
+    /// The heaviest letters are set a little smaller, since they are also the widest.
+    private var tall: CGFloat { dress.size * (dress.look == .cut ? 1.6 : 2) }
     var body: some View {
         VStack(alignment: dress.centered ? .center : .leading, spacing: dress.size) {
             if let trim = dress.trim { Image(uiImage: trim).resizable().scaledToFit().accessibilityHidden(true) }
             if let tape = dress.tape { Tape(tape, seed: 3).frame(width: dress.size * 9, height: dress.size * 1.7).rotationEffect(.degrees(-1.6)).padding(.vertical, 2) }
             HStack(alignment: .center, spacing: dress.size) {
-                Words(text: $title, hint: "Title", editing: editing, side: dress.centered ? .center : .leading).multilineTextAlignment(dress.centered ? .center : .leading).font(Faces.font(dress.titleFace, dress.size * 2, .bold)).foregroundStyle(dress.accent).accessibilityAddTraits(.isHeader)
+                Words(text: $title, hint: "Title", editing: editing, side: dress.centered ? .center : .leading, on: dress.on(title: true))
+                    .multilineTextAlignment(dress.centered ? .center : .leading).font(Faces.font(dress.titleFace, tall, dress.look?.titleWeight ?? .bold)).foregroundStyle(dress.on(title: true) ?? dress.accent)
+                    .shadow(color: dress.lit && dress.look == .glow ? dress.accent.opacity(0.75) : .clear, radius: dress.size * 0.5)
+                    .modifier(Headed(text: title.isEmpty ? "Title" : title, font: (dress.titleFace, tall, dress.look?.titleWeight ?? .bold), title: true, dress: dress))
+                    .accessibilityAddTraits(.isHeader)
                 if let emblem = dress.emblem { Image(uiImage: emblem).resizable().scaledToFit().clipShape(.rect(cornerRadius: 3)).frame(width: dress.size * 7, height: dress.size * 6).rotationEffect(.degrees(2)).accessibilityHidden(true) }
             }
         }
         .foregroundStyle(dress.ink)
+    }
+}
+
+/// What a look puts behind its titles and headings, and the room that takes. Plain pages have neither.
+private struct Headed: ViewModifier {
+    var text: String
+    var font: (face: String, size: CGFloat, weight: Font.Weight)
+    var title = false
+    var place = 0
+    var mid = true
+    var dress: Dress
+
+    func body(content: Content) -> some View {
+        if let look = dress.look, let dyes = dress.dyes {
+            let s = dress.size, room = room(look, s), long = Faces.wide(text, font.face, font.size, font.weight) + room.leading + 3
+            content.padding(room)
+                .background { Inked { z in
+                    // rules either side of a heading are for one in the middle
+                    look == .engraved && !title && !mid ? look.heading(z, title: false, long: z.width, place, dyes) : look.heading(z, title: title, long: long, place, dyes)
+                } }
+        } else { content }
+    }
+
+    private func room(_ look: PageLook, _ s: CGFloat) -> EdgeInsets {
+        switch look {
+        case .cut: EdgeInsets(top: s * 0.4, leading: s * 0.7, bottom: s * 0.4, trailing: s * 1.3)
+        // the title's shapes stand at its end
+        case .poster: EdgeInsets(top: s * (title ? 0.6 : 0.35), leading: s * 0.7, bottom: s * (title ? 0.6 : 0.35), trailing: title ? 74 : s * 2.4)
+        case .ink: EdgeInsets(top: 0, leading: 0, bottom: s * (title ? 0.75 : 0.35), trailing: 0)
+        case .glow: EdgeInsets(top: 0, leading: 0, bottom: s * (title ? 0.6 : 0.4), trailing: 0)
+        case .pencil: EdgeInsets(top: 0, leading: 0, bottom: s * (title ? 0.7 : 0.1), trailing: 0)
+        case .engraved: EdgeInsets(top: title ? s * 0.65 : 0, leading: 0, bottom: title ? s * 0.65 : s * 0.15, trailing: 0)
+        }
     }
 }
 
@@ -117,13 +174,15 @@ struct BlockView: View {
     var start: Start?
     /// Told which of its blanks is being written in.
     var reached: (Int) -> Void = { _ in }
+    /// Its turn among the page's pieces, for the looks that change colour as they go.
+    var place = 0
 
     var body: some View {
         let worn = dress.on(block), frame = block.frame ?? .bare, pad = frame == .bare ? 0 : dress.size * 0.9
-        BlockBody(block: $block, dress: worn, medium: medium, editing: editing, start: start, reached: reached, inset: pad)
+        BlockBody(block: $block, dress: worn, medium: medium, editing: editing, start: start, reached: reached, place: place, inset: pad)
             .padding(pad)
             .background { if frame == .tint || frame == .tape { RoundedRectangle(cornerRadius: frame == .tape ? 3 : 10).fill(worn.accent.opacity(0.1)) } }
-            .overlay { if frame == .line { RoundedRectangle(cornerRadius: 10).strokeBorder(worn.accent, lineWidth: 1.2) } }
+            .overlay { if frame == .line { if let look = worn.look, let dyes = worn.dyes { Inked { look.border($0, dyes) } } else { RoundedRectangle(cornerRadius: 10).strokeBorder(worn.accent, lineWidth: 1.2) } } }
             .overlay(alignment: .top) { if frame == .tape { Tape(dress.tape ?? .suns, seed: 4).frame(width: dress.size * 6, height: dress.size * 1.2).rotationEffect(.degrees(-2)).offset(y: -dress.size * 0.6) } }
             .padding(.top, frame == .tape ? dress.size * 0.6 : 0)
     }
@@ -137,6 +196,7 @@ private struct BlockBody: View {
     var editing: Bool
     var start: Start?
     var reached: (Int) -> Void
+    var place: Int
     /// What the frame around it takes from each side.
     var inset: CGFloat
     @FocusState private var item: Int?
@@ -148,7 +208,11 @@ private struct BlockBody: View {
     var body: some View {
         Group {
             switch block.kind {
-            case .heading: words("Heading").font(dress.font(1.3, .semibold)).foregroundStyle(dress.accent).accessibilityAddTraits(.isHeader)
+            case .heading:
+                let on = dress.on(title: false, place), weight = dress.bold.map { $0 ? Font.Weight.bold : .regular } ?? .semibold
+                words("Heading", on: on).font(dress.font(1.3, .semibold)).foregroundStyle(on ?? dress.accent)
+                    .modifier(Headed(text: block.text.isEmpty ? "Heading" : block.text, font: (dress.face, dress.size * 1.3, weight), place: place, mid: side == .center, dress: dress))
+                    .accessibilityAddTraits(.isHeader)
             case .words: words(block.hint ?? "Text").font(dress.font()).lineSpacing(dress.size * 0.25)
             case .bullets, .numbers, .checks: list
             case .lines:
@@ -198,9 +262,10 @@ private struct BlockBody: View {
     /// The width there is to draw in, in points.
     private var wide: CGFloat { (dress.wide ?? (medium == .paper ? Press.paper.width - 108 : editing ? min(342, UIScreen.main.bounds.width - 48) : 342)) - 2 * inset }
 
-    private func words(_ hint: String) -> some View {
-        let side = block.align ?? .left
-        return Words(text: $block.text, hint: hint, editing: editing, side: side == .left ? .leading : side == .center ? .center : .trailing)
+    private var side: Block.Align { block.align ?? (dress.look == .engraved && block.kind == .heading ? .center : .left) }
+
+    private func words(_ hint: String, on: Color? = nil) -> some View {
+        Words(text: $block.text, hint: hint, editing: editing, side: side == .left ? .leading : side == .center ? .center : .trailing, on: on)
             .multilineTextAlignment(side == .left ? .leading : side == .center ? .center : .trailing)
             .focused($typing)
     }
@@ -212,8 +277,8 @@ private struct BlockBody: View {
                 HStack(alignment: .bottom, spacing: dress.size * 0.5) {
                     Words(text: at(i), hint: "Label", editing: editing).font(dress.font(1, .semibold)).fixedSize(horizontal: true, vertical: false)
                     if editing || !block[answer: i].isEmpty {
-                        Words(text: answer(i), hint: "", editing: editing).font(dress.font()).focused($item, equals: i).frame(maxWidth: .infinity).overlay(alignment: .bottom) { rule }.layoutPriority(-1).accessibilityLabel(block.items[i])
-                    } else { rule.frame(maxWidth: .infinity).layoutPriority(-1) }
+                        Words(text: answer(i), hint: "", editing: editing).font(dress.font()).focused($item, equals: i).frame(maxWidth: .infinity).overlay(alignment: .bottom) { rule(i) }.layoutPriority(-1).accessibilityLabel(block.items[i])
+                    } else { rule(i).frame(maxWidth: .infinity).layoutPriority(-1) }
                 }
             }
         }
@@ -222,12 +287,16 @@ private struct BlockBody: View {
 
     @ViewBuilder private var divider: some View {
         switch block.mark ?? .line {
-        case .line: Rectangle().fill(dress.accent.opacity(0.6)).frame(height: 1.5).padding(.vertical, dress.size * 0.4)
+        case .line: rule(0, Rectangle().fill(dress.accent.opacity(0.6))).frame(height: 1.5).padding(.vertical, dress.size * 0.4)
         case .dots: HStack(spacing: dress.size) { ForEach(0..<3, id: \.self) { _ in Circle().fill(dress.accent).frame(width: dress.size * 0.45, height: dress.size * 0.45) } }.frame(maxWidth: .infinity).padding(.vertical, dress.size * 0.3)
         case .tape: Tape(dress.tape ?? .waves, seed: 6).frame(height: dress.size * 1.1).padding(.vertical, 2)
         }
     }
-    private var rule: some View { Rectangle().fill(pale).frame(height: 1) }
+    private func rule(_ i: Int) -> some View { rule(i, Rectangle().fill(pale)).frame(height: 1) }
+    /// A line as its look draws one, or else this.
+    @ViewBuilder private func rule(_ i: Int, _ plain: some View) -> some View {
+        if let look = dress.look, let dyes = dress.dyes { let s = dress.size; Inked { z in look.rule(z.width, s, place + i, dyes) } } else { plain }
+    }
     @ViewBuilder private var question: some View {
         if editing || !block.text.isEmpty { words("What to ask").font(dress.font(1, .semibold)) }
     }
@@ -244,7 +313,14 @@ private struct BlockBody: View {
         // down onto the rule, its tails below it
         .offset(y: dress.size * 0.14)
         .frame(maxWidth: .infinity, minHeight: pitch * CGFloat(max(1, block.rows)), alignment: .topLeading)
-        .background { Rules(pitch: pitch).fill(pale) }
+        .background {
+            if let look = dress.look, let dyes = dress.dyes {
+                let s = dress.size
+                GeometryReader { g in
+                    ForEach(0..<max(1, Int((g.size.height + 2) / pitch)), id: \.self) { i in Inked { z in look.rule(z.width, s, place + i, dyes) }.frame(height: 1).offset(y: CGFloat(i + 1) * pitch - 1) }
+                }
+            } else { Rules(pitch: pitch).fill(pale) }
+        }
         .contentShape(.rect)
         .onTapGesture { if editing { item = 0 } }
     }
@@ -263,15 +339,17 @@ private struct BlockBody: View {
                     HStack(alignment: .top, spacing: dress.size * 0.7) {
                         // each mark is centred on a line of its own: an empty field has no baseline to sit on
                         if block.kind == .checks {
-                            line(RoundedRectangle(cornerRadius: 3).stroke(dress.accent, lineWidth: 1.2).frame(width: dress.size, height: dress.size))
+                            if let look = dress.look, let dyes = dress.dyes { line(Inked { z in look.box(z.width, place + i, dyes) }.frame(width: dress.size, height: dress.size)) } else {
+                                line(RoundedRectangle(cornerRadius: 3).stroke(dress.accent, lineWidth: 1.2).frame(width: dress.size, height: dress.size))
+                            }
                         } else if block.kind == .numbers {
                             Text("\(i + 1).").font(dress.font(1, .semibold)).foregroundStyle(dress.accent).monospacedDigit()
                         } else {
-                            line(bullet)
+                            line(bullet(i))
                         }
-                        if !editing, block.items[i].isEmpty { Text(" ").font(dress.font()).frame(maxWidth: .infinity).overlay(alignment: .bottom) { rule } } else {
+                        if !editing, block.items[i].isEmpty { Text(" ").font(dress.font()).frame(maxWidth: .infinity).overlay(alignment: .bottom) { rule(i) } } else {
                             Words(text: at(i), hint: block.kind == .checks ? "Write here" : "Item", editing: editing).font(dress.font()).focused($item, equals: i)
-                                .overlay(alignment: .bottom) { if block.kind == .checks, at(i).wrappedValue.isEmpty { rule } }
+                                .overlay(alignment: .bottom) { if block.kind == .checks, at(i).wrappedValue.isEmpty { rule(i) } }
                                 .onChange(of: at(i).wrappedValue) { _, new in split(i, new) }
                         }
                     }
@@ -284,9 +362,9 @@ private struct BlockBody: View {
         }
     }
 
-    @ViewBuilder private var bullet: some View {
+    @ViewBuilder private func bullet(_ i: Int) -> some View {
         let s = dress.size
-        if let look = dress.look { Path { p in p.addLines(look.bullet.map { CGPoint(x: $0.x * s * 0.8, y: $0.y * s * 0.8) }); p.closeSubpath() }.fill(dress.accent).frame(width: s * 0.8, height: s * 0.8) } else {
+        if let look = dress.look { Path { p in p.addLines(look.bullet.map { CGPoint(x: $0.x * s * 0.8, y: $0.y * s * 0.8) }); p.closeSubpath() }.fill(dress.dyes?.turn(i).color ?? dress.accent).frame(width: s * 0.8, height: s * 0.8) } else {
             Circle().fill(dress.accent).frame(width: s * 0.38, height: s * 0.38)
         }
     }
@@ -313,10 +391,10 @@ private struct BlockBody: View {
                     if n > 0 { Spacer(minLength: 1) }
                     let on = block[answer: 0] == "\(n)"
                     Text("\(n)").font(dress.font(medium == .paper ? 0.9 : 0.75, .medium)).minimumScaleFactor(0.5).lineLimit(1).padding(3)
-                        .foregroundStyle(on ? dress.ground : dress.ink)
+                        .foregroundStyle(dress.look.flatMap { l in dress.dyes.map { l.number(n, on: on, $0).color } } ?? (on ? dress.ground : dress.ink))
                         .frame(width: d, height: d)
-                        .background { if on { Circle().fill(dress.accent) } }
-                        .overlay { Circle().strokeBorder(dress.accent, lineWidth: 1) }
+                        .background { if let look = dress.look, let dyes = dress.dyes { Inked { z in look.notch(z.width, n, on: on, dyes) } } else if on { Circle().fill(dress.accent) } }
+                        .overlay { if dress.look == nil { Circle().strokeBorder(dress.accent, lineWidth: 1) } }
                         .contentShape(Rectangle().inset(by: -7))
                         .onTapGesture { if editing { block[answer: 0] = on ? "" : "\(n)" } }
                 }
@@ -353,7 +431,7 @@ private struct BlockBody: View {
                 Columns(weights: weights) {
                     ForEach(block.items.indices, id: \.self) { i in
                         Group {
-                            if row == 0 { Words(text: at(i), hint: "Heading", editing: editing).font(dress.font(small ? 0.72 : 0.95, .semibold)).padding(dress.size * (small ? 0.4 : 0.6)) } else if i == 0 {
+                            if row == 0 { Words(text: at(i), hint: "Heading", editing: editing, on: dress.on(title: true)).foregroundStyle(dress.on(title: true) ?? dress.ink).font(dress.font(small ? 0.72 : 0.95, .semibold)).padding(dress.size * (small ? 0.4 : 0.6)) } else if i == 0 {
                                 Words(text: name(row - 1), hint: "", editing: editing).focused($item, equals: (row - 1) * Block.across).font(dress.font(small ? 0.72 : 0.95)).padding(.horizontal, dress.size * (small ? 0.4 : 0.6)).frame(minHeight: dress.size * (dress.room + 0.7))
                             } else {
                                 let n = (row - 1) * Block.across + i
@@ -366,15 +444,20 @@ private struct BlockBody: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                         .contentShape(.rect)
                         .onTapGesture { if editing, row > 0 { item = (row - 1) * Block.across + i } }
-                        .overlay(alignment: .leading) { if i > 0 { Rectangle().fill(pale).frame(width: 1) } }
+                        .overlay(alignment: .leading) { if i > 0, dress.look != .ink { Rectangle().fill(pale).frame(width: 1) } }
                     }
                 }
-                .background(row == 0 ? dress.accent.opacity(0.1) : .clear)
-                if row < max(1, block.rows) { rule }
+                .background(row == 0 ? dress.accent.opacity(dress.look?.solid == true ? 1 : 0.1) : .clear)
+                if row < max(1, block.rows) { rule(row) }
             }
         }
-        .clipShape(.rect(cornerRadius: 8))
-        .overlay { RoundedRectangle(cornerRadius: 8).stroke(pale, lineWidth: 0.75) }
+        .clipShape(.rect(cornerRadius: dress.look == nil ? 8 : 0))
+        .overlay { frame }
+    }
+
+    /// The edge of a table, or of a box to write in.
+    @ViewBuilder private var frame: some View {
+        if let look = dress.look, let dyes = dress.dyes { Inked { look.border($0, dyes) } } else { RoundedRectangle(cornerRadius: 8).stroke(pale, lineWidth: 0.75) }
     }
 
     /// A wide table on a narrow phone: one box under each heading.
@@ -383,7 +466,7 @@ private struct BlockBody: View {
             ForEach(block.items.indices, id: \.self) { i in
                 VStack(alignment: .leading, spacing: dress.size * 0.4) {
                     Words(text: at(i), hint: "Heading", editing: editing).font(dress.font(0.95, .semibold))
-                    RoundedRectangle(cornerRadius: 8).stroke(pale, lineWidth: 0.75).frame(height: dress.size * 1.5 * CGFloat(max(2, block.rows)))
+                    frame.frame(height: dress.size * 1.5 * CGFloat(max(2, block.rows)))
                 }
             }
         }
@@ -431,10 +514,11 @@ private struct Columns: Layout {
 
     private static func parts(_ h: Handout, _ dress: Dress, _ medium: Medium) -> [Part] {
         var out = [Part(block: nil, view: AnyView(PageTop(title: .constant(h.title), dress: dress)))]
-        for b in h.blocks {
+        for (i, b) in h.blocks.enumerated() {
+            let place = h.turn(i)
             if b.kind == .words || b.kind == .heading, b.text.isEmpty {
                 // a prompt left unanswered becomes lines to answer it on
-                if b.hint != nil { out.append(Part(block: b, view: AnyView(BlockView(block: .constant(Block(kind: .lines, rows: 2)), dress: dress, medium: medium)))) }
+                if b.hint != nil { out.append(Part(block: b, view: AnyView(BlockView(block: .constant(Block(kind: .lines, rows: 2)), dress: dress, medium: medium, place: place)))) }
                 continue
             }
             // a long text may run over the page between its paragraphs
@@ -442,7 +526,7 @@ private struct Columns: Layout {
             for t in texts {
                 var c = b
                 c.text = t
-                out.append(Part(block: c, view: AnyView(BlockView(block: .constant(c), dress: dress, medium: medium))))
+                out.append(Part(block: c, view: AnyView(BlockView(block: .constant(c), dress: dress, medium: medium, place: place))))
             }
         }
         return out
@@ -465,6 +549,13 @@ private struct Columns: Layout {
             c.beginPDFPage(nil)
             number += 1
             y = margin
+            if let look = dress.look, let dyes = dress.dyes {
+                let over = number == 1 ? LookArt.tall(look, page.width, about) : 0, foot = LookFoot(look: look, wide: page.width, printed: true)
+                draw(Inked(spill: 0) { look.edge($0, from: over, dyes) }.frame(width: page.width, height: page.height), at: 0, c, left: 0)
+                c.saveGState()
+                ImageRenderer(content: foot).render { _, paint in paint(c) }
+                c.restoreGState()
+            }
             if number == 1, let look = dress.look {
                 y = top
                 draw(LookArt(look: look, wide: page.width, about: about, paper: look.dark ? nil : Tint(1, 1, 1)), at: 0, c, left: 0)
@@ -580,7 +671,10 @@ private struct Columns: Layout {
             if let look = dress.look { LookArt(look: look, wide: across ?? wide, about: art) }
             VStack(alignment: .leading, spacing: dress.size * 1.2) { ForEach(Array(pieces(h, dress).enumerated()), id: \.offset) { $0.element } }
                 .padding(24).padding(.top, dress.look == nil ? 0 : -6).frame(width: wide)
+            // on a card taller than its words, what there is for the foot stays at the foot
+            if let look = dress.look { Spacer(minLength: 0); LookFoot(look: look, wide: across ?? wide).padding(.top, -8) }
         }
+        .background { if let look = dress.look { PagePaper(look: look, top: LookArt.tall(look, across ?? wide, art)) } }
     }
 
     /// One tall picture, as wide as a phone.

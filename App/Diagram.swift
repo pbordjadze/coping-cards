@@ -98,13 +98,21 @@ enum Diagram: String, Codable, CaseIterable, Identifiable {
     }
 
     /// Everything but the words.
-    func draw(_ c: GraphicsContext, _ size: CGSize, _ n: Int, _ accent: Color, on paper: Color = .white) {
+    func draw(_ c: GraphicsContext, _ size: CGSize, _ n: Int, _ accent: Color, on paper: Color = .white, look: PageLook? = nil, dyes: Dyes? = nil) {
         let k = size.width, edge = max(1, k * 0.0028)
+        // its parts take turns in the look's colours
+        var part = 0
         func at(_ r: CGRect) -> CGRect { CGRect(x: r.minX * k, y: r.minY * k, width: r.width * k, height: r.height * k).insetBy(dx: edge / 2, dy: edge / 2) }
         func round(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path { Path(ellipseIn: at(CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))) }
-        func paint(_ p: Path, _ depth: Double = 0.12) { c.fill(p, with: .color(accent.opacity(depth))); c.stroke(p, with: .color(accent), lineWidth: edge) }
+        func outline(_ p: Path, _ color: Color? = nil) { look.ink(c, p, color ?? accent, dyes?.ink.color ?? accent, on: paper, edge) }
+        func paint(_ p: Path, _ depth: Double = 0.12) {
+            let own = dyes?.turn(part).color ?? accent
+            part += 1
+            c.fill(p, with: .color((look == .ink ? dyes?.ink.color ?? own : own).opacity(look == .poster ? 0.25 + depth : look == .cut ? 0.14 + depth : depth)))
+            outline(p, own)
+        }
         func solid(_ p: Path) { c.fill(p, with: .color(paper)); paint(p) }
-        func line(_ a: CGPoint, _ b: CGPoint) { c.stroke(Path { $0.move(to: CGPoint(x: a.x * k, y: a.y * k)); $0.addLine(to: CGPoint(x: b.x * k, y: b.y * k)) }, with: .color(accent), lineWidth: edge) }
+        func line(_ a: CGPoint, _ b: CGPoint) { outline(Path { $0.move(to: CGPoint(x: a.x * k, y: a.y * k)); $0.addLine(to: CGPoint(x: b.x * k, y: b.y * k)) }) }
         func arrow(_ p: CGPoint, _ a: CGFloat) {
             c.fill(Path { q in
                 for (i, t) in [CGFloat(0), 2.5, -2.5].enumerated() { let s = CGPoint(x: (p.x + cos(a + t) * 0.021) * k, y: (p.y + sin(a + t) * 0.021) * k); if i == 0 { q.move(to: s) } else { q.addLine(to: s) } }
@@ -116,7 +124,7 @@ enum Diagram: String, Codable, CaseIterable, Identifiable {
         case .three: paint(round(0.345, 0.285, 0.275)); paint(round(0.655, 0.285, 0.275)); paint(round(0.5, 0.555, 0.275))
         case .cycle:
             let box = nodes(n)[0], rx = 0.5 - box.width / 2, ry = 0.41 - box.height / 2
-            c.stroke(Path(ellipseIn: at(CGRect(x: 0.5 - rx, y: 0.41 - ry, width: 2 * rx, height: 2 * ry))), with: .color(accent), lineWidth: edge)
+            outline(Path(ellipseIn: at(CGRect(x: 0.5 - rx, y: 0.41 - ry, width: 2 * rx, height: 2 * ry))))
             for i in 0..<n { let a = angle(CGFloat(i) + 0.5, of: n); arrow(CGPoint(x: 0.5 + cos(a) * rx, y: 0.41 + sin(a) * ry), atan2(cos(a) * ry, -sin(a) * rx)) }
             for r in nodes(n) { solid(Path(roundedRect: at(r), cornerRadius: k * 0.03)) }
         case .web:
@@ -128,7 +136,7 @@ enum Diagram: String, Codable, CaseIterable, Identifiable {
         case .squares:
             let all = CGRect(x: 0, y: 0, width: 1, height: height(n))
             for i in 0..<4 { c.fill(Path(CGRect(x: i % 2 == 0 ? 0 : k / 2, y: i < 2 ? 0 : 0.38 * k, width: k / 2, height: 0.09 * k)), with: .color(accent.opacity(0.12))) }
-            c.stroke(Path(at(all)), with: .color(accent), lineWidth: edge)
+            outline(Path(at(all)))
             line(CGPoint(x: 0.5, y: 0), CGPoint(x: 0.5, y: 0.76))
             line(CGPoint(x: 0, y: 0.38), CGPoint(x: 1, y: 0.38))
         case .steps:
@@ -150,7 +158,7 @@ enum Diagram: String, Codable, CaseIterable, Identifiable {
             let end = 0.04 + CGFloat(n) * 0.15, tube = CGRect(x: 0.1, y: 0.02, width: 0.09, height: end + 0.04), bulb = round(0.145, end + 0.075, 0.075)
             let glass = Path(roundedRect: at(tube), cornerRadius: 0.045 * k)
             c.fill(bulb, with: .color(accent.opacity(0.1)))
-            c.stroke(bulb, with: .color(accent), lineWidth: edge)
+            outline(bulb)
             var inside = c
             inside.clip(to: glass)
             inside.fill(glass, with: .color(paper))
@@ -158,7 +166,7 @@ enum Diagram: String, Codable, CaseIterable, Identifiable {
                 let y: CGFloat = i == 0 ? 0 : 0.04 + CGFloat(i) * 0.15, foot: CGFloat = i == n ? 1 : 0.04 + CGFloat(i + 1) * 0.15
                 inside.fill(Path(CGRect(x: 0, y: y * k, width: k, height: (foot - y) * k)), with: .color(accent.opacity(0.1 + 0.7 * Double(n - i) / Double(n))))
             }
-            c.stroke(glass, with: .color(accent), lineWidth: edge)
+            outline(glass)
             for i in 0..<n { let y = 0.04 + (CGFloat(i) + 0.5) * 0.15; line(CGPoint(x: 0.19, y: y), CGPoint(x: 0.24, y: y)) }
         }
     }

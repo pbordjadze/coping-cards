@@ -30,6 +30,13 @@ struct GraphicsContext {
     mutating func clip(to p: Path) { out.clips += 1; let id = "c\(UUID().uuidString)"; out.svg += "<clipPath id='\(id)'><path d='\(p.d)'/></clipPath>"; clipped = "clip-path='url(#\(id))'" }
 }
 
+// its looks are drawn in tools/looks; here every diagram is plain
+enum PageLook { case ink, poster, cut }
+struct Dyes { struct Dye { var color: Color }; var ink: Dye; func turn(_ i: Int) -> Dye { ink } }
+extension PageLook? {
+    func ink(_ c: GraphicsContext, _ p: Path, _ color: Color, _ ink: Color, on paper: Color, _ edge: CGFloat) { c.stroke(p, with: .color(color), lineWidth: edge) }
+}
+
 @main struct Look {
     static func main() {
         let wide: CGFloat = 342, sample = "I can notice the thought and let it go by"

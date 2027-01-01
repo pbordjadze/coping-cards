@@ -258,6 +258,11 @@ struct ShelfView: View {
             let edits = UserDefaults.standard.string(forKey: "show") == "looked", h = edits ? Template.pages(in: .glow)[4].copied() : Template.pages(in: .cut)[0].copied()
             library.keep(h)
             Task { await library.settle([.handout(h.id)]); library.show(edits ? .edit(h.id) : .page(.handout(h.id))) }
+        case "edit", "lookdress":
+            // the page editor, in the look Create wears
+            let h = Template.copingCard.page(in: UserDefaults.standard.string(forKey: PageLook.chosen).flatMap(PageLook.init)).copied()
+            library.keep(h)
+            library.show(.edit(h.id))
         case "starter": go([.starter(Starter.all[0].id)])
         case "sample": go([.starter(Starter.all[0].id), .sample(Starter.all[0].pages[2].id)])
         case "filled", "fill":
