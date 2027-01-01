@@ -16,7 +16,7 @@ for show in empty shelf card typed reader through fill filled read widget typedw
   sleep $([ $show = shelf ] && echo 40 || { [[ $show = *guide ]] && echo 13 || echo 9; })
   xcrun simctl io "$PHONE" screenshot out/app-$show.png
 done
-# Create and the page editor in each look
+# Create with each look chosen, and the page editor in it
 i=0
 for look in "Cut paper" "Brush and ink" "Glowing bay" "Mid-century" "Colored pencil" "Engraved" "Minarets"; do
   i=$((i + 1))

@@ -265,11 +265,9 @@ final class CardTests: XCTestCase {
         }
         func apart(_ a: Tint, _ b: Tint) -> Double { let x = bright(a), y = bright(b); return (max(x, y) + 0.05) / (min(x, y) + 0.05) }
         for l in CopingCards.PageLook.allCases {
-            XCTAssertGreaterThan(apart(l.words, l.surface), 7, l.rawValue)
             for d in [l.dyes(), l.dyes(printed: true)] {
                 XCTAssertGreaterThan(apart(d.ink, d.paper), 7, l.rawValue)
                 XCTAssertGreaterThan(apart(d.accent, d.paper), 3.9, l.rawValue)
-                for i in 0..<5 { XCTAssertGreaterThan(apart(l.onTile(i, d), l.solid ? d.turn(i) : d.paper), 4, "\(l.rawValue) \(i)") }
                 for i in 0..<5 where l.solid { let b = l.behind(title: false, i, d); XCTAssertGreaterThan(apart(d.on(b), b), 4, "\(l.rawValue) \(i)") }
             }
         }

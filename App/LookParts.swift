@@ -23,10 +23,10 @@ extension Tint {
 extension PageLook {
     var palette: [Tint] {
         switch self {
-        case .cut: [Tint(0.70, 0.22, 0.14), Tint(0.122, 0.361, 0.365), Tint(0.66, 0.38, 0.04), Tint(0.478, 0.169, 0.235)]
+        case .cut: [Tint(0.70, 0.22, 0.14), Tint(0.122, 0.361, 0.365), Tint(0.66, 0.38, 0.04), Self.plum]
         case .ink: [words]
         case .glow: [accent, Tint(0.45, 0.66, 1), Tint(0.72, 0.60, 1)]
-        case .poster: [Tint(0.76, 0.20, 0.13), Tint(0.05, 0.40, 0.42), Tint(0.106, 0.165, 0.267)]
+        case .poster: [Tint(0.76, 0.20, 0.13), Tint(0.05, 0.40, 0.42), Self.midnight]
         case .pencil: [Tint(0.38, 0.28, 0.66), Tint(0.82, 0.22, 0.34), Tint(0.14, 0.45, 0.72), Tint(0.85, 0.42, 0.08), Tint(0.20, 0.50, 0.24)]
         case .engraved, .minarets: [accent]
         }
@@ -315,61 +315,6 @@ extension PageLook {
         return p.out
     }
 
-    /// A square to start something from: what Create's buttons stand on.
-    func tile(_ z: CGSize, _ i: Int, _ d: Dyes) -> [Stroke] {
-        var p = Painter(z.height, d.paper), r = Dice(UInt64(truncatingIfNeeded: i &+ 113))
-        let w = z.width, h = z.height, tint = d.turn(i)
-        switch self {
-        case .cut:
-            func sheet(_ q: CGFloat) -> [CGPoint] { let j = { (r.next() - 0.5) * 5 }; return [CGPoint(x: q + j(), y: q + j()), CGPoint(x: w - q + j(), y: q + j()), CGPoint(x: w - q + j(), y: h - q + j()), CGPoint(x: q + j(), y: h - q + j())] }
-            for (q, t) in [(CGFloat(2), d.turn(i + 2)), (4, tint)] {
-                let s = sheet(q)
-                for (o, a) in [(CGFloat(5), 0.07), (3, 0.10), (1.5, 0.12)] { p.shape(s.map { CGPoint(x: $0.x + o * 0.4, y: $0.y + o) }, d.ink, a) }
-                p.shape(s, t)
-            }
-        case .ink:
-            p.shape(Self.brushed(w / 2, h * 0.345, min(w, h) * 0.235, 2.8, 3.6 + CGFloat(i) * 0.9), d.ink, 0.85)
-            p.shape(Painter.ribbon(Self.wander(CGPoint(x: w * 0.12, y: h - 3), CGPoint(x: w * 0.9, y: h - 3), 1, &r)) { (t: CGFloat) -> CGFloat in 1.7 - t * 1.4 }, d.ink, 0.55)
-        case .glow:
-            let q = Self.rounded(w, h, 3, 22)
-            p.shape(q, tint, 0.09)
-            for (k, a) in [(CGFloat(9), 0.05), (5, 0.10), (1.4, 0.95)] { p.line(Self.shut(q), tint, h: k, a) }
-            for _ in 0..<16 { p.dot(8 + r.next() * (w - 16), 8 + r.next() * (h - 16), 0.5 + r.next(), tint, 0.25 + 0.5 * Double(r.next())) }
-        case .poster:
-            p.box(0, 0, w, h, tint)
-            let gold = Tint(0.925, 0.663, 0.180), q = h * 0.40, right = i % 2 == 0, x = right ? w : 0, turn: CGFloat = right ? 1 : 0
-            p.shape([CGPoint(x: x, y: 0)] + (0...16).map { (k: Int) -> CGPoint in let a: CGFloat = (CGFloat(k) / 16 + turn) * .pi / 2; return CGPoint(x: x + cos(a) * q, y: sin(a) * q) }, i % 3 == 1 ? d.turn(i + 2) : gold)
-            p.shape([CGPoint(x: x, y: 0)] + (0...16).map { (k: Int) -> CGPoint in let a: CGFloat = (CGFloat(k) / 16 + turn) * .pi / 2; return CGPoint(x: x + cos(a) * q * 0.5, y: sin(a) * q * 0.5) }, d.paper)
-        case .pencil:
-            var x: CGFloat = 4, way: [CGPoint] = [], up = true
-            while x < w + h * 0.4 { let a = up ? CGPoint(x: x, y: 6 + r.next() * 4) : CGPoint(x: x - h * 0.4, y: h - 6 - r.next() * 4); way.append(CGPoint(x: min(max(a.x, 6 + r.next() * 3), w - 6 - r.next() * 3), y: a.y)); x += 3.4 + r.next() * 1.6; up.toggle() }
-            p.line(way, tint, h: 2, 0.22)
-            for _ in 0..<2 { let q = [CGPoint(x: 3, y: 3), CGPoint(x: w - 3, y: 3), CGPoint(x: w - 3, y: h - 3), CGPoint(x: 3, y: h - 3)]; for j in 0..<4 { p.line(Self.wander(CGPoint(x: q[j].x + 2 * r.next() - 1, y: q[j].y + 2 * r.next() - 1), q[(j + 1) % 4], 1.6, &r), tint, h: 1.8, 0.75) } }
-        case .minarets:  // a niche, its corners shaded
-            let frame = [CGPoint(x: 4, y: 4), CGPoint(x: w - 4, y: 4), CGPoint(x: w - 4, y: h - 4), CGPoint(x: 4, y: h - 4)]
-            p.shape(frame, surface)
-            hatch(&p, CGPoint(x: 5, y: 5), CGPoint(x: w * 0.44, y: 5), CGPoint(x: 8, y: h * 0.40), CGPoint(x: 5, y: h * 0.40), 22, 0.8, 0.5)
-            hatch(&p, CGPoint(x: w * 0.56, y: 5), CGPoint(x: w - 5, y: 5), CGPoint(x: w - 5, y: h * 0.40), CGPoint(x: w - 8, y: h * 0.40), 22, 0.8, 0.5)
-            let niche = Self.arch(CGPoint(x: w / 2, y: h - 4), w / 2 - 11, h - 13)
-            p.shape(niche, surface)
-            p.line(niche, d.ink, h: 1.3, 0.85)
-            p.line(niche.map { CGPoint(x: w / 2 + ($0.x - w / 2) * 0.965, y: h - 4 + ($0.y - h + 4) * 0.955) }, d.ink, h: 0.7, 0.55)
-            for j in 0..<4 { let a = frame[j], b = frame[(j + 1) % 4], x = (b.x - a.x) * 0.025, y = (b.y - a.y) * 0.03; p.line(Self.wander(CGPoint(x: a.x - x, y: a.y - y), CGPoint(x: b.x + x, y: b.y + y), 0.8, &r), d.ink, h: 1.2, 0.85) }
-        case .engraved:
-            let c: CGFloat = 12
-            func ticket(_ q: CGFloat) -> [CGPoint] {
-                let corners: [(CGFloat, CGFloat, CGFloat)] = [(q, q, 1), (w - q, q, 2), (w - q, h - q, 3), (q, h - q, 0)]
-                return corners.flatMap { x, y, k in (0...8).map { (j: Int) -> CGPoint in let a: CGFloat = (k - CGFloat(j) / 8) * .pi / 2; return CGPoint(x: x + cos(a) * c, y: y + sin(a) * c) } }
-            }
-            p.shape(ticket(2), Tint(1, 0.99, 0.95), 0.55)
-            p.line(Self.shut(ticket(2)), d.ink, h: 1.6)
-            p.line(Self.shut(ticket(5.5)), d.ink, h: 0.6)
-        }
-        return p.out
-    }
-    /// What the words and pictures on a tile are drawn in.
-    func onTile(_ i: Int, _ d: Dyes) -> Tint { solid ? d.on(d.turn(i)) : d.ink }
-
     // MARK: The foot of the page, in widths, like the art
 
     /// How tall it is.
@@ -382,7 +327,7 @@ extension PageLook {
         case .cut:
             p.sheet(p.hill(h * 0.50, h * 0.22, 1.2, 0.6), Tint(0.918, 0.635, 0.443))
             for (x, t) in [(CGFloat(0.84), CGFloat(-0.2)), (0.90, 0.15)] { frond(&p, CGPoint(x: x, y: h), t, h * 0.72, Tint(0.867, 0.667, 0.282)) }
-            p.sheet(p.hill(h * 0.68, h * 0.18, 1.6, 3.2), Tint(0.478, 0.169, 0.235))
+            p.sheet(p.hill(h * 0.68, h * 0.18, 1.6, 3.2), Tint(0.345, 0.180, 0.365))
             p.sheet(p.hill(h * 0.85, h * 0.13, 1.3, 5.1), Tint(0.122, 0.361, 0.365))
         case .ink:
             let black = Tint(0.10, 0.10, 0.10)
@@ -406,7 +351,7 @@ extension PageLook {
             }
             for k in 0..<30 { let x = CGFloat(k) / 29; p.dot(x, wave(x), 0.028, blue, 0.045) }
         case .poster:
-            let red = Tint(0.843, 0.286, 0.196), gold = Tint(0.925, 0.663, 0.180), teal = Tint(0.082, 0.463, 0.467), navy = Tint(0.106, 0.165, 0.267), sky = Tint(0.580, 0.780, 0.765), cream = Tint(0.980, 0.925, 0.816)
+            let red = Tint(0.843, 0.286, 0.196), gold = Tint(0.925, 0.663, 0.180), teal = Tint(0.082, 0.463, 0.467), navy = Self.midnight, sky = Tint(0.580, 0.780, 0.765), cream = Tint(0.980, 0.925, 0.816)
             for k in 0..<12 {
                 let s = h, x = CGFloat(k) * s, back = [navy, sky, red, cream][k % 4], a = [gold, teal, cream, navy][k % 4]
                 p.box(x, 0, s + 0.0005, s, back)
@@ -468,8 +413,4 @@ extension PageLook {
     static func shut(_ p: [CGPoint]) -> [CGPoint] { p + [p[0]] }
     static func diamond(_ x: CGFloat, _ y: CGFloat, _ q: CGFloat) -> [CGPoint] { [CGPoint(x: x - q, y: y), CGPoint(x: x, y: y - q), CGPoint(x: x + q, y: y), CGPoint(x: x, y: y + q)] }
     static func square(_ x: CGFloat, _ y: CGFloat, _ q: CGFloat) -> [CGPoint] { [CGPoint(x: x - q, y: y - q), CGPoint(x: x + q, y: y - q), CGPoint(x: x + q, y: y + q), CGPoint(x: x - q, y: y + q)] }
-    static func rounded(_ w: CGFloat, _ h: CGFloat, _ q: CGFloat, _ c: CGFloat) -> [CGPoint] {
-        let all: [(CGFloat, CGFloat, CGFloat)] = [(w - q - c, h - q - c, 0), (q + c, h - q - c, 1), (q + c, q + c, 2), (w - q - c, q + c, 3)]
-        return all.flatMap { x, y, k in (0...8).map { (j: Int) -> CGPoint in let a: CGFloat = (k + CGFloat(j) / 8) * .pi / 2; return CGPoint(x: x + cos(a) * c, y: y + sin(a) * c) } }
-    }
 }

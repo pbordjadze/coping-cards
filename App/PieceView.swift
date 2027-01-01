@@ -11,7 +11,7 @@ struct PieceView: View {
 
     var body: some View {
         NavigationStack {
-            Form { Group {
+            Form {
                 if block.kind == .diagram { diagram }
                 if block.kind.hasRows { Section { Stepper(rowsName, value: $block.rows, in: 1...14) } }
                 if block.kind == .table || block.kind == .blanks { Section { columns } }
@@ -28,13 +28,12 @@ struct PieceView: View {
                     Button("Duplicate", systemImage: "plus.square.on.square") { duplicate(); dismiss() }
                     Button("Remove", systemImage: "trash", role: .destructive) { remove(); dismiss() }
                 }
-            }.listRowBackground(PageLook.row(dress.look)) }
-            .wearing(dress.look)
+            }
             .navigationTitle(block.diagram?.rawValue ?? block.kind.rawValue)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } } }
         }
-        .tint(dress.look?.accent.color ?? Theme.accent)
+        .tint(Theme.accent)
         .presentationDetents([.medium, .large])
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
     }

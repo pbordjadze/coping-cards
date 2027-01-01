@@ -23,7 +23,6 @@ import UIKit
     }
 
     /// A font that grows with the phone's text size, for a screen and not a page.
-    static func grown(_ face: String, _ size: CGFloat, _ style: Font.TextStyle, _ weight: Font.Weight) -> Font { member(face, weight, false).map { .custom($0, size: size, relativeTo: style) } ?? .system(style, weight: weight) }
 
     /// How wide words are on one line.
     static func wide(_ words: String, _ face: String, _ size: CGFloat, _ weight: Font.Weight) -> CGFloat {

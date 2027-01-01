@@ -29,7 +29,7 @@ extension PageLook {
                 for _ in 0..<46 { let t = r.next(), off = (r.next() + r.next() - 1) * 7, near = 1 - abs(off) / 7; p.dot(a.x + (b.x - a.x) * t + (i % 2 == 0 ? off : 0), a.y + (b.y - a.y) * t + (i % 2 == 0 ? 0 : off), 0.5 + near * 1.1 * r.next(), d.turn(Int(near * 2.9)), 0.3 + 0.6 * Double(near)) }
             }
         case .poster:  // a border of tiles
-            let n = 9, s = (w - 2 * q) / CGFloat(n - 1), few = [Tint(0.843, 0.286, 0.196), Tint(0.082, 0.463, 0.467), Tint(0.106, 0.165, 0.267), Tint(0.580, 0.780, 0.765)], cream = Tint(0.980, 0.925, 0.816), gold = Tint(0.925, 0.663, 0.180)
+            let n = 9, s = (w - 2 * q) / CGFloat(n - 1), few = [Tint(0.843, 0.286, 0.196), Tint(0.082, 0.463, 0.467), Self.midnight, Tint(0.580, 0.780, 0.765)], cream = Tint(0.980, 0.925, 0.816), gold = Tint(0.925, 0.663, 0.180)
             var k = 0
             for row in 0..<n { for col in 0..<n where row == 0 || col == 0 || row == n - 1 || col == n - 1 {
                 let x = q + (CGFloat(col) - 0.5) * s, y = q + (CGFloat(row) - 0.5) * s, back = few[(row + col) % 4]
@@ -155,9 +155,14 @@ extension PageLook {
         let h = p.high, ink = words, roof = h * 0.80, line = max(0.0019, h * 0.0062)
         var r = Dice(23)
         // a cloud either side, only shaded
-        for (x, y, s) in [(CGFloat(0.07), CGFloat(0.34), CGFloat(1)), (0.50, 0.20, 0.8), (0.945, 0.46, 1.1)] {
+        for (x, y, s) in [(CGFloat(0.07), CGFloat(0.34), CGFloat(1)), (0.945, 0.46, 1.1)] {
             for k in 0..<30 { let t = CGFloat(k) / 29 * 2 - 1, up = (1 - t * t) * h * 0.11 * s * (0.75 + 0.25 * sin(t * 9)); p.line([CGPoint(x: x + t * 0.065 * s + up * 0.5, y: y * h - up), CGPoint(x: x + t * 0.065 * s, y: y * h + 0.1 * up)], ink, h: line * 0.5, 0.16 + 0.22 * Double(r.next())) }
         }
+        // the moon between them, the one thing in colour
+        let crescent = Painter.crescent(0.5, h * 0.24, h * 0.135)
+        p.shape(crescent, Self.gold, 0.75)
+        for k in 0..<2 { p.line((crescent + [crescent[0]]).map { CGPoint(x: $0.x + 0.0012 * CGFloat(k), y: $0.y - 0.001 * CGFloat(k)) }, ink, h: line * (k == 0 ? 0.9 : 0.5), k == 0 ? 0.85 : 0.5) }
+        for (x, y, s) in [(CGFloat(0.405), CGFloat(0.15), CGFloat(0.045)), (0.605, 0.12, 0.035), (0.585, 0.48, 0.028)] { let star = Painter.star(x, y * h, s * h * 1.5); p.line(star + [star[0]], ink, h: line * 0.7, 0.8) }
         // the porch: its roof, its great arch, and the small ones beside it
         hatch(&p, CGPoint(x: 0.13, y: roof + h * 0.02), CGPoint(x: 0.87, y: roof + h * 0.02), CGPoint(x: 0.865, y: roof + h * 0.07), CGPoint(x: 0.125, y: roof + h * 0.07), 110, line * 0.6, 0.5)
         for (a, b, y) in [(CGFloat(0.10), CGFloat(0.90), roof), (0.12, 0.88, roof + h * 0.022)] { p.line([CGPoint(x: a, y: y), CGPoint(x: b, y: y + 0.001)], ink, h: line, 0.85) }

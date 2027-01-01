@@ -1,7 +1,7 @@
 import CardKit
 import SwiftUI
 
-/// The looks in a row, to choose one: plain first, and then whatever else is offered.
+/// The looks in a row, to choose one: the app's own first, and then whatever else is offered.
 struct LookRow<More: View>: View {
     @Binding var look: PageLook?
     /// Something else is chosen, so none of these is.
@@ -18,7 +18,7 @@ struct LookRow<More: View>: View {
 
     private var tiles: some View {
         HStack(alignment: .top, spacing: 12) {
-            LookTile(name: "Plain", on: look == nil && !elsewhere, tap: { look = nil }) {
+            LookTile(name: "Moonlight", on: look == nil && !elsewhere, tap: { look = nil }) {
                 Color.white.overlay { VStack(alignment: .leading, spacing: 7) { Tape(.moonlight, seed: 3).frame(width: 44, height: 12).rotationEffect(.degrees(-3)); ForEach(0..<3, id: \.self) { _ in Capsule().fill(.black.opacity(0.15)).frame(width: 64, height: 3) } } }
             }
             ForEach(PageLook.allCases) { l in

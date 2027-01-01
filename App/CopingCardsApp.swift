@@ -17,7 +17,6 @@ struct CopingCardsApp: App {
 struct HomeView: View {
     @Environment(Library.self) private var library
     @State private var parcel: Parcel?
-    @AppStorage(PageLook.chosen) private var wears = ""
 
     enum Place: Hashable {
         case library, create, exercises
@@ -34,8 +33,7 @@ struct HomeView: View {
             Tab("Create", systemImage: "plus.square.on.square", value: Place.create) { CreateView() }
             Tab("Tools", systemImage: "wind", value: Place.exercises) { ToolsView() }
         }
-        // the tab bar goes with the screen it is under
-        .tint(library.place == .create ? PageLook(rawValue: wears)?.accent.color ?? Theme.accent : Theme.accent)
+        .tint(Theme.accent)
         .onOpenURL { url in
             library.place = .library
             guard url.isFileURL else { if let id = UUID(uuidString: url.lastPathComponent), library[id] != nil { library.show(.page(library.page(id))) }; return }

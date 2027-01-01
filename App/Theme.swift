@@ -48,34 +48,11 @@ extension Font {
 /// A gentle give under the finger.
 struct Pressable: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var still
-    @Environment(\.pageLook) private var look
     func makeBody(configuration: Configuration) -> some View {
-        let down = configuration.isPressed, give = down && !still ? Give(look) : Give()
+        let down = configuration.isPressed
         configuration.label
-            .scaleEffect(give.scale).rotationEffect(.degrees(give.turn)).offset(x: give.along, y: give.drop)
-            .brightness(down && look == .glow ? 0.14 : 0)
-            .opacity(down && (still || look == .ink) ? 0.55 : 1)
-            .animation(look == .poster ? .linear(duration: 0.07) : .spring(response: 0.3, dampingFraction: look == .pencil || look == .minarets ? 0.35 : 0.7), value: down)
-    }
-}
-
-/// How a thing moves while it is pressed. Each look has its own way: cut paper lifts, a pencil page is jogged, a printed
-/// block is knocked along, a plate is pressed in, water swells, towers rock, and ink only soaks in.
-private struct Give {
-    var scale: CGFloat = 1, turn = 0.0, along: CGFloat = 0, drop: CGFloat = 0
-    init() {}
-    init(_ look: PageLook?) {
-        switch look {
-        case nil: scale = 0.965
-        case .cut: turn = 1.6; drop = -3
-        case .ink: break
-        // both towers rock
-        case .minarets: turn = 1.2
-        case .glow: scale = 1.02
-        case .poster: along = 4; drop = 4
-        case .pencil: turn = -1.4
-        case .engraved: scale = 0.95
-        }
+            .scaleEffect(down && !still ? 0.965 : 1).opacity(down && still ? 0.55 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: down)
     }
 }
 
@@ -84,20 +61,19 @@ struct Tile<Picture: View>: View {
     var title: String
     var note = ""
     @ViewBuilder var picture: Picture
-    @Environment(\.pageLook) private var look
 
     var body: some View {
-        let corner = look?.corner ?? Theme.corner
+        let corner = Theme.corner
         VStack(alignment: .leading, spacing: 10) {
             Color.clear
                 .aspectRatio(1, contentMode: .fit)
                 .overlay { picture }
                 .clipShape(.rect(cornerRadius: corner, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(.primary.opacity(look == nil ? 0.08 : 0.3), lineWidth: look == .poster ? 2 : look == nil ? 0.5 : 1) }
+                .overlay { RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(.primary.opacity(0.08), lineWidth: 0.5) }
                 // the shadow of a plain shape: a clipped picture's own is drawn again at every frame that moves it
                 .background { RoundedRectangle(cornerRadius: corner, style: .continuous).fill(Theme.surface).shadow(color: .black.opacity(0.08), radius: 14, y: 7) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(look?.lettering(17, .headline, .semibold) ?? .display(.headline, weight: .semibold)).foregroundStyle(look?.words.color ?? .primary).lineLimit(2)
+                Text(title).font(.display(.headline, weight: .semibold)).foregroundStyle(.primary).lineLimit(2)
                 if !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(Theme.quiet).lineLimit(1) }
             }
             .multilineTextAlignment(.leading)
@@ -114,8 +90,7 @@ struct Tile<Picture: View>: View {
 /// A heading over a grid.
 struct GridHeading: View {
     var text: String
-    @Environment(\.pageLook) private var look
-    var body: some View { Text(text).font(look?.lettering(23, .title2, .semibold) ?? .display(.title2)).foregroundStyle(look?.accent.color ?? .primary).accessibilityAddTraits(.isHeader) }
+    var body: some View { Text(text).font(.display(.title2)).accessibilityAddTraits(.isHeader) }
 }
 
 /// The words on a button that shares the foot of the screen with another.

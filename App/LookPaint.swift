@@ -60,32 +60,9 @@ struct LookFoot: View {
     }
 }
 
-/// A screen or a sheet takes on a look: its colours, by day and by night. Without one it is as it was. Nothing in here
-/// comes and goes with the look, so a screen keeps its place when the look changes.
-struct Wearing: ViewModifier {
-    var look: PageLook?
-    @Environment(\.colorScheme) private var scheme
-    func body(content: Content) -> some View {
-        let worn: ColorScheme? = look.map { $0.dark ? .dark : .light }
-        content
-            .scrollContentBackground(look == nil ? .automatic : .hidden)
-            .background { if let look { PagePaper(look: look).ignoresSafeArea().transition(.opacity) } }
-            .tint(look?.accent.color ?? Theme.accent)
-            .toolbarColorScheme(worn, for: .navigationBar, .tabBar)
-            .environment(\.colorScheme, worn ?? scheme)
-            .environment(\.pageLook, look)
-    }
-}
-
-extension View {
-    func wearing(_ look: PageLook?) -> some View { modifier(Wearing(look: look)) }
-}
-
 extension PageLook {
-    /// Where the look Create wears is kept.
+    /// Where the look chosen in Create is kept.
     static let chosen = "createLook"
-    /// Behind the rows of a form that wears it. Nothing leaves the rows as they are.
-    static func row(_ look: PageLook?) -> Color? { look.map { $0.surface.color } }
 }
 
 extension PageLook? {

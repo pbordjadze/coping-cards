@@ -51,21 +51,6 @@ enum PageLook: String, CaseIterable, Identifiable, Sendable {
     var titleFace: String { switch self { case .cut: "Gill Sans"; case .ink: "Hoefler Text"; case .glow: "Avenir Next"; case .poster: "Futura"; case .pencil: "Bradley Hand"; case .engraved: "Didot"; case .minarets: "Noteworthy" } }
     var face: String { switch self { case .cut: "Gill Sans"; case .ink: "Hoefler Text"; case .glow: "Avenir Next"; case .poster: "Avenir"; case .pencil: "Chalkboard SE"; case .engraved: "Baskerville"; case .minarets: "Optima" } }
     var centered: Bool { self == .ink || self == .engraved || self == .minarets }
-
-    /// Rows and tiles on its paper.
-    var surface: Tint {
-        switch self {
-        case .cut: Tint(1, 0.965, 0.925)
-        case .ink: Tint(1, 1, 0.996)
-        case .glow: Tint(0.075, 0.120, 0.255)
-        case .poster: Tint(1, 0.937, 0.745)
-        case .pencil: Tint(0.965, 0.970, 0.990)
-        case .engraved: Tint(0.975, 0.945, 0.875)
-        case .minarets: Tint(0.980, 0.976, 0.965)
-        }
-    }
-    /// How round its corners are, in points.
-    var corner: CGFloat { switch self { case .cut: 3; case .ink: 2; case .glow: 24; case .poster: 0; case .pencil: 9; case .engraved: 5; case .minarets: 2 } }
 }
 
 /// One thing painted: a shape filled in, or a line of one thickness. Sizes are in widths of the page.
@@ -94,6 +79,9 @@ extension PageLook {
         return p.out
     }
 
+    /// What every look has from Paint by Moonlight: its gold, its moonlight on dark water, its plum and its midnight.
+    static let gold = Tint(0.788, 0.635, 0.290), pale = Tint(0.965, 0.875, 0.620), plum = Tint(0.482, 0.247, 0.494), midnight = Tint(0.184, 0.247, 0.439)
+
     /// The height it is drawn at when about this much is wanted: the tiles come in whole rows.
     func height(_ about: CGFloat) -> CGFloat { self == .poster ? max(1, (about * 8 - 0.3).rounded()) / 8 + 0.014 : about }
 
@@ -118,11 +106,12 @@ extension PageLook {
     private func cutPaper(_ p: inout Painter) {
         let h = p.high
         p.box(0, 0, 1, h, Tint(0.976, 0.847, 0.667))
-        p.sheet(Painter.circle(0.73, h * 0.40, h * 0.27), Tint(0.933, 0.463, 0.286))
-        p.sheet(Painter.circle(0.73, h * 0.40, h * 0.18), Tint(0.969, 0.671, 0.361))
+        p.sheet(Painter.circle(0.73, h * 0.40, h * 0.27), Self.plum)
+        p.sheet(Painter.crescent(0.73, h * 0.40, h * 0.17), Self.gold)
+        for (x, y, s) in [(CGFloat(0.55), CGFloat(0.17), CGFloat(0.022)), (0.905, 0.15, 0.016)] { p.sheet(Painter.star(x, y * h, s), Self.gold) }
         let hills: [(CGFloat, CGFloat, CGFloat, CGFloat, Tint)] = [
             (0.50, 0.13, 1.1, 0.3, Tint(0.918, 0.635, 0.443)), (0.60, 0.15, 1.5, 2.1, Tint(0.808, 0.373, 0.255)),
-            (0.72, 0.12, 1.2, 4.0, Tint(0.478, 0.169, 0.235)), (0.82, 0.10, 1.7, 5.2, Tint(0.122, 0.361, 0.365)),
+            (0.72, 0.12, 1.2, 4.0, Tint(0.345, 0.180, 0.365)), (0.82, 0.10, 1.7, 5.2, Tint(0.122, 0.361, 0.365)),
         ]
         for (i, k) in hills.enumerated() {
             p.sheet(p.hill(k.0 * h, k.1 * h, k.2, k.3), k.4)
@@ -132,7 +121,7 @@ extension PageLook {
             }
         }
         for (x, y, s) in [(CGFloat(0.30), CGFloat(0.22), CGFloat(0.030)), (0.37, 0.15, 0.022), (0.43, 0.27, 0.018)] {
-            for side: CGFloat in [-1, 1] { p.sheet(Painter.leaf(CGPoint(x: x, y: y * h), CGPoint(x: x + side * s, y: y * h - s * 0.55), 0.16), Tint(0.478, 0.169, 0.235)) }
+            for side: CGFloat in [-1, 1] { p.sheet(Painter.leaf(CGPoint(x: x, y: y * h), CGPoint(x: x + side * s, y: y * h - s * 0.55), 0.16), Tint(0.345, 0.180, 0.365)) }
         }
         p.sheet(p.hill(h * 0.93, h * 0.05, 1.3, 1.0), p.ground)
     }
@@ -151,7 +140,11 @@ extension PageLook {
 
     private func brush(_ p: inout Painter) {
         let h = p.high, grey = Tint(0.20, 0.22, 0.24)
-        p.line(Painter.circle(0.24, h * 0.33, h * 0.17) + [CGPoint(x: 0.24 + h * 0.17, y: h * 0.33)], Tint(0.62, 0.15, 0.12), h: 0.0045, 0.85)
+        // the moon, in one wash of gold, and its outline gone over in ink
+        let crescent = Painter.crescent(0.24, h * 0.19, h * 0.135)
+        for k in 0..<3 { p.shape(Painter.crescent(0.24 + 0.002 * CGFloat(k), h * 0.19 + 0.002 * CGFloat(k), h * (0.135 - 0.004 * CGFloat(k))), Self.gold, 0.42) }
+        p.line(crescent + [crescent[0]], Tint(0.10, 0.10, 0.10), h: 0.0026, 0.75)
+        for (x, y, s) in [(CGFloat(0.345), CGFloat(0.13), CGFloat(0.016)), (0.115, 0.17, 0.011)] { p.shape(Painter.star(x, y * h, s), Tint(0.10, 0.10, 0.10), 0.8) }
         let ranges: [(CGFloat, CGFloat, Double, UInt64)] = [(0.44, 0.20, 0.045, 3), (0.53, 0.34, 0.065, 8), (0.68, 0.24, 0.085, 21)]
         for (base, tall, dark, seed) in ranges {
             var r = Dice(seed)
@@ -193,7 +186,9 @@ extension PageLook {
         p.box(0, 0, 1, h, Tint(0.045, 0.085, 0.215))
         for k in 1...8 { p.box(0, h * (1 - 0.06 * CGFloat(k)), 1, h * 0.06 * CGFloat(k), ground, 0.2) }
         for _ in 0..<46 { p.dot(r.next(), r.next() * h * 0.42, 0.0009 + 0.0014 * r.next(), pale, 0.25 + 0.5 * Double(r.next())) }
-        p.glow(0.86, h * 0.24, h * 0.075, Tint(0.97, 0.95, 0.84), 1)
+        for k: CGFloat in [2.1, 1.7, 1.35] { p.dot(0.86, h * 0.25, h * 0.11 * k, Self.pale, 0.05) }
+        p.shape(Painter.crescent(0.86, h * 0.25, h * 0.11), Self.pale)
+        for (x, y, s) in [(CGFloat(0.70), CGFloat(0.13), CGFloat(0.015)), (0.56, 0.24, 0.009), (0.955, 0.11, 0.010)] { p.dot(x, y * h, s * 0.8, Self.pale, 0.10); p.shape(Painter.star(x, y * h, s), Self.pale, 0.95) }
         // a finger drawn round through the water
         func swirl(_ t: CGFloat) -> CGPoint {
             let a = t * 2.35 * 2 * .pi + 2.5, q = 0.03 + 0.30 * t
@@ -220,7 +215,7 @@ extension PageLook {
 
     private func tiles(_ p: inout Painter) {
         let h = p.high, across = 8, s = 1 / CGFloat(across), down = max(1, Int((h / s).rounded(.down)))
-        let red = Tint(0.843, 0.286, 0.196), gold = Tint(0.925, 0.663, 0.180), teal = Tint(0.082, 0.463, 0.467), navy = Tint(0.106, 0.165, 0.267), sky = Tint(0.580, 0.780, 0.765), cream = Tint(0.980, 0.925, 0.816)
+        let red = Tint(0.843, 0.286, 0.196), gold = Tint(0.925, 0.663, 0.180), teal = Tint(0.082, 0.463, 0.467), navy = Self.midnight, sky = Tint(0.580, 0.780, 0.765), cream = Tint(0.980, 0.925, 0.816)
         let pairs: [(Tint, Tint, Tint)] = [(red, cream, gold), (gold, navy, red), (teal, sky, cream), (navy, gold, sky), (cream, red, teal), (sky, navy, cream)]
         var r = Dice(29), last = -1, kinds: [Int] = []
         for row in 0..<down {
@@ -229,6 +224,8 @@ extension PageLook {
                 var pick = Int(r.next() * 6), kind = Int(r.next() * 7)
                 if pick == last { pick = (pick + 1) % 6 }
                 while kind == kinds.last || (row > 0 && kind == kinds[kinds.count - across]) { kind = (kind + 1) % 7 }
+                // the moon is always out, whatever the dice say
+                if row == 0, col == 5 { kind = 2 }
                 last = pick
                 kinds.append(kind)
                 let (back, a, b) = pairs[pick], turn = Int(r.next() * 4)
@@ -243,14 +240,16 @@ extension PageLook {
                 case 1:  // a leaf
                     p.shape((0...16).map { let t = CGFloat($0) / 16 * .pi / 2; return at(1 - cos(t), sin(t)) } + (0...16).map { let t = CGFloat($0) / 16 * .pi / 2; return at(cos(t), 1 - sin(t)) }, a)
                     p.line([at(0.08, 0.08), at(0.92, 0.92)], back, h: 0.004)
-                case 2: p.shape(Painter.circle(x + s / 2, y + s / 2, s * 0.38), a); p.shape(Painter.circle(x + s / 2, y + s / 2, s * 0.17), b)
-                case 3:  // a star of thin rays with balls on their ends
-                    for k in 0..<8 {
-                        let t = CGFloat(k) * .pi / 4, q = s * (k % 2 == 0 ? 0.40 : 0.27), c = CGPoint(x: x + s / 2, y: y + s / 2), e = CGPoint(x: c.x + cos(t) * q, y: c.y + sin(t) * q)
+                case 2:  // the moon by night, whatever the others are
+                    p.box(x, y, s + 0.001, s + 0.001, navy)
+                    p.shape(Painter.crescent(x + s * 0.48, y + s * 0.52, s * 0.35), gold)
+                case 3:  // a star, and thin rays with balls on their ends
+                    for k in 0..<4 {
+                        let t = (CGFloat(k) + 0.5) * .pi / 2, q = s * 0.27, c = CGPoint(x: x + s / 2, y: y + s / 2), e = CGPoint(x: c.x + cos(t) * q, y: c.y + sin(t) * q)
                         p.line([c, e], a, h: 0.0036)
                         p.dot(e.x, e.y, s * 0.045, b, 1)
                     }
-                    p.dot(x + s / 2, y + s / 2, s * 0.09, a, 1)
+                    p.shape(Painter.star(x + s / 2, y + s / 2, s * 0.44), a)
                 case 4: for k in 0..<3 { let v = CGFloat(k) / 3; p.shape([at(0, v), at(1, v + 1 / 6), at(0, v + 1 / 3)], k == 1 ? b : a) }
                 case 5:  // a bird
                     p.shape((0...16).map { let t = CGFloat($0) / 16 * .pi; return CGPoint(x: x + s * (0.5 - 0.36 * cos(t)), y: y + s * (0.42 + 0.36 * sin(t))) }, a)
@@ -278,10 +277,22 @@ extension PageLook {
             }
         }
         var d = Dice(7)
-        hatch(300, Tint(0.45, 0.70, 0.90), 0.42, 0.075, -0.85) { CGPoint(x: d.next(), y: pow(d.next(), 1.3) * h * 0.66) }
-        // the sun, round and round
-        p.line((0...150).map { i in let t = CGFloat(i) / 150, a = t * 14 * .pi; return CGPoint(x: 0.17 + cos(a) * h * 0.145 * t, y: h * 0.27 + sin(a) * h * 0.145 * t) }, Tint(0.97, 0.72, 0.16), h: 0.0052, 0.9)
-        for k in 0..<12 { let a = CGFloat(k) * .pi / 6 + 0.1; p.line([0.19, 0.27].map { CGPoint(x: 0.17 + cos(a) * h * $0, y: h * 0.27 + sin(a) * h * $0) }, Tint(0.95, 0.60, 0.15), h: 0.0042, 0.85) }
+        hatch(300, Tint(0.52, 0.56, 0.88), 0.42, 0.075, -0.85) { CGPoint(x: d.next(), y: pow(d.next(), 1.3) * h * 0.66) }
+        // the moon, coloured in over its outline, and its stars
+        let crescent = Painter.crescent(0.17, h * 0.29, h * 0.19), yellow = Tint(0.95, 0.68, 0.14)
+        p.shape(crescent, p.ground, 0.9)
+        p.shape(crescent, yellow, 0.45)
+        for k in 0..<46 {
+            // each stroke runs across from one side to the other, leaning as a hand does
+            let y = h * (0.10 + 0.38 * CGFloat(k) / 45), inside = Painter.across(crescent, y + (d.next() - 0.5) * 0.003)
+            for s in stride(from: 0, to: inside.count - 1, by: 2) { p.line([CGPoint(x: inside[s] + 0.002, y: y + 0.006), CGPoint(x: inside[s + 1] - 0.002, y: y - 0.006)], yellow, h: 0.0042, 0.75) }
+        }
+        p.line(crescent + [crescent[0]], Tint(0.88, 0.56, 0.10), h: 0.0036, 0.85)
+        for (x, y, s) in [(CGFloat(0.33), CGFloat(0.14), CGFloat(0.024)), (0.60, 0.20, 0.018), (0.88, 0.13, 0.024)] {
+            let star = Painter.star(x, y * h, s)
+            p.shape(star, yellow, 0.9)
+            p.line(star + [star[0]], Tint(0.88, 0.56, 0.10), h: 0.0028, 0.8)
+        }
         func land(_ x: CGFloat, _ base: CGFloat, _ tall: CGFloat, _ f: CGFloat, _ o: CGFloat) -> CGFloat { h * (base + tall * sin(x * f + o)) }
         hatch(420, Tint(0.36, 0.60, 0.62), 0.55, 0.06, -0.5) { let x = d.next(); return CGPoint(x: x, y: land(x, 0.56, 0.07, 5, 0.6) + d.next() * h * 0.22) }
         hatch(560, Tint(0.45, 0.68, 0.26), 0.62, 0.05, -1.15) { let x = d.next(); return CGPoint(x: x, y: land(x, 0.72, 0.05, 6.5, 3) + d.next() * h * 0.17) }
@@ -324,6 +335,7 @@ extension PageLook {
             let cloud = noise(x * 0.9, y * 3.2), ring = max(0, 1 - (d - q) / (q * 0.9))
             return max(0.10, 0.80 - 0.16 * ring - max(0, cloud - 0.12) * 0.75)
         }
+        p.shape(Painter.circle(cx, cy, q), Self.gold, 0.42)
         for i in 0..<rows {
             let y0 = (CGFloat(i) + 0.5) * 0.0078, fade = min(1, (h - y0) / (h * 0.10) + 0.05)
             let way = (0...220).map { k -> CGPoint in
@@ -335,6 +347,11 @@ extension PageLook {
             p.shape(Painter.ribbon(way, at: { c in 0.0078 * 0.47 * min(1, dark(c.x, c.y)) * fade }), tint)
         }
         p.line(Painter.circle(cx, cy, q) + [CGPoint(x: cx + q, y: cy)], tint, h: 0.0022)
+        for (x, y, s) in [(CGFloat(0.13), CGFloat(0.20), CGFloat(0.026)), (0.86, 0.15, 0.022), (0.79, 0.42, 0.016), (0.27, 0.40, 0.014)] {
+            let star = Painter.star(x, y * h, s)
+            p.shape(star, p.ground)
+            p.line(star + [star[0]], tint, h: 0.0014)
+        }
         // a ship, far out
         let x: CGFloat = 0.20, y = sea + 0.004, s = h * 0.15
         p.shape([CGPoint(x: x - s * 0.55, y: y - s * 0.16), CGPoint(x: x + s * 0.60, y: y - s * 0.20), CGPoint(x: x + s * 0.42, y: y + s * 0.05), CGPoint(x: x - s * 0.40, y: y + s * 0.05)], tint)
@@ -390,7 +407,33 @@ struct Painter {
         (0...80).map { i in let x = CGFloat(i) / 80 * 1.04 - 0.02; return CGPoint(x: x, y: y - tall * (sin(x * f * 2 * .pi + o) * 0.7 + sin(x * f * 4.3 * .pi + o * 2) * 0.3)) } + [CGPoint(x: 1.02, y: high * 1.1), CGPoint(x: -0.02, y: high * 1.1)]
     }
 
+    /// Paint by Moonlight's crescent, `r` from its middle to its edge. Every look has one, and a star or two, in its own hand.
+    static func crescent(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> [CGPoint] {
+        func arc(_ cx: CGFloat, _ cy: CGFloat, _ q: CGFloat, _ from: CGFloat, _ to: CGFloat) -> [CGPoint] {
+            (0...28).map { (k: Int) -> CGPoint in let a: CGFloat = (from + (to - from) * CGFloat(k) / 28) * .pi / 180; return CGPoint(x: x + (cx + cos(a) * q) * r, y: y + (cy + sin(a) * q) * r) }
+        }
+        return arc(0, 0, 1, -81.75, -326.7) + arc(0.2465, -0.1112, 0.8846, 48.24, 263.31)
+    }
+    /// Its star, with four long arms.
+    static func star(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> [CGPoint] {
+        (0..<4).flatMap { (k: Int) -> [CGPoint] in
+            let a = CGFloat(k) * .pi / 2
+            return (0..<6).map { (j: Int) -> CGPoint in
+                // from the tip of one arm round to the next, by way of almost the middle
+                let t = CGFloat(j) / 6, u = (1 - t) * (1 - t) + 0.24 * t * (1 - t), v = t * t + 0.24 * t * (1 - t)
+                return CGPoint(x: x + (cos(a) * u - sin(a) * v) * r, y: y + (sin(a) * u + cos(a) * v) * r)
+            }
+        }
+    }
+
     static func circle(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> [CGPoint] { oval(x, y, r, r) }
+    /// Where a level line goes in and out of a shape, from the left.
+    static func across(_ shape: [CGPoint], _ y: CGFloat) -> [CGFloat] {
+        shape.indices.compactMap { (i: Int) -> CGFloat? in
+            let a = shape[i], b = shape[(i + 1) % shape.count]
+            return (a.y <= y) == (b.y <= y) ? nil : a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y)
+        }.sorted()
+    }
     static func oval(_ x: CGFloat, _ y: CGFloat, _ a: CGFloat, _ b: CGFloat, _ n: Int = 56) -> [CGPoint] {
         (0..<n).map { i in let t = CGFloat(i) * 2 * .pi / CGFloat(n); return CGPoint(x: x + cos(t) * a, y: y + sin(t) * b) }
     }
