@@ -173,7 +173,7 @@ final class CardTests: XCTestCase {
     /// number, and the person can paint too.
     @MainActor func testTheGuidePaints() async throws {
         for m in CopingCards.Meditation.all where m.toy.isPainting {
-            let file = try XCTUnwrap(Bundle.main.url(forResource: m.toy.id, withExtension: "pbnt")), opened = await MoonlightPainting.open(file), painting = try XCTUnwrap(opened)
+            let file = try XCTUnwrap(Bundle.main.url(forResource: m.toy.id, withExtension: "pbnt")), opened = await MoonlightPainting.open(file, shows: m.toy.shows), painting = try XCTUnwrap(opened)
             var left = Dictionary(uniqueKeysWithValues: painting.paints.map { ($0.id, painting.left($0.id)) })
             for p in m.lines.compactMap(\.paint) { left[p.number, default: 0] -= p.each * p.breaths }
             XCTAssertEqual(left.filter { $0.value > 0 }, [:], "the guide runs out of breaths before these numbers are full")

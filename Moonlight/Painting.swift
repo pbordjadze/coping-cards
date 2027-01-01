@@ -28,7 +28,10 @@ import simd
     let session: PaintingSession
     /// Paint spreads this many times slower than it does in Paint by Moonlight.
     private(set) var pace: Float = 1
-    private var led = false
+    private(set) var led = false
+    /// What the picture shows, for someone who can't see it.
+    private let shows: String
+    @ObservationIgnored weak var page: CanvasView?
     @ObservationIgnored private var leading: Int?
     /// When the person last painted or moved the page.
     @ObservationIgnored private var touched: ContinuousClock.Instant?
@@ -37,15 +40,16 @@ import simd
     @ObservationIgnored private let haptics = HapticsPlayer()
 
     /// Reads a painting (`tools/moonlight/make.sh` makes them). Nothing for a file that isn't one.
-    public static func open(_ file: URL) async -> MoonlightPainting? {
+    public static func open(_ file: URL, shows: String) async -> MoonlightPainting? {
         guard let template = await Background.run({ try? Template(encoded: Data(contentsOf: file)) }) else { return nil }
         // making the canvas ready takes a while, and would hold up the screen
         _ = await RenderContext.ready()
-        return await MoonlightPainting(.make(template: template, nicknameVersion: 2))
+        return await MoonlightPainting(.make(template: template, nicknameVersion: 2), shows)
     }
 
-    private init(_ session: PaintingSession) {
+    private init(_ session: PaintingSession, _ shows: String) {
         self.session = session
+        self.shows = shows
         let t = session.template
         paints = t.palette.indices.map { i in
             let c = t.palette[i].rgb, r = Double(c.x), g = Double(c.y), b = Double(c.z)
@@ -68,6 +72,8 @@ import simd
         session.autoAdvance = !led
         if session.isStarted { session.reset() }
         session.select(color: led ? nil : session.firstIncompleteColor())
+        page?.touches = led ? self : nil
+        if let page, page.window != nil { page.zoomToFit(animated: !page.reduceMotion) }
     }
 
     /// The person's own choice of paint.
@@ -122,16 +128,32 @@ import simd
             if !session.isComplete { sounds.colorComplete(sky: .moon, from: melody.latest) }
         case .artworkCompleted:
             sounds.celebrate(sky: .moon)
-        case let .rejected(region, color):
-            // led, a touch on any shape takes up its paint and fills it; otherwise the page only nods, as in its own app
-            guard led else { return }
-            Task { [weak self] in
-                guard let self, self.led else { return }
-                session.select(color: color)
-                session.paint([region], from: place(region), animated: true)
-            }
         default: break
         }
+    }
+}
+
+/// While someone is led, the page's touches come here: any shape they reach fills, whatever its number, so none is wrong.
+extension MoonlightPainting: CanvasTouches {
+    func canvas(_ canvas: CanvasView, touched point: SIMD2<Float>, phase: CanvasTouchPhase) -> Bool {
+        let empty: (SIMD2<Float>) -> Int? = { [session] in session.template.region(at: $0).flatMap { session.isPainted($0) ? nil : $0 } }
+        var region = empty(point)
+        if region == nil, phase == .tap || phase == .began {
+            // a fingertip beside a small one counts
+            let reach = Float(14 / max(canvas.pointsPerUnit, 0.01))
+            region = (0..<8).lazy.compactMap { i in let a = Float(i) * .pi / 4; return empty(point + reach * SIMD2(cos(a), sin(a))) }.first
+        }
+        if let region { session.paint([region], from: point, animated: true) } else { moved() }
+        return true
+    }
+
+    func canvas(_ canvas: CanvasView, speak region: Int) -> (label: String, value: String) {
+        let paint = paints[session.colorOf(region)]
+        return ("\(paint.id), \(paint.name)", session.isPainted(region) ? "Painted" : "Empty")
+    }
+
+    func canvasSummary(_ canvas: CanvasView) -> (label: String, value: String) {
+        (shows, "\(session.remainingByColor.reduce(0, +)) shapes left")
     }
 }
 
@@ -151,6 +173,8 @@ public struct MoonlightCanvas: UIViewRepresentable {
         // light paper in a dark room: the night is what gets painted
         view.overrideUserInterfaceStyle = .dark
         view.onHandChange = { [weak painting] _ in painting?.moved() }
+        painting.page = view
+        view.touches = painting.led ? painting : nil
         if !view.isRenderable { Task { painting.failed = true } }
         return view
     }

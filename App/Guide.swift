@@ -26,6 +26,8 @@ extension Meditation {
         UIApplication.shared.isIdleTimerDisabled = true
         task = Task { [weak self] in
             for i in m.lines.indices.dropFirst(first) {
+                // a person who has painted it all has no more numbers to hear about
+                if m.lines[i].paint != nil, self?.play?.painting?.isComplete == true { continue }
                 guard await self?.lead(m.lines[i], i) == true else { return }
             }
             self?.stop()
@@ -41,6 +43,7 @@ extension Meditation {
         if UIAccessibility.isVoiceOverRunning {
             // VoiceOver reads it, once it has said what the button did
             try? await Task.sleep(for: .seconds(1))
+            while paused, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(80)) }
             if Task.isCancelled { return false }
             var words = AttributedString(l.say)
             words.accessibilitySpeechAnnouncementPriority = .high
@@ -50,7 +53,7 @@ extension Meditation {
         if let p = l.paint { play?.painting?.lead(p.number) }
         var moments = l.paint?.moments ?? []
         let clock = ContinuousClock()
-        var last = clock.now, t = 0.0
+        var last = clock.now, t = 0.0, end = l.about
         while true {
             try? await Task.sleep(for: .milliseconds(80))
             if Task.isCancelled { return false }
@@ -59,7 +62,8 @@ extension Meditation {
             if paused { continue }
             t += d
             while let m = moments.first, t >= m { moments.removeFirst(); play?.painting?.leadOn() }
-            if t >= l.about { return true }
+            if l.paint != nil, play?.painting?.isComplete == true { end = min(end, t + 4) }
+            if t >= end { return true }
         }
     }
 

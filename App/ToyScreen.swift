@@ -29,6 +29,9 @@ struct ToyScreen: View {
     @Environment(\.scenePhase) private var phase
     @State private var play = Play()
     @State private var guide = Guide()
+    /// The room around a painting: the phone's own, and the longest line's.
+    @State private var safe = EdgeInsets()
+    @State private var words = 130.0
     private var toy: Meditation.Toy { meditation.toy }
 
     /// What passes between the toy and the controls around it.
@@ -49,7 +52,7 @@ struct ToyScreen: View {
             if !toy.isPainting {
                 ToyView(toy: toy, play: play).accessibilityLabel(toy.shows)
             } else if let p = play.painting {
-                MoonlightCanvas(p, top: 118, bottom: 196).transition(.opacity)
+                MoonlightCanvas(p, top: safe.top + 59, bottom: safe.bottom + words + 38).allowsHitTesting(guide.state != .ready).transition(.opacity)
             }
             if play.broken { ContentUnavailableView("This couldn't start", systemImage: "exclamationmark.triangle", description: Text("Close it and try again.")).foregroundStyle(.white) }
         }
@@ -70,6 +73,13 @@ struct ToyScreen: View {
             }
             .padding(.horizontal, 20).padding(.top, 8)
         }
+        .background(alignment: .bottom) {
+            if toy.isPainting, let l = meditation.lines.filter({ $0.paint != nil }).max(by: { $0.say.count < $1.say.count }) {
+                said(l.say, large: true, in: l.paint?.number).dynamicTypeSize(...DynamicTypeSize.accessibility1).padding(.horizontal, 24).hidden()
+                    .onGeometryChange(for: Double.self) { $0.size.height } action: { words = $0 }
+            }
+        }
+        .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { safe = $0 }
         .overlay(alignment: .bottom) { if !play.broken { foot.dynamicTypeSize(...DynamicTypeSize.accessibility1).padding(.horizontal, 24).padding(.bottom, 24) } }
         .animation(.easeInOut(duration: 0.3), value: play.words?.caption)
         .animation(.easeInOut(duration: 0.6), value: play.touched)
@@ -84,7 +94,7 @@ struct ToyScreen: View {
         .task { if toy.isPainting, play.painting == nil { await open() } }
         .onChange(of: phase) { if phase == .background { guide.paused = true; play.painting?.rest() } }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: DispatchQueue.main)) { _ in guide.paused = true }
-        .onDisappear { guide.stop(); if let p = play.painting { p.rest(); Player.settle() } }
+        .onDisappear { guide.stop(); if let p = play.painting { p.rest(); Task { try? await Task.sleep(for: .seconds(1)); Player.settle() } } }
         #if DEBUG
         .onAppear { if !toy.isPainting, shown.hasSuffix("guide") { Task { try? await Task.sleep(for: .seconds(4)); begin(at: 3) } } }
         #endif
@@ -93,7 +103,7 @@ struct ToyScreen: View {
     private func begin(at place: Int = 0) { guide.begin(meditation, at: place, with: play) }
 
     private func open() async {
-        guard let file = Bundle.main.url(forResource: toy.id, withExtension: "pbnt"), let p = await MoonlightPainting.open(file) else { play.failed = true; return }
+        guard let file = Bundle.main.url(forResource: toy.id, withExtension: "pbnt"), let p = await MoonlightPainting.open(file, shows: toy.shows) else { play.failed = true; return }
         play.painting = p
         #if DEBUG
         try? await Task.sleep(for: .seconds(1))
@@ -476,6 +486,10 @@ final class Player {
         func on(_ name: Notification.Name, _ act: @escaping (Notification) -> Void) { watching.append(c.addObserver(forName: name, object: nil, queue: .main, using: act)) }
         on(AVAudioSession.interruptionNotification) { [weak self] n in
             if n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.ended.rawValue { self?.build() }
+        }
+        // someone else in this app chose how sound plays: what goes on with the screen locked still wins
+        on(AVAudioSession.routeChangeNotification) { n in
+            if n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.categoryChange.rawValue, Self.live.contains(.playback), AVAudioSession.sharedInstance().category != .playback { Self.settle() }
         }
         on(.AVAudioEngineConfigurationChange) { [weak self] n in if let self, n.object as? AVAudioEngine === self.engine { self.build() } }
         on(AVAudioSession.mediaServicesWereResetNotification) { [weak self] _ in Self.settle(); self?.build() }

@@ -4,11 +4,13 @@
 set -e
 COMMIT=3854ffc168c2922ecb39973a65b147c996a8bdd1
 cd "$(dirname "$0")/../Moonlight"
+# its shaders need Metal's compiler, which Xcode no longer brings
+if command -v xcodebuild > /dev/null && ! xcrun metal --version > /dev/null 2>&1; then xcodebuild -downloadComponent MetalToolchain; fi
 [ "$(cat Canvas/commit 2>/dev/null)" = $COMMIT ] && exit 0
 APP=App/PaintByNumber SHARED=App/Shared
 FILES=(
   $APP/Canvas/{CanvasMode,CanvasRenderer,CanvasScene,CanvasTypes,CanvasView,ExtendedRange,RenderContext}.swift $APP/Canvas/Shaders.metal
-  $APP/Model/{PaintingSession,ColorNameText}.swift
+  $APP/Model/{PaintingSession,ColorNameText,ZenTemperament+Today}.swift
   $APP/Feedback/{EraSynth,FeedbackEngine,HapticsPlayer,PaintingMelody,SoundPlayer,ToneSynth}.swift
   $SHARED/Canvas/{CanvasAccessibility,DigitAtlas,LineStyle,ReplayProgress}.swift
   $SHARED/Model/{PaintProgress,Background,Log}.swift $SHARED/App/{LineWeight,Sky}.swift

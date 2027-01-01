@@ -23,9 +23,9 @@
   {"say": "Number 5 is the moon's glow. There's no rush.", "lasts": 31, "paint": {"number": 5, "each": 2, "after": 4, "every": 10, "breaths": 3}},
   {"say": "Number 8, the hills going quiet in the dark.", "lasts": 31, "paint": {"number": 8, "each": 4, "after": 4, "every": 10, "breaths": 3}},
   {"say": "Number 9 is the shore beside you, and a boat at rest.", "lasts": 21, "paint": {"number": 9, "each": 1, "after": 4, "every": 10, "breaths": 2}},
-  {"say": "If your mind wanders off, that's what minds do. Number 7 is the water.", "lasts": 31, "paint": {"number": 7, "each": 4, "after": 4, "every": 10, "breaths": 3}},
+  {"say": "Number 7 is the water. If your mind wanders, that's what minds do.", "lasts": 31, "paint": {"number": 7, "each": 4, "after": 4, "every": 10, "breaths": 3}},
   {"say": "Number 10, small ripples. In, and slowly out.", "lasts": 31, "paint": {"number": 10, "each": 4, "after": 4, "every": 10, "breaths": 3}},
-  {"say": "Number 3 is light: the stars, a lantern, the moon's path on the water.", "lasts": 41, "paint": {"number": 3, "each": 3, "after": 4, "every": 10, "breaths": 4}},
+  {"say": "Number 3 is light: stars, a lantern, the moon on the water.", "lasts": 41, "paint": {"number": 3, "each": 3, "after": 4, "every": 10, "breaths": 4}},
   {"say": "Last, the moon. It's yours to fill, whenever you like.", "lasts": 26, "paint": {"number": 6, "each": 1, "after": 18, "every": 10, "breaths": 1}},
   {"say": "Evening came, one breath at a time.", "rest": 6},
   {"say": "Look for as long as you like. This slower breath can go with you.", "rest": 7}
