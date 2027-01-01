@@ -27,7 +27,7 @@ for look in "Cut paper" "Brush and ink" "Glowing bay" "Mid-century" "Colored pen
   done
 done
 xcrun simctl ui "$PHONE" appearance dark
-for show in shelf card handout reader emptypack create; do
+for show in shelf card handout reader emptypack create exercises; do
   xcrun simctl launch --terminate-running-process "$PHONE" com.pbordjadze.copingcards -show $show
   sleep 9
   xcrun simctl io "$PHONE" screenshot out/night-$show.png

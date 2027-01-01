@@ -54,13 +54,15 @@ struct CreateView: View {
             .animation(.snappy, value: pack)
             .sensoryFeedback(.selection, trigger: wears)
             .navigationTitle("Create")
-            .toolbarTitleDisplayMode(look == nil ? .inlineLarge : .inline)
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 // the title in the look's own lettering, in the place of the system's
                 if let look {
                     ToolbarItem(placement: .topBarLeading) { Text("Create").font(Faces.font(look.titleFace, 29, look.titleWeight)).foregroundStyle(look.accent.color).fixedSize().accessibilityAddTraits(.isHeader) }.sharedBackgroundVisibility(.hidden)
-                    ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+                } else {
+                    ToolbarItem(placement: .topBarLeading) { TabTitle(words: "Create") }.sharedBackgroundVisibility(.hidden)
                 }
+                ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
                 if CodeView.possible { ToolbarItem(placement: .primaryAction) { Button("Scan a QR code", systemImage: "qrcode.viewfinder") { code = true } } }
             }
         }

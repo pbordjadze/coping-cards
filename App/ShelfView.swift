@@ -54,9 +54,7 @@ struct ShelfView: View {
         NavigationStack(path: $path) {
             shelf
                 .background(Theme.paper)
-                .navigationTitle("Library")
-                // the plain large one shrinks away when the search field is always there
-                .toolbarTitleDisplayMode(.inlineLarge)
+                .tabTitle("Library")
                 .navigationDestination(for: Spot.self) { place($0) }
                 .opensTools(zoom)
                 .toolbar { if part != .all || !bare { ToolbarItem(placement: .primaryAction) { tool } } }

@@ -116,7 +116,21 @@ struct MainLabel: View {
     var body: some View { Text(words).font(.headline).lineLimit(1).minimumScaleFactor(0.7).frame(minWidth: 200).padding(.vertical, 4) }
 }
 
+struct TabTitle: View {
+    var words: String
+    var body: some View { Text(words).font(.display(.largeTitle)).fixedSize().dynamicTypeSize(...DynamicTypeSize.large).accessibilityAddTraits(.isHeader) }
+}
+
 extension View {
+    /// A tab's own title, drawn here: the system's large one has come back in its plain font now and then, and this can't.
+    func tabTitle(_ words: String) -> some View {
+        navigationTitle(words).toolbarTitleDisplayMode(.inline).toolbar {
+            ToolbarItem(placement: .topBarLeading) { TabTitle(words: words) }.sharedBackgroundVisibility(.hidden)
+            // or the system would say it again in the middle
+            ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+        }
+    }
+
     /// What stays at a screen's foot while the rest scrolls and fades away under it.
     func foot(@ViewBuilder _ inside: () -> some View) -> some View {
         safeAreaBar(edge: .bottom) { inside().frame(maxWidth: .infinity).padding(.vertical, 8) }.scrollEdgeEffectStyle(.soft, for: .bottom)
