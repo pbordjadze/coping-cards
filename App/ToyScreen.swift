@@ -72,7 +72,7 @@ struct ToyScreen: View {
                 if s.page == "rules" {
                     Section { ForEach(s.lines.filter { !$0.hasPrefix("The rules are above") }, id: \.self) { Text($0.replacingOccurrences(of: " The rules are above.", with: "")) } }
                     Section("Change the rules") {
-                        ForEach(Array(s.switches.enumerated()), id: \.offset) { i, w in Toggle(w.label, isOn: Binding { w.on } set: { play.tell(["switch": ["i": i, "on": $0]]) }) }
+                        ForEach(Array(s.switches.enumerated()), id: \.offset) { i, w in Toggle(w.label, isOn: Binding { w.on } set: { play.tell(["switch": ["i": i, "on": $0] as [String: Any]]) }) }
                     }
                     Section {
                         if s.demo { Button("Show me", systemImage: "play") { play.tell(["demo": ["t": CACurrentMediaTime()]]) } }
@@ -223,9 +223,8 @@ private final class ToyVoice {
 
     func start() {
         guard player == nil else { return }
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
         let synth = synth, most = 4096, room = UnsafeMutablePointer<Float>.allocate(capacity: 2 * most)
-        player = Player(free: { room.deallocate() }) { out, n, rate in
+        player = Player(.ambient, free: { room.deallocate() }) { out, n, rate in
             var done = 0
             while done < n {
                 let some = min(most, n - done)
@@ -243,14 +242,25 @@ private final class ToyVoice {
 /// Plays samples as they are made, and starts again when a call, or a change of headphones, has stopped it.
 final class Player {
     typealias Make = (_ out: (UnsafeMutablePointer<Float>, UnsafeMutablePointer<Float>), _ count: Int, _ rate: Double) -> Void
+    /// What is playing. Sound that keeps on with the screen locked wins while there is any; the last one out lets other
+    /// apps' sound back.
+    private static var live: [AVAudioSession.Category] = []
+    private static func settle() {
+        let s = AVAudioSession.sharedInstance()
+        if live.isEmpty { try? s.setActive(false, options: .notifyOthersOnDeactivation) } else if live.contains(.playback) { try? s.setCategory(.playback) } else { try? s.setCategory(.ambient, options: .mixWithOthers) }
+    }
+    private let category: AVAudioSession.Category
     private let make: Make
     private let free: () -> Void
     private var engine: AVAudioEngine?
     private var watching: [NSObjectProtocol] = []
 
-    init(free: @escaping () -> Void = {}, _ make: @escaping Make) {
+    init(_ category: AVAudioSession.Category, free: @escaping () -> Void = {}, _ make: @escaping Make) {
+        self.category = category
         self.make = make
         self.free = free
+        Self.live.append(category)
+        Self.settle()
         build()
         let c = NotificationCenter.default
         func on(_ name: Notification.Name, _ act: @escaping (Notification) -> Void) { watching.append(c.addObserver(forName: name, object: nil, queue: .main, using: act)) }
@@ -258,7 +268,7 @@ final class Player {
             if n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.ended.rawValue { self?.build() }
         }
         on(.AVAudioEngineConfigurationChange) { [weak self] n in if let self, n.object as? AVAudioEngine === self.engine { self.build() } }
-        on(AVAudioSession.mediaServicesWereResetNotification) { [weak self] _ in self?.build() }
+        on(AVAudioSession.mediaServicesWereResetNotification) { [weak self] _ in Self.settle(); self?.build() }
     }
 
     private func build() {
@@ -286,7 +296,8 @@ final class Player {
         watching = []
         engine?.stop()
         engine = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if let i = Self.live.firstIndex(of: category) { Self.live.remove(at: i) }
+        Self.settle()
         free()
     }
 }

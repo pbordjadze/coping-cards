@@ -36,28 +36,28 @@ final class Sounds {
         maker.want = place
         maker.ease = 1.5
         maker.loud = 1
+        if player?.playing == false { player?.stop(); player = nil }
         if player == nil {
-            try? AVAudioSession.sharedInstance().setCategory(.playback)
             let maker = maker
-            player = Player { out, n, rate in for i in 0..<n { (out.0[i], out.1[i]) = maker.next(Float(rate)) } }
+            player = Player(.playback) { out, n, rate in for i in 0..<n { (out.0[i], out.1[i]) = maker.next(Float(rate)) } }
         }
-        guard player?.playing == true else { player?.stop(); player = nil; playing = false; return }
-        playing = true
+        playing = player?.playing == true
+        guard playing else { player?.stop(); player = nil; clock?.cancel(); ends = nil; return }
         count()
         show()
     }
 
-    /// Fades out over `seconds`, then lets other apps' sound back.
-    func stop(over seconds: Double = 0.8) {
+    /// Fades out, then lets other apps' sound back.
+    func stop() {
         clock?.cancel()
         clock = nil
         ends = nil
         playing = false
-        maker.ease = Float(seconds)
+        maker.ease = 0.8
         maker.loud = 0
         show()
         closing = Task {
-            try? await Task.sleep(for: .seconds(seconds + 0.2))
+            try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
             player?.stop()
             player = nil
@@ -67,13 +67,20 @@ final class Sounds {
     private func count() {
         clock?.cancel()
         ends = nil
+        // the time may be changed while the last half minute fades
+        maker.ease = 1.5
+        maker.loud = 1
         guard minutes > 0 else { return }
         let end = Date.now.addingTimeInterval(Double(minutes) * 60)
         ends = end
         clock = Task {
             // the last half minute fades
             try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow - 30))
-            if !Task.isCancelled { stop(over: 30) }
+            if Task.isCancelled { return }
+            maker.ease = 30
+            maker.loud = 0
+            try? await Task.sleep(for: .seconds(30))
+            if !Task.isCancelled { stop() }
         }
     }
 

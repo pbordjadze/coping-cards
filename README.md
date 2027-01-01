@@ -33,6 +33,13 @@ online for its QR code.
 - `App/ToolsView.swift`: things to do in the moment (box breathing, five senses). `Shared/Exercise.swift` holds their
   steps, for the app and the widget alike. `Widgets/TurnWidgets.swift`: a pack turned a card at a time, or an exercise a
   step at a time, by tapping; iOS lets a widget move for two seconds at most, so paced breathing is in the app.
+- Looks: `App/Looks.swift` draws six (the art, colours and lettering of a whole page) from nothing; `tools/looks/look.sh`
+  shows them without a Mac. Any page can wear one, and every template comes in all of them.
+- `App/Tool.swift`: the tools and the ready-made packs (`Starter`: pages and tools for one purpose, in one look), as data.
+  `App/NoiseMaker.swift` makes the sleep sounds, `App/SoundsView.swift` plays them, screen locked or not.
+- `Toys/`: two whole toys from Terra Forma (the public `terra-incognita`, pinned by commit in `Cargo.toml`), linked as one
+  Rust library behind `App/ToyScreen.swift`. Run `ci/toys.sh` before building the app; it works on Linux too, and CI
+  builds it there. Newer toys: change the commit, `cargo update`, run it again. Nothing they do goes online.
 - `App/Online.swift` puts cards at paulbordjadze.com/cards, with the password from that site. `App/CodeView.swift` reads
   a printed QR code and brings its card in; no password for that.
 - `project.yml` makes the Xcode project: `xcodegen generate`, then open `CopingCards.xcodeproj`.

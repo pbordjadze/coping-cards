@@ -33,7 +33,7 @@ jobs:
   toys:
     # built on Linux, where minutes are cheap, and kept until something in Toys/ changes
     needs: where
-    if: always() && (github.event_name == 'workflow_dispatch' || needs.where.outputs.mac != '')
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.where.outputs.mac != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -64,7 +64,8 @@ jobs:
         with: { name: pictures, path: out, if-no-files-found: ignore }
   testflight:
     needs: toys
-    if: github.event_name == 'workflow_dispatch'
+    # `where` doesn't run for these, which would otherwise skip this too
+    if: ${{ !cancelled() && needs.toys.result == 'success' && github.event_name == 'workflow_dispatch' }}
     runs-on: xcode-27
     timeout-minutes: 30
     env:

@@ -346,7 +346,7 @@ struct DressView: View {
         NavigationStack {
             Form {
                 Section("Look") {
-                    LookRow(look: Binding { handout.style } set: { handout = handout.wearing($0) }) {}
+                    LookRow(look: Binding { handout.style } set: { if $0 != handout.style { handout = handout.wearing($0) } }) {}
                         .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 0))
                 }
                 Section(library.scanned.isEmpty ? "Tape" : "Tape, or match a card") {
