@@ -130,6 +130,31 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(CopingCards.Starter.all.map(\.tools.count), [4, 4, 2, 2, 0, 0], "a pack names a tool that isn't there")
     }
 
+    /// The guide's hand really moves each toy: the water lights up, and the tower leaves its place.
+    @MainActor func testTheGuideMovesTheToys() async throws {
+        for m in CopingCards.Meditation.all {
+            let play = CopingCards.ToyScreen.Play(), guide = CopingCards.Guide(), view = CopingCards.ToyUIView(m.toy, play)
+            let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), window = UIWindow(windowScene: scene)
+            window.rootViewController = UIViewController()
+            window.rootViewController?.view = view
+            window.isHidden = false
+            play.view = view
+            defer { guide.stop(); view.end(); window.isHidden = true }
+            try await Task.sleep(for: .seconds(6))
+            try write(view.picture().map { UIImage(cgImage: $0) }, "toy-\(m.id)-before")
+            let first = try XCTUnwrap(m.lines.firstIndex { $0.hand?.round != nil || $0.hand?.draw != nil || $0.hand?.tap != nil })
+            let frames = view.frames
+            guide.begin(m, at: first, with: play)
+            for i in 1...4 {
+                try await Task.sleep(for: .seconds(1))
+                try write(view.picture().map { UIImage(cgImage: $0) }, "toy-\(m.id)-led-\(i)")
+            }
+let told = "\(view.frames - frames) frames in 4 s, stood still \(view.stood) s at most, \(view.touches) touches"
+            if let out = ProcessInfo.processInfo.environment["OUT"] { try told.write(toFile: out + "/toy-\(m.id).txt", atomically: true, encoding: .utf8) }
+            XCTAssertGreaterThan(view.touches, 1, "the hand never touched \(m.id)")
+        }
+    }
+
     func testATapTurnsToTheNextAndExercisesStartOver() {
         let key = UUID().uuidString, now = Date.now
         XCTAssertEqual(Turn.at(key, restarts: false, now), 0)

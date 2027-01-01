@@ -83,7 +83,8 @@ extension Meditation {
     }
 
     /// The best English voice on this iPhone, in the person's own accent where there is one.
-    private static let voice: AVSpeechSynthesisVoice? = {
+    /// Looking through them takes a moment the first time, so it is done away from the screen, before it is needed.
+    nonisolated static let voice: AVSpeechSynthesisVoice? = {
         let like = Locale.preferredLanguages.first { $0.hasPrefix("en") }.map { AVSpeechSynthesisVoice(language: $0)?.language ?? "en-US" } ?? "en-US"
         let all = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == like && $0.quality != .default && $0.voiceTraits.isDisjoint(with: [.isNoveltyVoice, .isPersonalVoice]) }
         return all.max { $0.quality.rawValue < $1.quality.rawValue } ?? AVSpeechSynthesisVoice(language: like)

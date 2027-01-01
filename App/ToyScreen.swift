@@ -74,6 +74,7 @@ struct ToyScreen: View {
         .sheet(isPresented: Binding { play.words?.sheet != nil } set: { if !$0 { play.tell("close") } }) { if let s = play.words?.sheet { about(s) } }
         .onChange(of: phase) { if phase == .background { guide.paused = true } }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: DispatchQueue.main)) { _ in guide.paused = true }
+        .task { await Task.detached { _ = Guide.voice }.value }
         .onDisappear { guide.stop() }
         #if DEBUG
         .onAppear { if UserDefaults.standard.string(forKey: "show")?.hasSuffix("guide") == true { Task { try? await Task.sleep(for: .seconds(4)); begin(at: 3) } } }
@@ -232,6 +233,9 @@ final class ToyUIView: UIView {
 
     @objc private func tick(_ l: CADisplayLink) {
         guard let shell else { return }
+        #if DEBUG
+        count()
+        #endif
         if waiting == nil, fingers.isEmpty { lead(shell, l.targetTimestamp) }
         toy_frame(shell, l.targetTimestamp)
         if let p = toy_events(shell), let all = try? JSONSerialization.jsonObject(with: Data(String(cString: p).utf8)) as? [[String: Any]] {
@@ -257,6 +261,9 @@ final class ToyUIView: UIView {
             // a stroke that was broken off goes on from here
             toy_pointer(shell, Self.guide, m.phase == 1 && down == nil ? 0 : m.phase, m.point.x, m.point.y, planned + m.at)
             down = m.phase == 2 ? nil : m.point
+            #if DEBUG
+            touches += 1
+            #endif
         }
         // after a person's own touch, what they did has time to play out
         if plan.isEmpty, down == nil, let h = hold, now >= planned + h.at, now > left + 5 {
@@ -283,6 +290,22 @@ final class ToyUIView: UIView {
         if let p = down, let shell { toy_pointer(shell, Self.guide, 3, p.x, p.y, CACurrentMediaTime()) }
         down = nil
     }
+
+    #if DEBUG
+    /// The toy as it looks now, for tests.
+    func picture() -> CGImage? {
+        var w: UInt32 = 0, h: UInt32 = 0
+        guard let shell, let p = toy_snapshot(shell, &w, &h), let data = CGDataProvider(data: Data(bytes: p, count: Int(w * h * 4)) as CFData) else { return nil }
+        return CGImage(width: Int(w), height: Int(h), bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: Int(w) * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: data, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    }
+    /// The longest it has gone without a frame.
+    private(set) var stood = 0.0
+    private(set) var frames = 0
+    /// How many of the guide's touches the toy has had.
+    private(set) var touches = 0
+    private var before = 0.0
+    private func count() { let now = CACurrentMediaTime(); if frames > 0 { stood = max(stood, now - before) }; before = now; frames += 1 }
+    #endif
 
     /// Something done in the controls, as the toy's library reads it.
     func tell(_ what: Any) {

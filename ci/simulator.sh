@@ -13,7 +13,7 @@ xcrun simctl install "$PHONE" build/Build/Products/Debug-iphonesimulator/CopingC
 for show in empty shelf card typed reader through fill filled read use widget typedwidget wallpaper add usepage pageprint print code send create scan handout dress piece looks looked lookcard packs starter sample pack emptypack clients client exercises box senses affirmations sounds bay minarets bayguide minaretsguide; do
   xcrun simctl launch --terminate-running-process "$PHONE" com.pbordjadze.copingcards -show $show
   # the first one with things in it also makes them
-  sleep $([ $show = shelf ] && echo 40 || echo 9)
+  sleep $([ $show = shelf ] && echo 40 || { [[ $show = *guide ]] && echo 13 || echo 9; })
   xcrun simctl io "$PHONE" screenshot out/app-$show.png
 done
 xcrun simctl ui "$PHONE" appearance dark
