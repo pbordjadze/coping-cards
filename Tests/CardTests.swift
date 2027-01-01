@@ -237,7 +237,7 @@ final class CardTests: XCTestCase {
     /// A card typed in the app is a card to everything else, and the two go together.
     @MainActor func testATypedCardIsACard() async throws {
         let library = CopingCards.Library()
-        var h = CopingCards.Template.copingCard.copied()
+        var h = CopingCards.Template.copingCard.handout.copied()
         h.title = "Name five things"
         library.keep(h)
         let page = CopingCards.Client.Page.handout(h.id)
@@ -279,7 +279,7 @@ final class CardTests: XCTestCase {
     }
 
     @MainActor func testOnlyWhatFitsIsCalledACard() throws {
-        var h = CopingCards.Template.copingCard.copied()
+        var h = CopingCards.Template.copingCard.handout.copied()
         let short = try XCTUnwrap(CopingCards.Press.card(h))
         XCTAssertTrue(short.fits)
         XCTAssertEqual(Double(max(short.image.size.width, short.image.size.height) / min(short.image.size.width, short.image.size.height)), 5.0 / 3, accuracy: 0.02)
@@ -289,7 +289,7 @@ final class CardTests: XCTestCase {
 
     /// What the first TestFlight build wrote still opens, with its typed card becoming a card.
     @MainActor func testWhatWasKeptBeforeStillOpens() async throws {
-        var h = CopingCards.Template.copingCard.copied()
+        var h = CopingCards.Template.copingCard.handout.copied()
         let coded = try JSONEncoder().encode(h)
         var old = try XCTUnwrap(JSONSerialization.jsonObject(with: coded) as? [String: Any])
         for later in ["face", "titleFace", "color", "centered"] { old[later] = nil }
