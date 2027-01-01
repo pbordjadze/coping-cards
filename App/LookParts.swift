@@ -28,7 +28,7 @@ extension PageLook {
         case .glow: [accent, Tint(0.45, 0.66, 1), Tint(0.72, 0.60, 1)]
         case .poster: [Tint(0.76, 0.20, 0.13), Tint(0.05, 0.40, 0.42), Tint(0.106, 0.165, 0.267)]
         case .pencil: [Tint(0.38, 0.28, 0.66), Tint(0.82, 0.22, 0.34), Tint(0.14, 0.45, 0.72), Tint(0.85, 0.42, 0.08), Tint(0.20, 0.50, 0.24)]
-        case .engraved: [accent]
+        case .engraved, .minarets: [accent]
         }
     }
     /// Its dyes on its own paper, or on white paper to print.
@@ -63,6 +63,9 @@ extension PageLook {
             p.shape(Painter.circle(w - 3.2, 0, 3.2), d.turn(i))
         case .pencil:
             for k in 0..<2 { p.line(Self.wander(CGPoint(x: r.next() * 3, y: CGFloat(k) * 0.9 - 0.4), CGPoint(x: w - r.next() * 4, y: CGFloat(k) * 0.5), 0.9, &r), d.turn(i), h: 1, k == 0 ? 0.75 : 0.4) }
+        case .minarets:  // drawn past its ends, and once more beside itself
+            p.line(Self.wander(CGPoint(x: -3 - r.next() * 2, y: 0), CGPoint(x: w + 2, y: 0.3), 0.5, &r), d.ink, h: 1, 0.7)
+            p.line(Self.wander(CGPoint(x: r.next() * 9, y: 0.9), CGPoint(x: w - r.next() * 30, y: -0.5), 0.6, &r), d.ink, h: 0.7, 0.4)
         case .engraved:
             p.box(0, -1, w, 1.3, d.ink, 0.8)
             p.box(0, 1.5, w, 0.6, d.ink, 0.7)
@@ -101,6 +104,12 @@ extension PageLook {
                 let q = square(s * (0.45 + 0.05 * CGFloat(k)), (r.next() - 0.5) * 0.16)
                 for j in 0..<4 { p.line(Self.wander(q[j], q[(j + 1) % 4], 0.5, &r), tint, h: 1.3, k == 0 ? 0.9 : 0.5) }
             }
+        case .minarets:  // a doorway
+            let door = Self.arch(CGPoint(x: c, y: s), s * 0.43, s * 1.08)
+            p.shape(door, d.paper.toward(Tint(1, 1, 1), 0.5))
+            p.line(door, d.ink, h: 1.1, 0.85)
+            p.line(door.map { CGPoint(x: $0.x + 0.7, y: $0.y - 0.6) }, d.ink, h: 0.6, 0.5)
+            p.line([CGPoint(x: -1.5, y: s), CGPoint(x: s + 2, y: s + 0.3)], d.ink, h: 1.1, 0.85)
         case .engraved:
             p.line(Self.shut(square(s * 0.5, 0)), d.ink, h: 1.2)
             p.line(Self.shut(square(s * 0.36, 0)), d.ink, h: 0.6)
@@ -166,6 +175,16 @@ extension PageLook {
                 while x < e { way.append(CGPoint(x: x + (up ? h * 0.35 : 0), y: up ? h * 0.10 + r.next() * 3 : h * 0.94 - r.next() * 3)); x += 2.1 + r.next() * 1.0; up.toggle() }
                 p.line(way, yellow, h: 2.1, 0.5)
             }
+        case .minarets:
+            if title {
+                // the towers' zigzag band, between two lines
+                let e = min(w, l + 34), x0 = (w - e) / 2, n = Int(e / 9)
+                for y in [h - 11, h - 1] { p.line(Self.wander(CGPoint(x: x0 - 5, y: y), CGPoint(x: x0 + e + 6, y: y - 0.5), 0.7, &r), d.ink, h: 1.2, 0.85) }
+                p.line((0...n * 2).map { k in CGPoint(x: x0 + e * CGFloat(k) / CGFloat(n * 2), y: k % 2 == 0 ? h - 2 : h - 9.5) }, d.ink, h: 0.8, 0.65)
+                for k in 0..<n { p.dot(x0 + e * (CGFloat(k) + 0.5) / CGFloat(n), h - 3.6, 1.1, d.ink, 0.8) }
+            } else {
+                for (y, a) in [(h - 3, 0.85), (h - 0.8, 0.5)] { p.line(Self.wander(CGPoint(x: -4, y: y), CGPoint(x: min(w, l + 12), y: y), 0.6, &r), d.ink, h: 1.1, a) }
+            }
         case .engraved:
             if title {
                 for (y, t) in [(CGFloat(0), CGFloat(2)), (3.4, 0.7), (h - 4.1, 0.7), (h - 2, 2)] { p.box(0, y, w, t, d.ink) }
@@ -212,6 +231,11 @@ extension PageLook {
             for k in 0...lines { let x = -q + 2 * q * CGFloat(k) / CGFloat(lines), y = (q * q - min(q * q, x * x)).squareRoot(); way.append(CGPoint(x: c + x, y: c + (k % 2 == 0 ? y : -y))) }
             p.line(way, tint, h: on ? 3 : 1.5, on ? 0.95 : 0.24)
             for k in 0..<2 { p.line(Self.ring(c + (r.next() - 0.5), c + (r.next() - 0.5), s * (0.44 + 0.025 * CGFloat(k))), tint, h: 1.2, 0.8) }
+        case .minarets:  // shaded deeper as it climbs
+            if on { p.shape(Painter.circle(c, c, s * 0.46), d.ink, 0.92) } else if n > 0 {
+                for k in 0..<(n + 1) { let x = (CGFloat(k) + 0.5) / CGFloat(n + 1) * 2 - 1, y = (1 - x * x).squareRoot() * 0.42; p.line([CGPoint(x: c + x * s * 0.42 + 1, y: c - y * s), CGPoint(x: c + x * s * 0.42 - 1, y: c + y * s)], d.ink, h: 0.7, 0.3) }
+            }
+            for k in 0..<2 { p.line(Self.ring(c + (r.next() - 0.5) * 1.2, c + (r.next() - 0.5) * 1.2, s * 0.46), d.ink, h: 0.8, k == 0 ? 0.85 : 0.5) }
         case .engraved:
             if on { p.shape(Painter.circle(c, c, s * 0.46), d.ink) }
             p.line(Self.ring(c, c, s * 0.46), d.ink, h: 1)
@@ -231,7 +255,7 @@ extension PageLook {
     /// What its number is written in.
     func number(_ n: Int, on: Bool, _ d: Dyes) -> Tint {
         guard on else { return d.ink }
-        switch self { case .cut, .poster: return d.on(step(n, d)); case .pencil: return d.on(step(n, d)); case .glow: return d.on(d.accent); case .ink, .engraved: return d.on(d.ink) }
+        switch self { case .cut, .poster: return d.on(step(n, d)); case .pencil: return d.on(step(n, d)); case .glow: return d.on(d.accent); case .ink, .engraved, .minarets: return d.on(d.ink) }
     }
 
     // MARK: Around things
@@ -250,6 +274,9 @@ extension PageLook {
         case .glow: for (k, a) in [(CGFloat(7), 0.06), (4, 0.10), (1.2, 0.9)] { p.line(Self.shut(box(1)), d.accent, h: k, a) }
         case .poster: p.line(Self.shut(box(1)), d.ink, h: 2.2)
         case .pencil: for _ in 0..<2 { let q = box(1.5); for j in 0..<4 { p.line(Self.wander(CGPoint(x: q[j].x + r.next() - 0.5, y: q[j].y + r.next() - 0.5), q[(j + 1) % 4], 1, &r), d.turn(j), h: 1.3, 0.7) } }
+        case .minarets:  // four lines, each past the next
+            let q = box(1)
+            for j in 0..<4 { let a = q[j], b = q[(j + 1) % 4], x: CGFloat = j % 2 == 0 ? (b.x > a.x ? 4 : -4) : 0, y: CGFloat = j % 2 == 1 ? (b.y > a.y ? 4 : -4) : 0; p.line(Self.wander(CGPoint(x: a.x - x, y: a.y - y), CGPoint(x: b.x + x, y: b.y + y), 0.6, &r), d.ink, h: 1.1, 0.8) }
         case .engraved: p.line(Self.shut(box(0.8)), d.ink, h: 1.6); p.line(Self.shut(box(3.6)), d.ink, h: 0.6)
         }
         return p.out
@@ -273,6 +300,7 @@ extension PageLook {
         case .pencil:  // a dot grid, as in a sketchbook
             let gap: CGFloat = max(16, (w * h / 2600).squareRoot())
             for row in 0...Int(h / gap) { for col in 0...Int(w / gap) { p.shape(Self.square(CGFloat(col) * gap + gap / 2, CGFloat(row) * gap + gap / 2, 0.7), Tint(0.30, 0.42, 0.66), 0.32) } }
+        case .minarets: for k in 0..<many(420) { p.shape(Self.square(r.next() * w, r.next() * h, 0.35 + r.next() * 0.3), k % 2 == 0 ? Tint(1, 1, 1) : words, k % 2 == 0 ? 0.5 : 0.13) }  // tooth
         case .engraved: for k in 0..<Int(h / 5) { p.box(0, CGFloat(k) * 5, w, 0.5, words, 0.055) }
         }
         return p.out
@@ -317,6 +345,16 @@ extension PageLook {
             while x < w + h * 0.4 { let a = up ? CGPoint(x: x, y: 6 + r.next() * 4) : CGPoint(x: x - h * 0.4, y: h - 6 - r.next() * 4); way.append(CGPoint(x: min(max(a.x, 6 + r.next() * 3), w - 6 - r.next() * 3), y: a.y)); x += 3.4 + r.next() * 1.6; up.toggle() }
             p.line(way, tint, h: 2, 0.22)
             for _ in 0..<2 { let q = [CGPoint(x: 3, y: 3), CGPoint(x: w - 3, y: 3), CGPoint(x: w - 3, y: h - 3), CGPoint(x: 3, y: h - 3)]; for j in 0..<4 { p.line(Self.wander(CGPoint(x: q[j].x + 2 * r.next() - 1, y: q[j].y + 2 * r.next() - 1), q[(j + 1) % 4], 1.6, &r), tint, h: 1.8, 0.75) } }
+        case .minarets:  // a niche, its corners shaded
+            let frame = [CGPoint(x: 4, y: 4), CGPoint(x: w - 4, y: 4), CGPoint(x: w - 4, y: h - 4), CGPoint(x: 4, y: h - 4)]
+            p.shape(frame, surface)
+            hatch(&p, CGPoint(x: 5, y: 5), CGPoint(x: w * 0.44, y: 5), CGPoint(x: 8, y: h * 0.40), CGPoint(x: 5, y: h * 0.40), 22, 0.8, 0.5)
+            hatch(&p, CGPoint(x: w * 0.56, y: 5), CGPoint(x: w - 5, y: 5), CGPoint(x: w - 5, y: h * 0.40), CGPoint(x: w - 8, y: h * 0.40), 22, 0.8, 0.5)
+            let niche = Self.arch(CGPoint(x: w / 2, y: h - 4), w / 2 - 11, h - 13)
+            p.shape(niche, surface)
+            p.line(niche, d.ink, h: 1.3, 0.85)
+            p.line(niche.map { CGPoint(x: w / 2 + ($0.x - w / 2) * 0.965, y: h - 4 + ($0.y - h + 4) * 0.955) }, d.ink, h: 0.7, 0.55)
+            for j in 0..<4 { let a = frame[j], b = frame[(j + 1) % 4], x = (b.x - a.x) * 0.025, y = (b.y - a.y) * 0.03; p.line(Self.wander(CGPoint(x: a.x - x, y: a.y - y), CGPoint(x: b.x + x, y: b.y + y), 0.8, &r), d.ink, h: 1.2, 0.85) }
         case .engraved:
             let c: CGFloat = 12
             func ticket(_ q: CGFloat) -> [CGPoint] {
@@ -335,7 +373,7 @@ extension PageLook {
     // MARK: The foot of the page, in widths, like the art
 
     /// How tall it is.
-    var footing: CGFloat { switch self { case .cut: 0.10; case .ink: 0.11; case .glow: 0.10; case .poster: 1 / 12; case .pencil: 0.10; case .engraved: 0.075 } }
+    var footing: CGFloat { switch self { case .cut: 0.10; case .ink: 0.11; case .glow: 0.10; case .poster: 1 / 12; case .pencil: 0.10; case .engraved: 0.075; case .minarets: 0.10 } }
 
     func foot(on paper: Tint? = nil) -> [Stroke] {
         let h = footing
@@ -388,6 +426,15 @@ extension PageLook {
                 for k in 0..<18 { let a = CGFloat(k) * .pi / 9; p.line([CGPoint(x: x + 0.004 + cos(a) * 0.006, y: y + sin(a) * 0.006), CGPoint(x: x + 0.004 + cos(a) * 0.022, y: y + sin(a) * 0.022)], t, h: 0.0045, 0.85) }
                 p.dot(x + 0.004, y, 0.007, Tint(0.97, 0.76, 0.20), 1)
             }
+        case .minarets:  // a row of niches under the roof, and who sits on it
+            let top = h * 0.48, line: CGFloat = 0.0024
+            for (y, a) in [(top, 0.85), (top + h * 0.07, 0.6)] { p.line([CGPoint(x: -0.01, y: y), CGPoint(x: 1.01, y: y + 0.001)], words, h: line, a) }
+            for k in 0..<13 {
+                let x = (CGFloat(k) + 0.5) / 13
+                p.line(Self.arch(CGPoint(x: x, y: h * 1.02), 0.026, h * 0.40), words, h: line * 0.9, 0.75)
+                hatch(&p, CGPoint(x: x - 0.022, y: h * 0.78), CGPoint(x: x + 0.004, y: h * 0.72), CGPoint(x: x + 0.004, y: h), CGPoint(x: x - 0.022, y: h), 7, line * 0.55, 0.5)
+            }
+            for (x, s) in [(CGFloat(0.13), CGFloat(0.030)), (0.18, 0.025), (0.57, 0.030), (0.83, 0.027)] { bird(&p, CGPoint(x: x, y: top), s) }
         case .engraved:
             // a sprig either side of a lozenge
             let y = h * 0.42, tint = words
@@ -405,7 +452,7 @@ extension PageLook {
     // MARK: How they are made
 
     /// From one place to another by hand: never quite straight.
-    private static func wander(_ a: CGPoint, _ b: CGPoint, _ off: CGFloat, _ r: inout Dice) -> [CGPoint] {
+    static func wander(_ a: CGPoint, _ b: CGPoint, _ off: CGFloat, _ r: inout Dice) -> [CGPoint] {
         let l = hypot(b.x - a.x, b.y - a.y), n = max(3, min(24, Int(l / 14))), nx = -(b.y - a.y) / max(l, 0.01), ny = (b.x - a.x) / max(l, 0.01)
         let one = r.next() * 6, two = r.next() * 6
         return (0...n).map { k in
@@ -414,14 +461,14 @@ extension PageLook {
         }
     }
     /// A ring in one stroke of the brush, not quite closed.
-    private static func brushed(_ x: CGFloat, _ y: CGFloat, _ q: CGFloat, _ half: CGFloat, _ from: CGFloat) -> [CGPoint] {
+    static func brushed(_ x: CGFloat, _ y: CGFloat, _ q: CGFloat, _ half: CGFloat, _ from: CGFloat) -> [CGPoint] {
         Painter.ribbon((0...40).map { k in let t = CGFloat(k) / 40, a = from + t * 5.75, o = q * (1 - 0.07 * t); return CGPoint(x: x + cos(a) * o, y: y + sin(a) * o) }) { (t: CGFloat) -> CGFloat in let k: CGFloat = t < 0.1 ? 0.6 + t * 5 : 1.15 - t * 0.9; return half * k }
     }
-    private static func ring(_ x: CGFloat, _ y: CGFloat, _ q: CGFloat) -> [CGPoint] { shut(Painter.circle(x, y, q)) }
-    private static func shut(_ p: [CGPoint]) -> [CGPoint] { p + [p[0]] }
-    private static func diamond(_ x: CGFloat, _ y: CGFloat, _ q: CGFloat) -> [CGPoint] { [CGPoint(x: x - q, y: y), CGPoint(x: x, y: y - q), CGPoint(x: x + q, y: y), CGPoint(x: x, y: y + q)] }
-    private static func square(_ x: CGFloat, _ y: CGFloat, _ q: CGFloat) -> [CGPoint] { [CGPoint(x: x - q, y: y - q), CGPoint(x: x + q, y: y - q), CGPoint(x: x + q, y: y + q), CGPoint(x: x - q, y: y + q)] }
-    private static func rounded(_ w: CGFloat, _ h: CGFloat, _ q: CGFloat, _ c: CGFloat) -> [CGPoint] {
+    static func ring(_ x: CGFloat, _ y: CGFloat, _ q: CGFloat) -> [CGPoint] { shut(Painter.circle(x, y, q)) }
+    static func shut(_ p: [CGPoint]) -> [CGPoint] { p + [p[0]] }
+    static func diamond(_ x: CGFloat, _ y: CGFloat, _ q: CGFloat) -> [CGPoint] { [CGPoint(x: x - q, y: y), CGPoint(x: x, y: y - q), CGPoint(x: x + q, y: y), CGPoint(x: x, y: y + q)] }
+    static func square(_ x: CGFloat, _ y: CGFloat, _ q: CGFloat) -> [CGPoint] { [CGPoint(x: x - q, y: y - q), CGPoint(x: x + q, y: y - q), CGPoint(x: x + q, y: y + q), CGPoint(x: x - q, y: y + q)] }
+    static func rounded(_ w: CGFloat, _ h: CGFloat, _ q: CGFloat, _ c: CGFloat) -> [CGPoint] {
         let all: [(CGFloat, CGFloat, CGFloat)] = [(w - q - c, h - q - c, 0), (q + c, h - q - c, 1), (q + c, q + c, 2), (w - q - c, q + c, 3)]
         return all.flatMap { x, y, k in (0...8).map { (j: Int) -> CGPoint in let a: CGFloat = (k + CGFloat(j) / 8) * .pi / 2; return CGPoint(x: x + cos(a) * c, y: y + sin(a) * c) } }
     }

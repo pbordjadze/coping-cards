@@ -78,7 +78,31 @@ struct Sheet {
         return p.svg(330, l.ground)
     }
 
+    /// The two exercise widgets, 170 across.
+    static func widgets(_ l: PageLook) -> String {
+        var p = Sheet()
+        let z = CGSize(width: 170, height: 170)
+        for (k, x) in [CGFloat(10), 200].enumerated() {
+            p.out += "<svg x='\(x)' y='10' width='170' height='170'><rect width='170' height='170' fill='\(l.ground.css)'/>"
+            p.put(l.grain(z), 0, 0)
+            if k == 0 {
+                p.put(l.breath(z), 0, 0)
+                p.put(l.marker(26), PageLook.inset - 13, 170 - PageLook.inset - 13)
+                p.say("Breathe", 85, 74, 17, l.words, l.titleFace, 700, mid: true)
+                p.say("in", 85, 92, 17, l.words, l.titleFace, 700, mid: true)
+                p.say("4", 85, 126, 32, l.accent, l.titleFace, 700, mid: true)
+            } else {
+                p.put(l.art(l.height(0.26)), 0, 0, 170)
+                p.say("5", 85, 100, 46, l.accent, l.titleFace, 700, mid: true)
+                p.say("things you can see", 85, 122, 14, l.words, l.titleFace, 700, mid: true)
+                for i in 0..<5 { p.put(l.marker(16), 85 - 48 + CGFloat(i) * 20, 136) }
+            }
+            p.out += "</svg>"
+        }
+        return p.svg(190, Tint(0.3, 0.3, 0.3))
+    }
+
     static func main() {
-        print("<body style='margin:16px;background:#888;display:flex;flex-wrap:wrap;gap:16px;width:1230px'>" + PageLook.allCases.map(page).joined() + PageLook.allCases.map(create).joined() + "</body>")
+        print("<body style='margin:16px;background:#888;display:flex;flex-wrap:wrap;gap:16px;width:1230px'>" + PageLook.allCases.map(page).joined() + PageLook.allCases.map(create).joined() + PageLook.allCases.map(widgets).joined() + "</body>")
     }
 }

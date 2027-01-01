@@ -85,6 +85,18 @@ final class CardTests: XCTestCase {
             r.scale = 3
             try write(r.uiImage, "widget-\(name)")
         }
+        // and in every look, which the widget's own list must hold
+        XCTAssertEqual(Set(StepWear.allCases.compactMap(\.look)), Set(PageLook.allCases))
+        XCTAssertEqual(Set(Wear.allCases.compactMap { $0.look(nil) }), Set(PageLook.allCases))
+        let small = CGSize(width: 158, height: 158)
+        for l in PageLook.allCases {
+            for (name, e, place) in [("box-in", Exercise.box, 0), ("box-out", .box, 2), ("senses", .senses, 0), ("senses-3", .senses, 2)] {
+                let set = try XCTUnwrap(StepSet.made(l, e, small))
+                let r = ImageRenderer(content: StepWidgetView(entry: StepEntry(date: .now, exercise: e, place: place, set: set)).frame(width: 158, height: 158).background { Image(uiImage: set.paper).resizable() })
+                r.scale = 3
+                try write(r.uiImage, "widget-look-\(name)-\(l)")
+            }
+        }
     }
 
     @MainActor func testAffirmations() throws {

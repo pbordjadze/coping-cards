@@ -18,7 +18,7 @@ for show in empty shelf card typed reader through fill filled read use widget ty
 done
 # Create and the page editor in each look
 i=0
-for look in "Cut paper" "Brush and ink" "Glowing bay" "Mid-century" "Colored pencil" "Engraved"; do
+for look in "Cut paper" "Brush and ink" "Glowing bay" "Mid-century" "Colored pencil" "Engraved" "Minarets"; do
   i=$((i + 1))
   for show in create edit lookdress; do
     xcrun simctl launch --terminate-running-process "$PHONE" com.pbordjadze.copingcards -show $show -createLook "$look"

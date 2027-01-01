@@ -4,13 +4,13 @@ import WidgetKit
 
 /// What the widget wears: the same as in the app, until it is given its own.
 enum Wear: String, AppEnum {
-    case app, plain, cut, ink, glow, poster, pencil, engraved
+    case app, plain, cut, ink, glow, poster, pencil, engraved, minarets
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Look"
     static let caseDisplayRepresentations: [Wear: DisplayRepresentation] = [
-        .app: "Same as in the app", .plain: "Plain", .cut: "Cut paper", .ink: "Brush and ink", .glow: "Glowing bay", .poster: "Mid-century", .pencil: "Colored pencil", .engraved: "Engraved",
+        .app: "Same as in the app", .plain: "Plain", .cut: "Cut paper", .ink: "Brush and ink", .glow: "Glowing bay", .poster: "Mid-century", .pencil: "Colored pencil", .engraved: "Engraved", .minarets: "Minarets",
     ]
     func look(_ app: PageLook?) -> PageLook? {
-        switch self { case .app: app; case .plain: nil; case .cut: .cut; case .ink: .ink; case .glow: .glow; case .poster: .poster; case .pencil: .pencil; case .engraved: .engraved }
+        switch self { case .app: app; case .plain: nil; case .cut: .cut; case .ink: .ink; case .glow: .glow; case .poster: .poster; case .pencil: .pencil; case .engraved: .engraved; case .minarets: .minarets }
     }
 }
 

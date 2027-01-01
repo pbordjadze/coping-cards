@@ -3,6 +3,6 @@
 set -e
 cd "$(dirname "$0")"
 at=$(mktemp -d)
-cat ../../App/Looks.swift ../../App/LookParts.swift | grep -v '^import' | sed '1i import Foundation' > "$at/Looks.swift"
+cat ../../App/Looks.swift ../../App/LookParts.swift ../../App/LookSteps.swift | grep -v '^import' | sed '1i import Foundation' > "$at/Looks.swift"
 swiftc ${TYPES:+-Xfrontend -warn-long-expression-type-checking=$TYPES} -parse-as-library -module-name PageLook -o "$at/look" shim.swift "$at"/Looks.swift >&2
 "$at/look"

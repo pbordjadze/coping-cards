@@ -47,13 +47,14 @@ online for its QR code.
   step at a time, by tapping; iOS lets a widget move for two seconds at most, so paced breathing is in the app.
 - Affirmations: `Shared/Affirmations.swift` is the list (the person's own first), `App/AffirmationsView.swift` the tool,
   `Widgets/AffirmationWidget.swift` the widget that turns to the next with a tap.
-- Looks: `App/Looks.swift` draws six from nothing (the art across a page, its colours and lettering), and `App/LookParts.swift`
+- Looks: `App/Looks.swift` draws seven from nothing (the art across a page, its colours and lettering), and `App/LookParts.swift`
   what each makes of a page's plain parts: lines, boxes to tick, headings, scales, tables, the paper and its foot. Both are
   plain geometry, which `tools/looks/look.sh` shows without a Mac; `App/LookPaint.swift` puts it on the screen. Any page can wear
   one, and every template comes in all of them. A colour chosen by hand takes the place of all of a look's own (`Dyes.take`).
 - Create wears the look chosen at its top, and so does what is begun there; the page editor and its sheets wear the page's
   (`.wearing(look)`, and `\.pageLook` for tiles, headings and how a button gives). **Adding a look**: its case and art in
-  `Looks.swift`, then each `switch` the compiler stops at.
+  `Looks.swift`, then each `switch` the compiler stops at, and the two lists widgets offer (`Wear`, `StepWear`).
+- The exercise widgets wear a look too: `App/LookSteps.swift` draws the box and what goes around it, `App/StepFace.swift` shows them.
 - `App/Tool.swift`: the tools and the ready-made packs (`Starter`: pages and tools for one purpose, in one look), as data.
   `App/NoiseMaker.swift` makes the sleep sounds, `App/SoundsView.swift` plays them, screen locked or not.
 - `Toys/`: whole toys from Terra Forma (the public `terra-incognita`, pinned by commit in `Cargo.toml`), linked as one

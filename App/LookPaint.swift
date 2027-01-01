@@ -42,7 +42,7 @@ struct LookFoot: View {
         drawn[k] = a
         return a
     }
-    private var twice: Bool { printed && look != .ink && look != .engraved }
+    private var twice: Bool { printed && look != .ink && look != .engraved && look != .minarets }
 
     var body: some View {
         let art = Self.art(Key(look: look, white: printed)), k = twice ? wide / 2 : wide
@@ -104,6 +104,7 @@ extension PageLook? {
         case .glow: stroke(p, color.opacity(0.08), 8); stroke(p, color.opacity(0.16), 4); stroke(p, color, 1.2)
         case .poster: stroke(p, ink, 2)
         case .pencil: stroke(p, color.opacity(0.85), 1.5); stroke(again(0.014, 0.8 * edge), color.opacity(0.5), 1.3)
+        case .minarets: stroke(p, ink.opacity(0.8), 1.4); stroke(again(-0.010, 0.7 * edge), ink.opacity(0.45), 1)
         case .engraved: stroke(p, ink, 3.8); stroke(p, paper, 1.8)
         }
     }

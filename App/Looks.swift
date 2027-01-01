@@ -4,11 +4,11 @@ import Foundation
 /// A whole look for a page: its paper, its colours, its lettering, and the art across its top. Each one is a way of making
 /// pictures by hand, drawn here from nothing, so it is sharp at any size and belongs to the app.
 enum PageLook: String, CaseIterable, Identifiable, Sendable {
-    case cut = "Cut paper", ink = "Brush and ink", glow = "Glowing bay", poster = "Mid-century", pencil = "Colored pencil", engraved = "Engraved"
+    case cut = "Cut paper", ink = "Brush and ink", glow = "Glowing bay", poster = "Mid-century", pencil = "Colored pencil", engraved = "Engraved", minarets = "Minarets"
 
     var id: String { rawValue }
     /// Part of its templates' ids: never changes.
-    var number: UInt8 { switch self { case .cut: 1; case .ink: 2; case .glow: 3; case .poster: 4; case .pencil: 5; case .engraved: 6 } }
+    var number: UInt8 { switch self { case .cut: 1; case .ink: 2; case .glow: 3; case .poster: 4; case .pencil: 5; case .engraved: 6; case .minarets: 7 } }
 
     var ground: Tint {
         switch self {
@@ -18,6 +18,7 @@ enum PageLook: String, CaseIterable, Identifiable, Sendable {
         case .poster: Tint(0.976, 0.847, 0.525)
         case .pencil: Tint(1, 1, 0.996)
         case .engraved: Tint(0.925, 0.871, 0.757)
+        case .minarets: Tint(0.925, 0.918, 0.898)
         }
     }
     var words: Tint {
@@ -28,6 +29,7 @@ enum PageLook: String, CaseIterable, Identifiable, Sendable {
         case .poster: Tint(0.10, 0.16, 0.25)
         case .pencil: Tint(0.22, 0.22, 0.28)
         case .engraved: Tint(0.17, 0.12, 0.07)
+        case .minarets: Tint(0.15, 0.15, 0.16)
         }
     }
     /// Its titles, rules and diagrams.
@@ -39,15 +41,16 @@ enum PageLook: String, CaseIterable, Identifiable, Sendable {
         case .poster: Tint(0.05, 0.42, 0.43)
         case .pencil: Tint(0.38, 0.28, 0.66)
         case .engraved: Tint(0.42, 0.23, 0.09)
+        case .minarets: Tint(0.27, 0.27, 0.29)
         }
     }
     var dark: Bool { ground.light < 0.5 }
     /// A dark page is printed on white paper, to save ink: its words go dark and its colour deepens.
     var printed: Tint { self == .glow ? Tint(0.05, 0.40, 0.50) : accent }
 
-    var titleFace: String { switch self { case .cut: "Gill Sans"; case .ink: "Hoefler Text"; case .glow: "Avenir Next"; case .poster: "Futura"; case .pencil: "Bradley Hand"; case .engraved: "Didot" } }
-    var face: String { switch self { case .cut: "Gill Sans"; case .ink: "Hoefler Text"; case .glow: "Avenir Next"; case .poster: "Avenir"; case .pencil: "Chalkboard SE"; case .engraved: "Baskerville" } }
-    var centered: Bool { self == .ink || self == .engraved }
+    var titleFace: String { switch self { case .cut: "Gill Sans"; case .ink: "Hoefler Text"; case .glow: "Avenir Next"; case .poster: "Futura"; case .pencil: "Bradley Hand"; case .engraved: "Didot"; case .minarets: "Noteworthy" } }
+    var face: String { switch self { case .cut: "Gill Sans"; case .ink: "Hoefler Text"; case .glow: "Avenir Next"; case .poster: "Avenir"; case .pencil: "Chalkboard SE"; case .engraved: "Baskerville"; case .minarets: "Optima" } }
+    var centered: Bool { self == .ink || self == .engraved || self == .minarets }
 
     /// Rows and tiles on its paper.
     var surface: Tint {
@@ -58,10 +61,11 @@ enum PageLook: String, CaseIterable, Identifiable, Sendable {
         case .poster: Tint(1, 0.937, 0.745)
         case .pencil: Tint(0.965, 0.970, 0.990)
         case .engraved: Tint(0.975, 0.945, 0.875)
+        case .minarets: Tint(0.980, 0.976, 0.965)
         }
     }
     /// How round its corners are, in points.
-    var corner: CGFloat { switch self { case .cut: 3; case .ink: 2; case .glow: 24; case .poster: 0; case .pencil: 9; case .engraved: 5 } }
+    var corner: CGFloat { switch self { case .cut: 3; case .ink: 2; case .glow: 24; case .poster: 0; case .pencil: 9; case .engraved: 5; case .minarets: 2 } }
 }
 
 /// One thing painted: a shape filled in, or a line of one thickness. Sizes are in widths of the page.
@@ -85,6 +89,7 @@ extension PageLook {
         case .poster: tiles(&p)
         case .pencil: meadow(&p)
         case .engraved: moon(&p)
+        case .minarets: towers(&p)
         }
         return p.out
     }
@@ -100,6 +105,8 @@ extension PageLook {
         switch self {
         case .cut: return Painter.leaf(CGPoint(x: 0.05, y: 0.75), CGPoint(x: 0.95, y: 0.25), 0.24)
         case .ink, .glow: return around(24) { _ in 0.28 }
+        // the spots of its tiles
+        case .minarets: return around(8) { _ in 0.34 }
         case .poster: return around(4) { _ in 0.4 }
         case .pencil: return around(10) { $0 % 2 == 0 ? 0.48 : 0.21 }
         case .engraved: return around(8) { $0 % 2 == 0 ? 0.48 : 0.15 }

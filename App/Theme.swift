@@ -46,12 +46,12 @@ struct Pressable: ButtonStyle {
             .scaleEffect(give.scale).rotationEffect(.degrees(give.turn)).offset(x: give.along, y: give.drop)
             .brightness(down && look == .glow ? 0.14 : 0)
             .opacity(down && (still || look == .ink) ? 0.55 : 1)
-            .animation(look == .poster ? .linear(duration: 0.07) : .spring(response: 0.3, dampingFraction: look == .pencil ? 0.35 : 0.7), value: down)
+            .animation(look == .poster ? .linear(duration: 0.07) : .spring(response: 0.3, dampingFraction: look == .pencil || look == .minarets ? 0.35 : 0.7), value: down)
     }
 }
 
 /// How a thing moves while it is pressed. Each look has its own way: cut paper lifts, a pencil page is jogged, a printed
-/// block is knocked along, a plate is pressed in, water swells, and ink only soaks in.
+/// block is knocked along, a plate is pressed in, water swells, towers rock, and ink only soaks in.
 private struct Give {
     var scale: CGFloat = 1, turn = 0.0, along: CGFloat = 0, drop: CGFloat = 0
     init() {}
@@ -60,6 +60,8 @@ private struct Give {
         case nil: scale = 0.965
         case .cut: turn = 1.6; drop = -3
         case .ink: break
+        // both towers rock
+        case .minarets: turn = 1.2
         case .glow: scale = 1.02
         case .poster: along = 4; drop = 4
         case .pencil: turn = -1.4

@@ -134,43 +134,66 @@ enum Which: String, AppEnum {
     var made: Exercise { switch self { case .box: .box; case .senses: .senses } }
 }
 
+/// What the exercise wears. Plain is the app's own tape and gems.
+enum StepWear: String, AppEnum {
+    case plain, minarets, cut, ink, glow, poster, pencil, engraved
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Look"
+    static let caseDisplayRepresentations: [StepWear: DisplayRepresentation] = [
+        .plain: "Plain", .minarets: "Minarets", .cut: "Cut paper", .ink: "Brush and ink", .glow: "Glowing bay", .poster: "Mid-century", .pencil: "Colored pencil", .engraved: "Engraved",
+    ]
+    var look: PageLook? {
+        switch self { case .plain: nil; case .minarets: .minarets; case .cut: .cut; case .ink: .ink; case .glow: .glow; case .poster: .poster; case .pencil: .pencil; case .engraved: .engraved }
+    }
+}
+
 struct ChooseExercise: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Choose an exercise"
     static let description = IntentDescription("Tap the widget for each step.")
     @Parameter(title: "Exercise", default: .box) var exercise: Which
+    @Parameter(title: "Look", default: .plain) var wear: StepWear
 }
 
 struct StepEntry: TimelineEntry {
     var date: Date
     var exercise = Exercise.box
     var place = 0
+    /// What it wears, drawn already.
+    var set: StepSet?
 }
 
 struct StepProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> StepEntry { StepEntry(date: .now) }
-    func snapshot(for choice: ChooseExercise, in context: Context) async -> StepEntry { entry(choice.exercise.made, .now) }
+    func snapshot(for choice: ChooseExercise, in context: Context) async -> StepEntry { entry(choice.exercise.made, .now, await StepSet.made(choice.wear.look, choice.exercise.made, context.displaySize)) }
     func timeline(for choice: ChooseExercise, in context: Context) async -> Timeline<StepEntry> {
         let e = choice.exercise.made, now = Date.now, over = Turn.last(e.rawValue).addingTimeInterval(Turn.rest)
-        return Timeline(entries: [entry(e, now)] + (over > now ? [entry(e, over)] : []), policy: .never)
+        let set = await StepSet.made(choice.wear.look, e, context.displaySize)
+        return Timeline(entries: [entry(e, now, set)] + (over > now ? [entry(e, over, set)] : []), policy: .never)
     }
-    private func entry(_ e: Exercise, _ date: Date) -> StepEntry { StepEntry(date: date, exercise: e, place: Turn.at(e.rawValue, restarts: true, date) % e.steps.count) }
+    private func entry(_ e: Exercise, _ date: Date, _ set: StepSet?) -> StepEntry { StepEntry(date: date, exercise: e, place: Turn.at(e.rawValue, restarts: true, date) % e.steps.count, set: set) }
 }
 
 struct StepWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "step", intent: ChooseExercise.self, provider: StepProvider()) { StepWidgetView(entry: $0) }
             .configurationDisplayName("Exercise")
-            .description("Box breathing or the five senses, a step for each tap.")
+            .description("Box breathing or the five senses, a step for each tap, in the look you choose.")
             .supportedFamilies([.systemSmall])
+            .contentMarginsDisabled()
     }
 }
 
 struct StepWidgetView: View {
+    @Environment(\.widgetContentMargins) private var margins
     var entry: StepEntry
     var body: some View {
         let step = entry.exercise.steps[entry.place]
         Button(intent: TurnOver(entry.exercise.rawValue, of: entry.exercise.steps.count, restarts: true)) {
-            Group { if entry.exercise == .box { box(step) } else { senses(step) } }
+            Group {
+                // a look fills the widget to its edges
+                if let set = entry.set { StepFace(exercise: entry.exercise, place: entry.place, set: set) } else {
+                    Group { if entry.exercise == .box { box(step) } else { senses(step) } }.padding(margins)
+                }
+            }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(.rect)
         }
@@ -178,7 +201,7 @@ struct StepWidgetView: View {
         .foregroundStyle(.primary)
         .accessibilityLabel(entry.exercise == .box ? "\(step.words) for \(step.count)" : "\(step.count) \(step.words)")
         .accessibilityHint("Shows the next step")
-        .containerBackground(Theme.paper, for: .widget)
+        .containerBackground(for: .widget) { if let set = entry.set { Image(uiImage: set.paper).resizable() } else { Theme.paper } }
     }
 
     /// The gem goes along one side with each tap, as long as a widget may move for.

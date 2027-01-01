@@ -151,6 +151,7 @@ private struct Headed: ViewModifier {
         case .ink: EdgeInsets(top: 0, leading: 0, bottom: s * (title ? 0.75 : 0.35), trailing: 0)
         case .glow: EdgeInsets(top: 0, leading: 0, bottom: s * (title ? 0.6 : 0.4), trailing: 0)
         case .pencil: EdgeInsets(top: 0, leading: 0, bottom: s * (title ? 0.7 : 0.1), trailing: 0)
+        case .minarets: EdgeInsets(top: 0, leading: 0, bottom: s * (title ? 1 : 0.35), trailing: 0)
         case .engraved: EdgeInsets(top: title ? s * 0.65 : 0, leading: 0, bottom: title ? s * 0.65 : s * 0.15, trailing: 0)
         }
     }
