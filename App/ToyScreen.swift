@@ -1,4 +1,5 @@
 import AVFoundation
+import PaintByMoonlight
 import SwiftUI
 
 /// What a toy says about itself, and what it is showing now.
@@ -20,7 +21,8 @@ struct ToyWords: Decodable, Equatable {
 }
 
 /// A meditation, and the toy from Terra Forma that goes along with it, drawn by its own code (Toys/): touches, sound, its
-/// rules and where it comes from. The toy can also just be played with.
+/// rules and where it comes from. The toy can also just be played with. Or, in its place, a picture to paint, on Paint by
+/// Moonlight's own canvas (Moonlight/).
 struct ToyScreen: View {
     var meditation: Meditation
     @Environment(\.dismiss) private var dismiss
@@ -36,14 +38,20 @@ struct ToyScreen: View {
         /// Until the first touch, it says what to do.
         var touched = false
         @ObservationIgnored weak var view: ToyUIView?
+        var painting: MoonlightPainting?
+        var broken: Bool { failed || painting?.failed == true }
         func tell(_ what: Any) { view?.tell(what) }
     }
 
     var body: some View {
         ZStack(alignment: .top) {
             Color.black
-            ToyView(toy: toy, play: play).accessibilityLabel(toy.shows)
-            if play.failed { ContentUnavailableView("This couldn't start", systemImage: "exclamationmark.triangle", description: Text("Close it and try again.")).foregroundStyle(.white) }
+            if !toy.isPainting {
+                ToyView(toy: toy, play: play).accessibilityLabel(toy.shows)
+            } else if let p = play.painting {
+                MoonlightCanvas(p, top: 118, bottom: 196).transition(.opacity)
+            }
+            if play.broken { ContentUnavailableView("This couldn't start", systemImage: "exclamationmark.triangle", description: Text("Close it and try again.")).foregroundStyle(.white) }
         }
         .ignoresSafeArea()
         .overlay(alignment: .top) {
@@ -53,33 +61,50 @@ struct ToyScreen: View {
                     Spacer()
                     if guide.state == .leading {
                         Button(guide.paused ? "Go on" : "Pause", systemImage: guide.paused ? "play" : "pause") { guide.paused.toggle() }
-                    } else if guide.state == .free, !play.failed {
+                    } else if guide.state == .free, !play.broken, play.painting?.isStarted != true {
                         Button("Start the meditation", systemImage: "play") { begin() }
                     }
-                    Button("About this", systemImage: "info") { guide.paused = true; play.tell("rules") }
+                    if !toy.isPainting { Button("About this", systemImage: "info") { guide.paused = true; play.tell("rules") } }
                 }
                 .labelStyle(.iconOnly).font(.headline).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
             }
             .padding(.horizontal, 20).padding(.top, 8)
         }
-        .overlay(alignment: .bottom) { if !play.failed { foot.dynamicTypeSize(...DynamicTypeSize.accessibility1).padding(.horizontal, 24).padding(.bottom, 24) } }
+        .overlay(alignment: .bottom) { if !play.broken { foot.dynamicTypeSize(...DynamicTypeSize.accessibility1).padding(.horizontal, 24).padding(.bottom, 24) } }
         .animation(.easeInOut(duration: 0.3), value: play.words?.caption)
         .animation(.easeInOut(duration: 0.6), value: play.touched)
         .animation(.easeInOut(duration: 0.6), value: guide.state)
         .animation(.easeInOut(duration: 0.8), value: guide.place)
+        .animation(.easeInOut(duration: 0.8), value: play.painting?.isComplete)
+        .animation(.easeInOut(duration: 0.8), value: play.painting == nil)
         .environment(\.colorScheme, toy.dark ? .dark : .light)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .sheet(isPresented: Binding { play.words?.sheet != nil } set: { if !$0 { play.tell("close") } }) { if let s = play.words?.sheet { about(s) } }
-        .onChange(of: phase) { if phase == .background { guide.paused = true } }
+        .task { if toy.isPainting, play.painting == nil { await open() } }
+        .onChange(of: phase) { if phase == .background { guide.paused = true; play.painting?.rest() } }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: DispatchQueue.main)) { _ in guide.paused = true }
-        .onDisappear { guide.stop() }
+        .onDisappear { guide.stop(); if let p = play.painting { p.rest(); Player.settle() } }
         #if DEBUG
-        .onAppear { if UserDefaults.standard.string(forKey: "show")?.hasSuffix("guide") == true { Task { try? await Task.sleep(for: .seconds(4)); begin(at: 3) } } }
+        .onAppear { if !toy.isPainting, shown.hasSuffix("guide") { Task { try? await Task.sleep(for: .seconds(4)); begin(at: 3) } } }
         #endif
     }
 
     private func begin(at place: Int = 0) { guide.begin(meditation, at: place, with: play) }
+
+    private func open() async {
+        guard let file = Bundle.main.url(forResource: toy.id, withExtension: "pbnt"), let p = await MoonlightPainting.open(file) else { play.failed = true; return }
+        play.painting = p
+        #if DEBUG
+        try? await Task.sleep(for: .seconds(1))
+        if shown.hasSuffix("guide") { begin(at: 6) }
+        if shown.hasSuffix("free") { p.begin(led: false); guide.state = .free; p.lead(1); p.leadOn() }
+        if shown.hasSuffix("done") { p.finish(); guide.state = .free }
+        #endif
+    }
+    #if DEBUG
+    private var shown: String { UserDefaults.standard.string(forKey: "show") ?? "" }
+    #endif
 
     @ViewBuilder private var foot: some View {
         switch guide.state {
@@ -89,21 +114,27 @@ struct ToyScreen: View {
                 Text(meditation.about).fixedSize(horizontal: false, vertical: true)
                 Text("About \(meditation.minutes) minutes").font(.subheadline).foregroundStyle(.secondary)
                 Button { begin() } label: { MainLabel("Begin") }.mainButton()
-                Button("Just play") { guide.state = .free }.padding(.vertical, 6)
+                Button(toy.isPainting ? "Just paint" : "Just play") { play.painting?.begin(led: false); guide.state = .free }.padding(.vertical, 6)
             }
             .multilineTextAlignment(.center)
             .padding(22)
             .frame(maxWidth: 420)
             .glassEffect(in: .rect(cornerRadius: 30))
+            .disabled(toy.isPainting && play.painting == nil)
         case .leading:
-            if let line = guide.line { said(line.say, large: true).id(guide.place).opacity(guide.paused ? 0.6 : 1) }
+            if let line = guide.line { said(line.say, large: true, in: line.paint?.number).id(guide.place).opacity(guide.paused ? 0.6 : 1) }
         case .free:
-            if let line = play.words?.caption ?? (play.touched ? nil : toy.hint) { said(line, large: false) }
+            if let p = play.painting {
+                if p.isComplete { PaintedFoot { guide.state = .ready; p.begin(led: false) } } else { PaintRow(painting: p, hint: toy.hint) }
+            } else if let line = play.words?.caption ?? (play.touched ? nil : toy.hint) { said(line, large: false) }
         }
     }
 
-    private func said(_ line: String, large: Bool) -> some View {
-        Text(line).font(large ? .display(.title3, weight: .medium) : .callout).multilineTextAlignment(.center)
+    private func said(_ line: String, large: Bool, in number: Int? = nil) -> some View {
+        VStack(spacing: 10) {
+            if let number, let p = play.painting?.paints.first(where: { $0.id == number }) { PaintDot(paint: p, wide: 34).accessibilityHidden(true) }
+            Text(line).font(large ? .display(.title3, weight: .medium) : .callout).multilineTextAlignment(.center)
+        }
             .padding(.horizontal, large ? 22 : 16).padding(.vertical, large ? 16 : 10)
             .glassEffect(in: .rect(cornerRadius: large ? 26 : 20))
             .transition(.opacity)
@@ -141,6 +172,62 @@ struct ToyScreen: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// A paint, with its number on it as on the page.
+private struct PaintDot: View {
+    var paint: MoonlightPainting.Paint
+    var wide: CGFloat
+    var body: some View {
+        Circle().fill(paint.color).frame(width: wide, height: wide)
+            .overlay { Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1) }
+            .overlay { Text("\(paint.id)").font(.system(size: wide * 0.42, weight: .semibold, design: .rounded)).foregroundStyle(paint.dark ? .white : .black) }
+    }
+}
+
+/// The paints with something left to fill. The one in hand says its name.
+private struct PaintRow: View {
+    var painting: MoonlightPainting
+    var hint: String
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(painting.isStarted ? painting.paints.first { $0.id == painting.number }?.name ?? " " : hint).font(.callout).contentTransition(.opacity)
+            ScrollViewReader { all in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        ForEach(painting.paints.filter { painting.left($0.id) > 0 }) { p in
+                            let held = p.id == painting.number
+                            Button { painting.choose(p.id) } label: {
+                                PaintDot(paint: p, wide: 42).padding(4).overlay { if held { Circle().strokeBorder(.white, lineWidth: 2.5) } }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(p.id), \(p.name)").accessibilityValue("\(painting.left(p.id)) left").accessibilityAddTraits(held ? .isSelected : [])
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                }
+                .scrollIndicators(.hidden)
+                .onChange(of: painting.number) { withAnimation { all.scrollTo(painting.number, anchor: .center) } }
+            }
+        }
+        .padding(.vertical, 12)
+        .glassEffect(in: .rect(cornerRadius: 28))
+        .clipShape(.rect(cornerRadius: 28))
+        .animation(.easeInOut(duration: 0.3), value: painting.number)
+    }
+}
+
+/// Under a finished painting: once more, and, small, where the painting is from.
+private struct PaintedFoot: View {
+    var again: () -> Void
+    private static let app = URL(string: "https://apps.apple.com/us/app/paint-by-moonlight/id6823199793")!
+    var body: some View {
+        VStack(spacing: 12) {
+            Button("Start over", action: again).buttonStyle(.glass).controlSize(.large)
+            Link("Painted with Paint by Moonlight", destination: Self.app).font(.footnote).foregroundStyle(.white.opacity(0.75)).padding(.vertical, 8)
+                .accessibilityHint("Opens the App Store")
+        }
     }
 }
 
@@ -368,7 +455,7 @@ final class Player {
     /// What is playing. Sound that keeps on with the screen locked wins while there is any; the last one out lets other
     /// apps' sound back.
     private static var live: [AVAudioSession.Category] = []
-    private static func settle() {
+    static func settle() {
         let s = AVAudioSession.sharedInstance()
         if live.isEmpty { try? s.setActive(false, options: .notifyOthersOnDeactivation) } else if live.contains(.playback) { try? s.setCategory(.playback) } else { try? s.setCategory(.ambient, options: .mixWithOthers) }
     }

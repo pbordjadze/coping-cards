@@ -6,7 +6,7 @@ extension Meditation {
         .compactMap { try? JSONDecoder().decode(Meditation.self, from: Data(contentsOf: $0)) }.sorted { $0.order < $1.order }
 }
 
-/// Leads a meditation a line at a time: shows it, lets its hand move the toy, and leaves the quiet after it.
+/// Leads a meditation a line at a time: shows it, lets its hand move the toy or fill the painting, and leaves the quiet after it.
 @MainActor @Observable final class Guide {
     enum State { case ready, leading, free }
     var state = State.ready
@@ -22,12 +22,14 @@ extension Meditation {
         self.play = play
         paused = false
         state = .leading
+        play.painting?.begin(led: true)
         UIApplication.shared.isIdleTimerDisabled = true
         task = Task { [weak self] in
             for i in m.lines.indices.dropFirst(first) {
                 guard await self?.lead(m.lines[i], i) == true else { return }
             }
             self?.stop()
+            self?.play?.painting?.finish()
             self?.state = .free
         }
     }
@@ -45,6 +47,8 @@ extension Meditation {
             AccessibilityNotification.Announcement(words).post()
         }
         if let h = l.hand { play?.view?.guide(h) }
+        if let p = l.paint { play?.painting?.lead(p.number) }
+        var moments = l.paint?.moments ?? []
         let clock = ContinuousClock()
         var last = clock.now, t = 0.0
         while true {
@@ -54,6 +58,7 @@ extension Meditation {
             last = now
             if paused { continue }
             t += d
+            while let m = moments.first, t >= m { moments.removeFirst(); play?.painting?.leadOn() }
             if t >= l.about { return true }
         }
     }

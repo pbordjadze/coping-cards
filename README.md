@@ -69,6 +69,11 @@ online for its QR code.
   with a toy that is already in, that is all. A new toy also takes its crate in `Toys/Cargo.toml`, its line in `open` in
   `Toys/src/lib.rs`, and a picture in the assets; if its `manifest.json` borrows data (the globe's), copy that into the
   app too. None of it uses the library or the editor, so it could live in an app of its own. To put it in a ready-made pack, name it in `Starter` (`App/Tool.swift`). `tools/meditations/check.sh` checks it all, without a Mac.
+- `Moonlight/`: a meditation can be painted instead (`lake.json`): its toy says `"painting": true`, and its lines name the
+  number to fill and how many shapes a breath. The canvas, its bells and its rules are Paint by Moonlight's own code,
+  unchanged, fetched at one commit by `ci/moonlight.sh` (run it before `xcodegen generate`) and built as a framework;
+  `Painting.swift` is all this app sees of it, and `Seams.swift` answers what that code asks of its app. The picture is drawn
+  in code: `tools/moonlight/lake.py`, and `make.sh` turns it into the painting.
 - `App/Online.swift` puts cards at cards.beauregardhotel.org; the first ones stay at paulbordjadze.com/cards, where their
   printed codes point. `App/CodeView.swift` reads a printed QR code from either and brings its card in.
 - `project.yml` makes the Xcode project: `xcodegen generate`, then open `CopingCards.xcodeproj`.

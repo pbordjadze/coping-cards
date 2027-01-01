@@ -1,4 +1,5 @@
 @testable import CopingCards
+import PaintByMoonlight
 import CardKit
 import PDFKit
 import SwiftUI
@@ -139,13 +140,13 @@ final class CardTests: XCTestCase {
 
     /// The files are in the app, and every pack's tools are found by name.
     func testMeditationsAreInTheApp() {
-        XCTAssertTrue(Set(CopingCards.Meditation.all.map(\.id)).isSuperset(of: ["bay", "minarets"]))
-        XCTAssertEqual(CopingCards.Starter.all.map(\.tools.count), [4, 4, 2, 2, 0, 0], "a pack names a tool that isn't there")
+        XCTAssertTrue(Set(CopingCards.Meditation.all.map(\.id)).isSuperset(of: ["bay", "minarets", "lake"]))
+        XCTAssertEqual(CopingCards.Starter.all.map(\.tools.count), [4, 4, 3, 2, 0, 0], "a pack names a tool that isn't there")
     }
 
     /// The guide's hand really moves each toy: the water lights up, and the tower leaves its place.
     @MainActor func testTheGuideMovesTheToys() async throws {
-        for m in CopingCards.Meditation.all {
+        for m in CopingCards.Meditation.all where !m.toy.isPainting {
             let play = CopingCards.ToyScreen.Play(), guide = CopingCards.Guide(), view = CopingCards.ToyUIView(m.toy, play)
             let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), window = UIWindow(windowScene: scene)
             window.rootViewController = UIViewController()
@@ -165,6 +166,31 @@ final class CardTests: XCTestCase {
             let told = "\(view.frames - frames) frames in 4 s, stood still \(view.stood) s at most, \(view.touches) touches"
             if let out = ProcessInfo.processInfo.environment["OUT"] { try told.write(toFile: out + "/toy-\(m.id).txt", atomically: true, encoding: .utf8) }
             XCTAssertGreaterThan(view.touches, 1, "the hand never touched \(m.id)")
+        }
+    }
+
+    /// A painting opens on Paint by Moonlight's canvas, the guide fills it a breath at a time, in time to finish every
+    /// number, and the person can paint too.
+    @MainActor func testTheGuidePaints() async throws {
+        for m in CopingCards.Meditation.all where m.toy.isPainting {
+            let file = try XCTUnwrap(Bundle.main.url(forResource: m.toy.id, withExtension: "pbnt")), opened = await MoonlightPainting.open(file), painting = try XCTUnwrap(opened)
+            var left = Dictionary(uniqueKeysWithValues: painting.paints.map { ($0.id, painting.left($0.id)) })
+            for p in m.lines.compactMap(\.paint) { left[p.number, default: 0] -= p.each * p.breaths }
+            XCTAssertEqual(left.filter { $0.value > 0 }, [:], "the guide runs out of breaths before these numbers are full")
+            let play = CopingCards.ToyScreen.Play(), guide = CopingCards.Guide()
+            play.painting = painting
+            let first = try XCTUnwrap(m.lines.firstIndex { $0.paint != nil }), paint = try XCTUnwrap(m.lines[first].paint), whole = painting.left(paint.number)
+            guide.begin(m, at: first, with: play)
+            try await Task.sleep(for: .seconds(paint.after + 1.5))
+            XCTAssertEqual(painting.number, paint.number)
+            XCTAssertLessThan(painting.left(paint.number), whole)
+            XCTAssertFalse(painting.isComplete)
+            guide.stop()
+            painting.finish()
+            XCTAssertTrue(painting.isComplete)
+            painting.begin(led: false)
+            XCTAssertFalse(painting.isStarted)
+            XCTAssertEqual(painting.number, 1)
         }
     }
 

@@ -6,3 +6,5 @@ out/
 __pycache__/
 Toys/lib/
 Toys/target/
+Moonlight/Canvas/
+Moonlight/PaintCore/Sources/

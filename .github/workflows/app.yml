@@ -49,11 +49,12 @@ jobs:
     needs: [where, toys]
     if: github.event_name == 'push' && needs.where.outputs.mac != ''
     runs-on: ${{ needs.where.outputs.mac }}
-    timeout-minutes: 50
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v6
         with: { name: toys, path: Toys/lib }
+      - run: ci/moonlight.sh
       - run: brew install --quiet xcodegen && xcodegen generate
       - name: Test, and picture each screen
         env: { TEST_RUNNER_OUT: '${{ github.workspace }}/out' }
@@ -76,6 +77,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v6
         with: { name: toys, path: Toys/lib }
+      - run: ci/moonlight.sh
       - run: command -v xcodegen || brew install --quiet xcodegen; xcodegen generate
       - name: Identifiers
         run: |
@@ -87,8 +89,9 @@ jobs:
           xcodebuild archive -project CopingCards.xcodeproj -scheme CopingCards -destination 'generic/platform=iOS' \
             -archivePath build/CopingCards.xcarchive CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
             DEVELOPMENT_TEAM="$TEAM" CODE_SIGNING_ALLOWED=NO -quiet
-          # The export signs with what each bundle's own signature asks for. The extension first.
+          # The export signs with what each bundle's own signature asks for. What is inside it first.
           APP=build/CopingCards.xcarchive/Products/Applications/CopingCards.app
+          codesign --force --sign - "$APP/Frameworks/PaintByMoonlight.framework"
           codesign --force --sign - --entitlements Generated/Widgets.entitlements "$APP/PlugIns/CardWidgets.appex"
           codesign --force --sign - --entitlements Generated/App.entitlements "$APP"
       - name: Sign

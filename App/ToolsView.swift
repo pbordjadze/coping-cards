@@ -27,7 +27,7 @@ struct ToolsView: View {
         #if DEBUG
         .onChange(of: library.filled, initial: true) { if library.filled, let e = UserDefaults.standard.string(forKey: "show").flatMap(Tool.named), e.meditation == nil { path = [e] } }
         .fullScreenCover(item: $shown) { ToyScreen(meditation: $0) }
-        .onAppear { shown = UserDefaults.standard.string(forKey: "show").flatMap { Tool.named($0.replacingOccurrences(of: "guide", with: "")) }?.meditation }
+        .onAppear { shown = UserDefaults.standard.string(forKey: "show").flatMap { Tool.named($0.replacing(#/(guide|free|done)$/#, with: "")) }?.meditation }
         #endif
     }
 

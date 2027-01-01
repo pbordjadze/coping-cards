@@ -10,6 +10,7 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
 packages:
   CardKit: { path: CardKit }
+  PaintCore: { path: Moonlight/PaintCore }
 targets:
   CopingCards:
     type: application
@@ -17,6 +18,7 @@ targets:
     sources: [App, Shared]
     dependencies:
       - target: CardWidgets
+      - target: PaintByMoonlight
       - package: CardKit
     settings:
       base:
@@ -62,6 +64,24 @@ targets:
       path: Generated/App.entitlements
       properties: &group
         com.apple.security.application-groups: [group.com.pbordjadze.copingcards]
+  # Paint by Moonlight's own canvas, for meditations that are painted. A module of its own, built as its own app builds
+  # it: its names are also this app's. ci/moonlight.sh fetches it.
+  PaintByMoonlight:
+    type: framework
+    platform: iOS
+    sources: [Moonlight/Canvas, Moonlight/Painting.swift, Moonlight/Seams.swift]
+    dependencies:
+      - package: PaintCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pbordjadze.copingcards.painting
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "6.0"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: YES
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
   CardWidgets:
     type: app-extension
     platform: iOS
@@ -103,6 +123,8 @@ targets:
       - App/AffirmationFace.swift
     dependencies:
       - target: CopingCards
+      - target: PaintByMoonlight
+        embed: false
       - package: CardKit
     settings:
       base:

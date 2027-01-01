@@ -1,7 +1,7 @@
 import Foundation
 
-/// A guided meditation that leads, with a toy from Terra Forma that goes along with it. Each is one file in
-/// App/Meditations/, so a new one needs no code here: README, "Adding a meditation".
+/// A guided meditation that leads, with a toy from Terra Forma that goes along with it, or a painting from Paint by
+/// Moonlight. Each is one file in App/Meditations/, so a new one needs no code here: README, "Adding a meditation".
 struct Meditation: Decodable, Identifiable, Hashable {
     /// Its file's name.
     var id: String
@@ -16,7 +16,8 @@ struct Meditation: Decodable, Identifiable, Hashable {
     var lines: [Line]
 
     struct Toy: Decodable, Hashable {
-        /// Its name in Toys/src/lib.rs, and its picture's in the assets. Several meditations can share a toy.
+        /// Its name in Toys/src/lib.rs, and its picture's in the assets. Several meditations can share a toy. A painting's
+        /// is its file's, in App/Meditations/ too.
         var id: String
         var name: String
         /// What to do with it, when it is played with freely.
@@ -25,6 +26,9 @@ struct Meditation: Decodable, Identifiable, Hashable {
         var shows: String
         /// White controls over it, and its own night.
         var dark: Bool
+        /// Not a toy but a picture to paint by number (Moonlight/).
+        var painting: Bool?
+        var isPainting: Bool { painting == true }
     }
 
     /// Words shown, and the quiet after them.
@@ -35,20 +39,38 @@ struct Meditation: Decodable, Identifiable, Hashable {
         /// Or how long the line lasts in all, where it keeps time with the toy.
         var lasts: Double?
         var hand: Hand?
+        var paint: Paint?
 
-        private enum Keys: CodingKey { case say, rest, lasts, hand }
+        private enum Keys: CodingKey { case say, rest, lasts, hand, paint }
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: Keys.self)
             say = try c.decode(String.self, forKey: .say)
             rest = try c.decodeIfPresent(Double.self, forKey: .rest) ?? 0
             lasts = try c.decodeIfPresent(Double.self, forKey: .lasts)
             hand = try c.decodeIfPresent(Hand.self, forKey: .hand)
+            paint = try c.decodeIfPresent(Paint.self, forKey: .paint)
         }
 
         /// About how long it takes to read.
         var reading: Double { 0.8 + Double(say.split(separator: " ").count) * 0.46 }
         /// About how long it is on the screen.
         var about: Double { max(reading + rest, lasts ?? 0) }
+    }
+
+    /// The number the guide takes up as the line begins. What is left of the one before fills then. With each breath out it
+    /// fills a few shapes of its own, one after another, unless the person is painting.
+    struct Paint: Decodable, Hashable {
+        var number: Int
+        /// Shapes a breath.
+        var each: Int
+        /// Seconds into the line before the first breath out, and from one to the next.
+        var after: Double
+        var every: Double
+        /// Breaths out in the line.
+        var breaths: Int
+
+        /// When each shape starts to fill.
+        var moments: [Double] { (0..<breaths).flatMap { b in (0..<each).map { after + Double(b) * every + Double($0) * 0.8 } } }
     }
 
     /// What the guide's own unseen finger does to the toy, as the line begins: the same few moves suit any toy.
