@@ -80,7 +80,8 @@ extension Press {
         for wide: CGFloat in [390, 420, 450, 480] where tall(wide) <= wide / 0.6 { return face(wide, wide / 0.6, upright: true, fits: true) }
         for wide: CGFloat in [800, 950, 1100, 1300, 1600] where tall(wide) <= wide / 0.6 { return face(wide, wide / 0.6, upright: true, fits: false) }
         // a great deal: all of it, on a card as large as it takes
-        let high = max(tall(1600), 1600 / 0.6)
+        // (its art is as wide as the card, which was measured at 1600)
+        let art = look.map { $0.height(0.24) } ?? 0, high = max((tall(1600) - art * 1600) / (1 - 0.6 * art), 1600 / 0.6)
         return face(high * 0.6, high, upright: true, fits: false, inside: 1600)
     }
 }
