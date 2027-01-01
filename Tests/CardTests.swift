@@ -355,6 +355,10 @@ final class CardTests: XCTestCase {
         let h = try JSONDecoder().decode(CopingCards.Handout.self, from: Data(old.utf8))
         XCTAssertEqual(h.text, "Plain")
         XCTAssertEqual(h.blocks.first?.text, "Hi")
+        XCTAssertEqual(h.tape, .waves)
+        // and one from a newer build than this
+        let newer = old.replacingOccurrences(of: "waves", with: "comets")
+        XCTAssertEqual(try JSONDecoder().decode(CopingCards.Handout.self, from: Data(newer.utf8)).tape, .moonlight)
     }
 
     @MainActor func testAvenirComesInItsWeights() throws {

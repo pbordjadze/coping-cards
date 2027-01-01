@@ -45,6 +45,8 @@ enum Crescent {
 /// The lit part of a moon, from new (0) to full (1), growing from the right as it does in the north.
 struct MoonPhase: Shape {
     var full: Double
+    /// Past full the light leaves from the right. It turns at once, and never through a sliver, as a mirrored view would.
+    var waning = false
     var animatableData: Double { get { full } set { full = newValue } }
 
     func path(in rect: CGRect) -> Path {
@@ -52,7 +54,7 @@ struct MoonPhase: Shape {
         guard f > 0.001, r > 0 else { return Path() }
         // the edge of the light is half an ellipse, bulging toward the lit side before the half moon and away from it after
         let k = 0.55228475 * r, x = r * (1 - 2 * f)
-        return Path { p in
+        let waxing = Path { p in
             p.move(to: CGPoint(x: c.x, y: c.y - r))
             p.addCurve(to: CGPoint(x: c.x + r, y: c.y), control1: CGPoint(x: c.x + k, y: c.y - r), control2: CGPoint(x: c.x + r, y: c.y - k))
             p.addCurve(to: CGPoint(x: c.x, y: c.y + r), control1: CGPoint(x: c.x + r, y: c.y + k), control2: CGPoint(x: c.x + k, y: c.y + r))
@@ -60,6 +62,7 @@ struct MoonPhase: Shape {
             p.addCurve(to: CGPoint(x: c.x, y: c.y - r), control1: CGPoint(x: c.x + x, y: c.y - k), control2: CGPoint(x: c.x + x * 0.55228475, y: c.y - r))
             p.closeSubpath()
         }
+        return waning ? waxing.applying(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 2 * c.x, ty: 0)) : waxing
     }
 }
 
@@ -71,7 +74,7 @@ struct Moon: View {
     var body: some View {
         ZStack {
             Circle().fill(Theme.midnight)
-            MoonPhase(full: full).fill(LinearGradient(colors: [Theme.goldLight, Theme.gold], startPoint: .topLeading, endPoint: .bottomTrailing)).padding(1.5).scaleEffect(x: waning ? -1 : 1)
+            MoonPhase(full: full, waning: waning).fill(LinearGradient(colors: [Theme.goldLight, Theme.gold], startPoint: .topLeading, endPoint: .bottomTrailing)).padding(1.5)
             Circle().strokeBorder(Theme.gold.opacity(0.55), lineWidth: 1)
         }
         .accessibilityHidden(true)
@@ -83,7 +86,7 @@ struct Star: View {
     var lit = true
     var body: some View {
         Group {
-            if lit { Sparkle().fill(Theme.gold) } else { Sparkle().stroke(Theme.outline, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round)) }
+            if lit { Sparkle().fill(Theme.gold).stroke(Theme.goldEdge, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round)) } else { Sparkle().stroke(Theme.outline, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round)) }
         }
         .accessibilityHidden(true)
     }

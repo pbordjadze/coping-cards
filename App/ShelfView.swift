@@ -140,7 +140,7 @@ struct ShelfView: View {
     }
 
     private func lone(_ title: String, _ words: String, _ button: String, _ tap: @escaping () -> Void) -> some View {
-        Nothing(title: title, words: words, button: button, tap: tap).containerRelativeFrame(.vertical) { h, _ in h * 0.7 }
+        Nothing(title: title, words: words, button: button, tap: tap).fixedSize(horizontal: false, vertical: true).padding(.top, 50)
     }
 
     /// The favorites first, then everything else; nothing is shown twice.

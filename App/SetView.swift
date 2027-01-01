@@ -114,10 +114,12 @@ struct Nothing: View {
     var words: String
     var button: String
     var tap: () -> Void
+    @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         ContentUnavailableView {
             VStack(spacing: 30) {
-                NightCard().frame(width: 220)
+                // large words need the room more
+                if !type.isAccessibilitySize { NightCard().frame(width: 190) }
                 Text(title).font(.display(.title2))
             }
         } description: { Text(words) } actions: {
@@ -154,7 +156,7 @@ struct PickView: View {
 
     private func pick(_ p: Client.Page, @ViewBuilder _ tile: () -> some View) -> some View {
         Button { tap(p) } label: {
-            tile().overlay(alignment: .topTrailing) { if taken.contains(p) { Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(.white, Theme.signature).shadow(radius: 2).padding(10) } }
+            tile().overlay(alignment: .topTrailing) { if taken.contains(p) { Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(.white, Theme.signature).shadow(radius: 2).padding(10).accessibilityHidden(true) } }
         }
         .buttonStyle(Pressable())
         .accessibilityAddTraits(taken.contains(p) ? .isSelected : [])

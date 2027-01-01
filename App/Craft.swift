@@ -19,6 +19,8 @@ enum Craft {
 struct Tape: View {
     enum Pattern: String, Codable, CaseIterable {
         case waves, lattice, suns, moonlight
+        /// A tape from a newer app than this is shown as the usual one, and its page still opens.
+        init(from decoder: Decoder) throws { self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .moonlight }
         /// The colour of words beside it.
         var ink: Color { switch self { case .waves: Craft.blue; case .lattice: Craft.berry; case .suns: Craft.teal; case .moonlight: Craft.plum } }
         var name: String { switch self { case .waves: "Blue tape"; case .lattice: "Berry tape"; case .suns: "Green tape"; case .moonlight: "Moonlit tape" } }

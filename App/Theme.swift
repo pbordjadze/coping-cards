@@ -14,6 +14,8 @@ enum Theme {
     static let signature = adaptive(0x7B3F7E, 0x7B3F7E)
     /// The only colours of the moon and the stars.
     static let gold = adaptive(0xC9A24A, 0xC9A24A), goldLight = adaptive(0xEDD089, 0xEDD089)
+    /// Around a star that says something: gold alone is faint on day's paper.
+    static let goldEdge = adaptive(0x8C6B22, 0xC9A24A)
     /// The sky behind them.
     static let midnight = adaptive(0x2F3F70, 0x2F3F70)
     /// Lines drawn and not yet painted.

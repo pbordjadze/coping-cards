@@ -217,7 +217,7 @@ struct StepWidgetView: View {
             .id(entry.place)
             .transition(.opacity)
             GeometryReader { g in
-                Moon(full: [0.25, 1, 0.6, 0.08][entry.place % 4], waning: entry.place == 2).frame(width: 26, height: 26).position(BreathBox.corner(entry.place, in: g.size, inset: 5))
+                Moon(full: [0.25, 1, 0.6, 0.08][entry.place % 4], waning: entry.place >= 2).frame(width: 26, height: 26).position(BreathBox.corner(entry.place, in: g.size, inset: 5))
                     .animation(.easeInOut(duration: 2), value: entry.place)
             }
         }
