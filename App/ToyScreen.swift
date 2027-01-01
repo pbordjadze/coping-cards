@@ -234,7 +234,7 @@ final class ToyUIView: UIView {
     @objc private func tick(_ l: CADisplayLink) {
         guard let shell else { return }
         #if DEBUG
-        count()
+        ticked()
         #endif
         if waiting == nil, fingers.isEmpty { lead(shell, l.targetTimestamp) }
         toy_frame(shell, l.targetTimestamp)
@@ -304,7 +304,7 @@ final class ToyUIView: UIView {
     /// How many of the guide's touches the toy has had.
     private(set) var touches = 0
     private var before = 0.0
-    private func count() { let now = CACurrentMediaTime(); if frames > 0 { stood = max(stood, now - before) }; before = now; frames += 1 }
+    private func ticked() { let now = CACurrentMediaTime(); if frames > 0 { stood = max(stood, now - before) }; before = now; frames += 1 }
     #endif
 
     /// Something done in the controls, as the toy's library reads it.
