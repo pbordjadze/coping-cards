@@ -149,7 +149,7 @@ final class CardTests: XCTestCase {
                 try await Task.sleep(for: .seconds(1))
                 try write(view.picture().map { UIImage(cgImage: $0) }, "toy-\(m.id)-led-\(i)")
             }
-let told = "\(view.frames - frames) frames in 4 s, stood still \(view.stood) s at most, \(view.touches) touches"
+            let told = "\(view.frames - frames) frames in 4 s, stood still \(view.stood) s at most, \(view.touches) touches"
             if let out = ProcessInfo.processInfo.environment["OUT"] { try told.write(toFile: out + "/toy-\(m.id).txt", atomically: true, encoding: .utf8) }
             XCTAssertGreaterThan(view.touches, 1, "the hand never touched \(m.id)")
         }
