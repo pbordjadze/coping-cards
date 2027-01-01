@@ -401,9 +401,16 @@ public enum Lift {
     private static func lettering(_ card: Pixels, _ thin: Mask, _ beside: Mask, _ u: Double) -> [Piece] {
         // a scrap left along something that was cut out is its edge, not a pen stroke
         var strokes = thin.parts(least: whole(10 * u * u)).filter { p in p.size > 40 * u || !p.px.contains { beside.on[$0] } }
-        let big = strokes.filter { $0.size > 26 * u }
-        // a dot belongs to the letter it is beside; a speck with nothing near it is dirt
-        strokes = strokes.filter { s in s.size > 26 * u || (s.px.count > whole(24 * u * u) && big.contains { $0.box.gap(s.box) < 22 * u }) }
+        // a dot belongs to the letter it is beside, and a small letter to the word it is in; a speck with nothing near it is dirt
+        var near = strokes.filter { $0.size > 26 * u }, small = strokes.filter { $0.size <= 26 * u && $0.px.count > whole(24 * u * u) }
+        strokes = near
+        while !near.isEmpty {
+            let found = small.filter { s in near.contains { $0.box.gap(s.box) < 22 * u } }, ids = Set(found.map { $0.px[0] })
+            strokes += found
+            small.removeAll { ids.contains($0.px[0]) }
+            // only letters carry on a word; a dot doesn't lead to the next dot
+            near = found.filter { $0.size > 15 * u }
+        }
         var lines: [(box: Box, parts: [Part])] = []
         for s in strokes.sorted(by: { $0.size > $1.size }) {
             // the line whose height it shares most
