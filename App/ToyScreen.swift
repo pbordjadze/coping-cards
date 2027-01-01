@@ -52,7 +52,6 @@ struct ToyScreen: View {
                     Button("Close", systemImage: "xmark") { dismiss() }
                     Spacer()
                     if guide.state == .leading {
-                        Button(guide.aloud ? "Voice off" : "Voice on", systemImage: guide.aloud ? "speaker.wave.2" : "speaker.slash") { guide.aloud.toggle() }
                         Button(guide.paused ? "Go on" : "Pause", systemImage: guide.paused ? "play" : "pause") { guide.paused.toggle() }
                     } else if guide.state == .free, !play.failed {
                         Button("Start the meditation", systemImage: "play") { begin() }
@@ -74,7 +73,6 @@ struct ToyScreen: View {
         .sheet(isPresented: Binding { play.words?.sheet != nil } set: { if !$0 { play.tell("close") } }) { if let s = play.words?.sheet { about(s) } }
         .onChange(of: phase) { if phase == .background { guide.paused = true } }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: DispatchQueue.main)) { _ in guide.paused = true }
-        .task { await Task.detached { _ = Guide.voice }.value }
         .onDisappear { guide.stop() }
         #if DEBUG
         .onAppear { if UserDefaults.standard.string(forKey: "show")?.hasSuffix("guide") == true { Task { try? await Task.sleep(for: .seconds(4)); begin(at: 3) } } }
@@ -174,8 +172,6 @@ final class ToyUIView: UIView {
     private var waiting: Double?
     private var left = 0.0
     private static let guide: UInt64 = 1 << 40
-    /// How loud the toy is, beside a voice.
-    var quiet = false { didSet { voice?.level = quiet ? 0.35 : 1 } }
     private let feels: [String: UIImpactFeedbackGenerator] = ["tick": .init(style: .light), "soft": .init(style: .soft), "firm": .init(style: .medium), "thud": .init(style: .heavy)]
     private var metal: CAMetalLayer { layer as! CAMetalLayer }
 
@@ -314,7 +310,7 @@ final class ToyUIView: UIView {
     }
 
     @objc private func away() { link?.isPaused = true; if let shell { toy_pause(shell) }; voice?.stop() }
-    @objc private func back() { link?.isPaused = false; voice?.level = quiet ? 0.35 : 1; voice?.start() }
+    @objc private func back() { link?.isPaused = false; voice?.start() }
     @objc private func stiller() { if let shell { toy_set_reduce_motion(shell, UIAccessibility.isReduceMotionEnabled) } }
 
     private func send(_ touches: Set<UITouch>, _ phase: UInt32) {
@@ -342,36 +338,28 @@ final class ToyUIView: UIView {
 private final class ToyVoice {
     private let synth: OpaquePointer
     private var player: Player?
-    /// Read where the sound is made, so it lives outside this object.
-    private let loud = UnsafeMutablePointer<Float>.allocate(capacity: 1)
-    var level: Float { get { loud.pointee } set { loud.pointee = newValue } }
 
     init(_ synth: OpaquePointer) {
-        loud.initialize(to: 1)
         self.synth = synth
         start()
     }
 
     func start() {
         guard player == nil else { return }
-        let synth = synth, loud = loud, most = 4096, room = UnsafeMutablePointer<Float>.allocate(capacity: 2 * most), now = UnsafeMutablePointer<Float>.allocate(capacity: 1)
-        now.initialize(to: loud.pointee)
-        player = Player(.ambient, free: { room.deallocate(); now.deallocate() }) { out, n, rate in
+        let synth = synth, most = 4096, room = UnsafeMutablePointer<Float>.allocate(capacity: 2 * most)
+        player = Player(.ambient, free: { room.deallocate() }) { out, n, rate in
             var done = 0
-            // eased, so that it never clicks
-            let from = now.pointee, step = (loud.pointee - from) * min(1, Float(n) / Float(rate) * 3) / Float(max(1, n))
-            now.pointee = from + step * Float(n)
             while done < n {
                 let some = min(most, n - done)
                 toy_audio(synth, room, UInt32(some), 2, rate)
-                for i in 0..<some { let k = from + step * Float(done + i); out.0[done + i] = room[2 * i] * k; out.1[done + i] = room[2 * i + 1] * k }
+                for i in 0..<some { out.0[done + i] = room[2 * i]; out.1[done + i] = room[2 * i + 1] }
                 done += some
             }
         }
     }
 
     func stop() { player?.stop(); player = nil }
-    func end() { stop(); toy_synth_free(synth); loud.deallocate() }
+    func end() { stop(); toy_synth_free(synth) }
 }
 
 /// Plays samples as they are made, and starts again when a call, or a change of headphones, has stopped it.
@@ -384,8 +372,6 @@ final class Player {
         let s = AVAudioSession.sharedInstance()
         if live.isEmpty { try? s.setActive(false, options: .notifyOthersOnDeactivation) } else if live.contains(.playback) { try? s.setCategory(.playback) } else { try? s.setCategory(.ambient, options: .mixWithOthers) }
     }
-    /// Someone is speaking, so the silent switch doesn't silence it.
-    static var speaks = false { didSet { if speaks != oldValue { if speaks { live.append(.playback) } else if let i = live.firstIndex(of: .playback) { live.remove(at: i) }; settle() } } }
     private let category: AVAudioSession.Category
     private let make: Make
     private let free: () -> Void

@@ -3,7 +3,7 @@ import SwiftUI
 /// Something to do in the moment, with the phone in hand.
 enum Tool: Hashable, Identifiable {
     case box, senses, affirmations, sounds
-    /// Led by a voice, with a toy that goes along.
+    /// Led by words on the screen, with a toy that goes along.
     case guided(Meditation)
 
     static let plain: [Tool] = [.box, .senses, .affirmations, .sounds]
