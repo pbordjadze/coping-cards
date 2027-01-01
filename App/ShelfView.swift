@@ -99,21 +99,10 @@ struct ShelfView: View {
             VStack(alignment: .leading, spacing: 32) {
                 chips
                 if only == .all, search.isEmpty, !library.favorites.isEmpty { FavoritesRow { path.append($0) }.padding(.horizontal, -20) }
-                section(.cards, cards.map(\.id), none: "Scan a card, or start one from a template.") { id in
-                    if let card = library[id] { tile(library.page(id)) { CardTile(card: card) } }
-                }
-                section(.handouts, handouts.map(\.id), none: "Worksheets, check-ins and pages to read go here.") { id in
-                    if let h = library.handout(id) { tile(.handout(id)) { HandoutTile(handout: h) } }
-                }
-                // the app's own pack comes first, and an id of its own keeps it there
-                section(.packs, (match(Template.pack) ? [CardSet.favorites] : []) + packs.map(\.id), none: "") { id in
-                    if let p = library.pack(id) { link(.pack(id)) { Tile(title: p.name, note: p.by) { Fan(sheets: library.sheets(p.pages), scale: 1.9) } } } else {
-                        link(.templates) { Tile(title: Template.pack, note: "\(Template.pages.count) to start from") { Fan(sheets: Template.pages.map(Fan.Sheet.handout), scale: 1.9) } }
-                    }
-                }
-                section(.clients, clients.map(\.id), none: "A set of cards and handouts for each client, kept on this iPhone.") { id in
-                    if let c = library.client(id) { link(.client(id)) { Tile(title: c.name, note: c.pages.count == 1 ? "1 thing" : "\(c.pages.count) things") { Fan(sheets: library.sheets(c.pages), scale: 1.9) } } }
-                }
+                cardShelf
+                handoutShelf
+                packShelf
+                clientShelf
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 40)
@@ -124,6 +113,38 @@ struct ShelfView: View {
         .animation(.snappy, value: library.handouts.map(\.id))
         .animation(.snappy, value: library.favorites)
         .animation(.snappy, value: only)
+    }
+
+    private var cardShelf: some View {
+        section(.cards, cards.map(\.id), none: "Scan a card, or start one from a template.") { id in
+            if let card = library[id] { tile(library.page(id)) { CardTile(card: card) } }
+        }
+    }
+
+    private var handoutShelf: some View {
+        section(.handouts, handouts.map(\.id), none: "Worksheets, check-ins and pages to read go here.") { id in
+            if let h = library.handout(id) { tile(.handout(id)) { HandoutTile(handout: h) } }
+        }
+    }
+
+    private var packShelf: some View {
+        // the app's own pack comes first, under an id that is no pack's
+        let own: [UUID] = match(Template.pack) ? [CardSet.favorites] : [], ids: [UUID] = own + packs.map(\.id)
+        return section(.packs, ids, none: "") { id in
+            if let p = library.pack(id) { packTile(.pack(id), p.name, p.by, library.sheets(p.pages)) } else {
+                packTile(.templates, Template.pack, "\(Template.pages.count) to start from", Template.pages.map(Fan.Sheet.handout))
+            }
+        }
+    }
+
+    private var clientShelf: some View {
+        section(.clients, clients.map(\.id), none: "A set of cards and handouts for each client, kept on this iPhone.") { id in
+            if let c = library.client(id) { packTile(.client(id), c.name, c.pages.count == 1 ? "1 thing" : "\(c.pages.count) things", library.sheets(c.pages)) }
+        }
+    }
+
+    private func packTile(_ spot: Spot, _ name: String, _ note: String, _ sheets: [Fan.Sheet]) -> some View {
+        link(spot) { Tile(title: name, note: note) { Fan(sheets: sheets, scale: 1.9) } }
     }
 
     private var chips: some View {
