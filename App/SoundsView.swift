@@ -129,6 +129,8 @@ struct SoundsView: View {
         .foregroundStyle(ink)
         .background(PageLook.glow.ground.color)
         .toolbarColorScheme(.dark, for: .navigationBar)
+        // a bar with its own scheme forgets the app's lettering
+        .toolbar { ToolbarItem(placement: .principal) { Text(Tool.sounds.title).font(.display(.headline, weight: .semibold)).foregroundStyle(ink) } }
         .environment(\.colorScheme, .dark)
     }
 

@@ -151,14 +151,14 @@ struct ParcelView: View {
             .navigationTitle(parcel.pack?.name ?? "Sent to you")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Not now", systemImage: "xmark") { dismiss() }.disabled(adding) } }
-            .safeAreaInset(edge: .bottom) {
+            .foot {
                 Button {
                     adding = true
                     Task {
                         if await library.add(parcel) { dismiss() } else { adding = false; library.problem = "These couldn't be saved. Is the iPhone full?" }
                     }
                 } label: { Group { if adding { GemWait() } else { Text("Add to my library").font(.headline) } }.frame(minWidth: 200, minHeight: 28) }
-                    .buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large).disabled(adding).padding(.bottom, 8)
+                    .buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large).disabled(adding)
             }
         }
         .interactiveDismissDisabled(adding)

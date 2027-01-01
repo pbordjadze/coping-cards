@@ -27,9 +27,17 @@ struct UseView: View {
                 }
                 Section("Give it to someone") {
                     go(.send, "Send", "square.and.arrow.up", "In a text or an email")
-                    if library[id] != nil {
-                        go(.print, "Print", "printer")
-                        go(.code, "QR code", "qrcode", "They scan it, and the card opens on their phone")
+                    go(.print, "Print", "printer")
+                    if library[id] != nil { go(.code, "QR code", "qrcode", "They scan it, and the card opens on their phone") }
+                }
+                if library[id] == nil {
+                    Section("Fill it in") {
+                        Button {
+                            guard let h = library.handout(id) else { return }
+                            let copy = library.duplicate(h)
+                            dismiss()
+                            library.show(.edit(copy.id))
+                        } label: { Choice(title: "Type on a copy", note: "This one stays as it is", icon: "square.and.pencil") }
                     }
                 }
                 Section { go(.add, "Add to a pack or client", "tray.and.arrow.down", inside) } header: { Text("Keep it with others") }
@@ -45,7 +53,7 @@ struct UseView: View {
                 case .widget: DecorateView(id: id, widgets: true)
                 case .wallpaper: DecorateView(id: id, widgets: false)
                 case .send: SendList(pages: [page], name: name, prints: library[id] == nil)
-                case .print: PrintView(id: id)
+                case .print: if library[id] == nil { PagePrint(id: id) } else { PrintView(id: id) }
                 case .printed: PrintView(id: id, sheet: .handouts)
                 case .code: CodePage(id: id)
                 case .add: AddToView(page: page)
@@ -78,11 +86,9 @@ struct UseView: View {
         }
     }
 
-    /// The packs by name, and only how many clients: someone may be looking on.
+    /// The packs by name, and nothing of clients: one of them may be looking on.
     private var inside: String {
-        let clients = library.clients.count { $0.pages.contains(page) }
-        var names: [String] = library.packs.filter { $0.pages.contains(page) }.map(\.name)
-        if clients > 0 { names.append(clients == 1 ? "1 client's set" : "\(clients) clients' sets") }
+        let names = library.packs.filter { $0.pages.contains(page) }.map(\.name)
         return names.isEmpty ? "" : "In \(names.formatted(.list(type: .and)))"
     }
 

@@ -65,6 +65,20 @@ struct Fan: View {
     }
 }
 
+/// Where the first things in a set will lie.
+struct EmptySheets: View {
+    var body: some View {
+        ZStack {
+            ForEach([6.0, -3.0], id: \.self) { turn in
+                RoundedRectangle(cornerRadius: 6).fill(Theme.surface)
+                    .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.primary.opacity(0.22), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])) }
+                    .frame(width: 84, height: 108).rotationEffect(.degrees(turn)).offset(x: turn)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// A pack that comes with the app: its tools, then its pages, to read or to make one's own.
 struct StarterView: View {
     let id: UUID
@@ -114,8 +128,8 @@ struct SampleView: View {
             HandoutSheet(handout: h)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.paper)
-                .safeAreaInset(edge: .bottom) {
-                    Button { let mine = h.copied(); library.keep(mine); open(.page(.handout(mine.id))) } label: { MainLabel("Add to my library") }.mainButton().padding(.bottom, 8)
+                .foot {
+                    Button { let mine = h.copied(); library.keep(mine); open(.page(.handout(mine.id))) } label: { MainLabel("Add to my library") }.mainButton()
                 }
                 .navigationTitle(h.name)
                 .navigationBarTitleDisplayMode(.inline)

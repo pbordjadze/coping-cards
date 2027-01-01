@@ -89,5 +89,10 @@ struct MainLabel: View {
 }
 
 extension View {
+    /// What stays at a screen's foot while the rest scrolls and fades away under it.
+    func foot(@ViewBuilder _ inside: () -> some View) -> some View {
+        safeAreaBar(edge: .bottom) { inside().frame(maxWidth: .infinity).padding(.vertical, 8) }.scrollEdgeEffectStyle(.soft, for: .bottom)
+    }
+
     func mainButton() -> some View { buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large) }
 }

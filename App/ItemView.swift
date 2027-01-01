@@ -55,7 +55,7 @@ struct ItemView: View {
         picture
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.paper)
-            .safeAreaInset(edge: .bottom) { UseButtons(card: card != nil || handout?.isCard == true) { using = Using(first: $0) }.padding(.bottom, 8) }
+            .foot { UseButtons(card: card != nil || handout?.isCard == true) { using = Using(first: $0) } }
             .navigationTitle(card?.title ?? handout?.name ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .tabBar)
@@ -102,7 +102,7 @@ struct ItemView: View {
 
     #if DEBUG
     private var show: String { UserDefaults.standard.string(forKey: "show") ?? "" }
-    private var first: UseView.Next? { show == "typedwidget" ? .widget : UseView.Next(rawValue: show) }
+    private var first: UseView.Next? { show == "typedwidget" ? .widget : show == "pageprint" ? .print : UseView.Next(rawValue: show) }
     #endif
 
     private func rename() {

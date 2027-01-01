@@ -25,7 +25,7 @@ online for its QR code.
   - Anything made opens in `App/ItemView.swift`, large, with Edit at the top and "Use this card" at the foot
     (`App/UseView.swift`, one step deep). Editing is a step further, and its Done lands back there.
   - Packs and clients are one screen, `App/SetView.swift`. A client's name is shown nowhere but there and in Add to.
-  - A screen has one main button (`MainLabel`, `.mainButton()`), at its foot. What only the person can do on their phone
+  - A screen has one main button (`MainLabel`, `.mainButton()`), at its foot (`.foot {}`, which the rest fades under). What only the person can do on their phone
     comes after it, in `StepsView`, never as text on the way.
   - A look is a style for a template and lives in Create; a pack has a purpose and lives in the library.
 - `App/TypedCards.swift`: a handout whose type is a card keeps a drawn `SavedCard` under the same id, redrawn as its words

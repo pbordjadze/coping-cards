@@ -51,7 +51,7 @@ public struct Kit: Sendable {
     /// Lettering worth showing by itself; stray strokes are left out.
     private var words: [Piece] {
         let all = pieces.of(.ink), most = all.map { $0.width * $0.height }.max() ?? 0
-        return all.filter { $0.width * $0.height > most * 0.12 && $0.width > 0.09 && $0.image.width > $0.image.height }
+        return all.filter { $0.width * $0.height > most * 0.15 && $0.width > 0.09 && $0.image.width > $0.image.height }
     }
     private func size(_ p: Piece) -> Double { Double(p.image.width * p.image.height) / Double(card.width * card.height) }
     private func solid(_ p: Piece) -> Bool { stride(from: 3, to: p.image.data.count, by: 4 * 97).allSatisfy { p.image.data[$0] == 255 } }
@@ -164,7 +164,8 @@ public struct Kit: Sendable {
             if max(r / shape.ratio, shape.ratio / r) < 1.15 {  // near enough the same shape to fill it
                 c.draw(card, x: w / 2, y: h / 2, width: max(w, h * r))
             } else {
-                if let t { c.band(t.image, x: w / 2, y: h / 2, width: w, height: h, tall: max(w, h) * 0.24) } else if !hasPieces { c.wash(card) }
+                // white stands for the card's own colours, as it does on a wallpaper; any other is as it was chosen
+                if let t, s.back == Tint(1, 1, 1) { c.band(t.image, x: w / 2, y: h / 2, width: w, height: h, tall: max(w, h) * 0.24) } else if !hasPieces { c.wash(card) } else if s.back == Tint(1, 1, 1) { c.wash(card, strength: 0.55) }
                 c.draw(card, x: w / 2, y: h / 2, width: min(w * 0.88, h * 0.88 * r), round: w * 0.02, shadow: w * 0.02)
             }
         case .words:

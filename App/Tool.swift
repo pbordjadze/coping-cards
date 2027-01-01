@@ -95,7 +95,7 @@ private struct ToolPage: View {
             .toolbar(.hidden, for: .tabBar)
             .toolbar {
                 if Exercise(rawValue: tool.rawValue) != nil {
-                    ToolbarItem(placement: .primaryAction) { Button("Add as a widget", systemImage: "square.grid.2x2") { adding = true } }
+                    ToolbarItem(placement: .primaryAction) { Button("Widget") { adding = true }.accessibilityLabel("Add as a widget") }
                 }
             }
             .sheet(isPresented: $adding) { StepsView(title: "Add the widget", steps: StepsView.widget("Exercise", "“\(tool.title)”"), note: "Each tap on it shows the next step.") }

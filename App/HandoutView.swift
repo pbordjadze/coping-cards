@@ -134,6 +134,8 @@ struct HandoutView: View {
         .toolbar(.hidden, for: .tabBar)
         // dark icons by night too, over a white page
         .toolbarColorScheme(dark ? .dark : .light, for: .navigationBar, .bottomBar)
+        // the glass at the foot goes by the screen's scheme alone
+        .preferredColorScheme(dark ? .dark : nil)
     }
 
     private var dark: Bool { dress?.look?.dark == true }

@@ -54,6 +54,7 @@ struct ShelfView: View {
             shelf
                 .background(Theme.paper)
                 .navigationTitle("Library")
+                .navigationBarTitleDisplayMode(.large)
                 .navigationDestination(for: Spot.self) { place($0) }
                 .opensTools(zoom)
                 .toolbar { if part != .all || !bare { ToolbarItem(placement: .primaryAction) { tool } } }
@@ -216,7 +217,7 @@ struct ShelfView: View {
 
     private func setTile(_ id: UUID, _ name: String, _ pages: [Client.Page], _ by: String = "") -> some View {
         link(.set(id)) {
-            Tile(title: name, note: !by.isEmpty ? by : pages.isEmpty ? "Empty" : pages.count == 1 ? "1 item" : "\(pages.count) items") { Fan(sheets: library.sheets(pages), scale: 1.9) }
+            Tile(title: name, note: !by.isEmpty ? by : pages.isEmpty ? "Empty" : pages.count == 1 ? "1 item" : "\(pages.count) items") { if pages.isEmpty { EmptySheets() } else { Fan(sheets: library.sheets(pages), scale: 1.9) } }
         }
         .contextMenu { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = .set(id) } }
     }
@@ -245,7 +246,7 @@ struct ShelfView: View {
         switch UserDefaults.standard.string(forKey: "show") {
         case "piece": if let h = library.sheets.first(where: { $0.blocks.contains { $0.kind == .diagram } }) { library.show(.edit(h.id)) }
         case "handout", "dress": if let h = library.sheets.first { library.show(.edit(h.id)) }
-        case "read", "usepage": if let h = library.sheets.first { go([.page(.handout(h.id))]) }
+        case "read", "usepage", "pageprint": if let h = library.sheets.first { go([.page(.handout(h.id))]) }
         case "card", "use", "widget", "wallpaper", "print", "code", "send", "add": if let c = library.scanned.first { go([.page(.card(c.id))]) }
         case "looked", "lookcard":
             let edits = UserDefaults.standard.string(forKey: "show") == "looked", h = edits ? Template.pages(in: .glow)[4].copied() : Template.pages(in: .cut)[0].copied()
@@ -283,10 +284,15 @@ struct HandoutTile: View {
 
     var body: some View {
         Tile(title: handout.name, note: note) {
-            (handout.style?.ground.color ?? .white).overlay(alignment: .top) { if let image { Image(uiImage: image).resizable().scaledToFill() } }
+            (handout.style?.ground.color ?? .white).overlay(alignment: .top) { if let image { Image(uiImage: image).acrossTheTop() } }
         }
         .task(id: Look(handout: handout, trims: library.trims, pictures: library.pictures)) { image = Press.picture(handout, scale: 1.5) }
     }
+}
+
+extension Image {
+    /// As wide as it is given, whatever its height; what is too tall runs off the foot.
+    func acrossTheTop() -> some View { resizable().scaledToFit().frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true) }
 }
 
 /// A handout as the small sheet of paper it is.
@@ -296,7 +302,7 @@ struct HandoutPicture: View {
     @State private var image: UIImage?
     var body: some View {
         (handout.style?.ground.color ?? .white)
-            .overlay(alignment: .top) { if let image { Image(uiImage: image).resizable().scaledToFill() } }
+            .overlay(alignment: .top) { if let image { Image(uiImage: image).acrossTheTop() } }
             .aspectRatio(0.77, contentMode: .fit)
             .clipShape(.rect(cornerRadius: 3))
             .shadow(color: .black.opacity(0.18), radius: 4, y: 2)

@@ -19,6 +19,7 @@ struct DecorateView: View {
     @State private var saving = false
     /// The steps only the person can do, shown when it is time for them.
     @State private var next = false
+    @State private var choosing = false
     @State private var wanted: Set<Spot> = [.lock, .home]
 
     private struct Choice: Equatable { var style: Style; var leaving: Set<Int>; var ready: Bool }
@@ -28,16 +29,20 @@ struct DecorateView: View {
             VStack(alignment: .leading, spacing: 28) {
                 if failed { ContentUnavailableView("This card's photo couldn't be opened", systemImage: "photo.badge.exclamationmark") } else {
                     if widgets { widgetFaces } else { phones }
-                    if let kit { choices(kit); if kit.hasPieces || !leaving.isEmpty { pieces(kit) } }
+                    if let kit {
+                        choices(kit)
+                        // the card whole uses none of them
+                        if kit.hasPieces || !leaving.isEmpty, widgets || style.layout != .whole || !kit.hasPieces { DisclosureGroup(isExpanded: $choosing) { pieces(kit).padding(.top, 14) } label: { GridHeading(text: "Choose the pieces") }.tint(.primary) }
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
         }
         .background(Theme.paper)
-        .safeAreaInset(edge: .bottom) { if kit != nil { main.padding(.bottom, 8) } }
+        .foot { if kit != nil { main } }
         .sheet(isPresented: $next) {
-            if widgets { StepsView(title: "Add the widget", steps: StepsView.widget("Card", "“\(library[id]?.title ?? "")”"), note: "To turn through several cards with a tap, choose Pack instead of Card. For the Lock Screen, touch and hold it, then tap Customize.") } else {
+            if widgets { StepsView(title: "Add the widget", steps: StepsView.widget("Card", "“\(library[id]?.title ?? "")”"), note: "To show only its words or pictures, tap Show in the same place. To turn through several cards with a tap, choose Pack instead of Card. For the Lock Screen, touch and hold it, then tap Customize.") } else {
                 StepsView(title: "Saved. Now set it", steps: [wanted.count == 1 ? "Open Photos. Your wallpaper is the newest picture." : "Open Photos. Your wallpapers are the two newest pictures.", "Open one, tap Share, then Use as Wallpaper.", "Tap Add, and choose where it goes."], note: "iPhone keeps this last part for you to do.")
             }
         }
@@ -70,15 +75,17 @@ struct DecorateView: View {
     private func choices(_ kit: Kit) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             if kit.hasPieces {
-                Picker("Layout", selection: $style.layout) { Text("Whole card").tag(Style.Layout.whole); Text("Pieces").tag(Style.Layout.pieces); Text("Scattered").tag(Style.Layout.scattered) }.pickerStyle(.segmented)
+                // a widget's own settings say what of the card it shows
+                if !widgets { Picker("Layout", selection: $style.layout) { Text("Whole card").tag(Style.Layout.whole); Text("Pieces").tag(Style.Layout.pieces); Text("Scattered").tag(Style.Layout.scattered) }.pickerStyle(.segmented) }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
                         ForEach(Array(kit.backs.enumerated()), id: \.offset) { i, tint in
+                            let own = i == 0 && (widgets || style.layout == .whole)
                             Button { style.back = tint } label: {
-                                Circle().fill(tint.color).overlay { Circle().stroke(.secondary.opacity(0.4)) }.frame(width: 36, height: 36)
+                                Circle().fill(own ? AnyShapeStyle(ownColours(kit)) : AnyShapeStyle(tint.color)).overlay { Circle().stroke(.secondary.opacity(0.4)) }.frame(width: 36, height: 36)
                                     .padding(4).overlay { if style.back == tint { Circle().stroke(.tint, lineWidth: 3) } }
                             }
-                            .accessibilityLabel("Background \(i + 1)")
+                            .accessibilityLabel(own ? "The card's own colors" : "Background \(i + 1)")
                             .accessibilityAddTraits(style.back == tint ? .isSelected : [])
                         }
                     }
@@ -88,8 +95,14 @@ struct DecorateView: View {
         }
     }
 
+    /// The first choice, white, lets the card's colours run together behind it.
+    private func ownColours(_ kit: Kit) -> AngularGradient {
+        let some = kit.lifted.colours.prefix(4).map(\.color)
+        return AngularGradient(colors: some.isEmpty ? [.white] : some + [some[0]], center: .center)
+    }
+
     @ViewBuilder private var main: some View {
-        if widgets { Button { next = true } label: { MainLabel("Add to my phone") }.mainButton() } else {
+        if widgets { Button { next = true } label: { MainLabel("How to add it") }.mainButton() } else {
             Button { Task { await saveWallpapers() } } label: { MainLabel(wanted.count == 1 ? "Save wallpaper" : "Save both wallpapers") }.mainButton().disabled(saving || lock == nil)
         }
     }
@@ -98,8 +111,11 @@ struct DecorateView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 14) {
                     ForEach(faces, id: \.face) { w in
-                        Image(uiImage: w.image).resizable().scaledToFit().frame(height: 130).clipShape(.rect(cornerRadius: 20)).shadow(color: .black.opacity(0.12), radius: 4, y: 2)
-                            .accessibilityLabel(["card": "The whole card", "words": "Its words", "sticker": "Its pictures", "pattern": "Its pattern"][w.face.rawValue] ?? "")
+                        VStack(spacing: 8) {
+                            Image(uiImage: w.image).resizable().scaledToFit().frame(height: 130).clipShape(.rect(cornerRadius: 20)).shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+                            Text(["card": "The whole card", "words": "Its words", "sticker": "Its pictures", "pattern": "Its pattern"][w.face.rawValue] ?? "").font(.subheadline).foregroundStyle(Theme.quiet)
+                        }
+                        .accessibilityElement(children: .combine)
                     }
                 }
                 .padding(.vertical, 4)
@@ -107,8 +123,6 @@ struct DecorateView: View {
     }
 
     private func pieces(_ kit: Kit) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            GridHeading(text: "Pieces to use")
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
                 ForEach(Array(kit.lifted.all.enumerated()), id: \.offset) { i, piece in
                     let out = leaving.contains(i)
@@ -122,7 +136,6 @@ struct DecorateView: View {
                     .accessibilityAddTraits(out ? [] : .isSelected)
                 }
             }
-        }
     }
 
     private func open() async {

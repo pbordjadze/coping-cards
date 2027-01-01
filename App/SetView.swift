@@ -29,11 +29,11 @@ struct SetView: View {
         list
             .overlay {
                 if pages.isEmpty {
-                    Nothing(title: "Nothing here yet", words: "Add cards and handouts from your library.", button: "Add") { picking = true }
+                    Nothing(title: "Nothing here yet", words: "Add cards and handouts from your library.", button: "Add from library") { picking = true }
                 }
             }
             .background(Theme.paper)
-            .safeAreaInset(edge: .bottom) { if !pages.isEmpty { Button { sending = true } label: { MainLabel("Send or print") }.mainButton().padding(.bottom, 8) } }
+            .foot { if !pages.isEmpty { Button { sending = true } label: { MainLabel("Send or print") }.mainButton() } }
             .toolbar(.hidden, for: .tabBar)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -187,15 +187,16 @@ struct SendList: View {
             Section {
                 ShareLink(items: pictures) { Choice(title: pages.count == 1 ? "As a picture" : "As pictures", note: "For a text message", icon: "message") }.disabled(pictures.isEmpty)
                 if let pdf { ShareLink(item: pdf) { Choice(title: "As a PDF", note: "For email, or to keep", icon: "doc.richtext") } }
-                if let parcel { ShareLink(item: parcel) { Choice(title: "To this app", note: "If they have it, they can make widgets too", icon: "square.grid.2x2") } }
+                if let parcel { ShareLink(item: parcel) { Choice(title: "For someone with this app", note: "They can make widgets from it too", icon: "square.grid.2x2") } }
                 if !prints { NavigationLink(value: UseView.Next.code) { Choice(title: "As a QR code", note: "They scan it, and the card opens on their phone", icon: "qrcode") } }
-                if prints { Button { if let pdf { print(pdf) } } label: { Choice(title: "Print", icon: "printer") }.disabled(pdf == nil) }
+                if !prints { NavigationLink(value: UseView.Next.print) { Choice(title: "Print", icon: "printer") } }
+                if prints { Button { if let pdf { printOut(pdf, name) } } label: { Choice(title: "Print", icon: "printer") }.disabled(pdf == nil) }
             } footer: { if ready, pictures.isEmpty, pdf == nil { Text("These couldn't be made. Is the iPhone full?") } else if pack != nil { Text("In a group text, everyone sees each other's number.") } }
         }
         .scrollContentBackground(.hidden)
         .background(Theme.paper)
         .overlay { if !ready { GemWait() } }
-        .navigationTitle(prints ? "Send or print" : "Send")
+        .navigationTitle("Send or print")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             guard !ready else { return }
@@ -208,13 +209,14 @@ struct SendList: View {
             ready = true
         }
     }
+}
 
-    private func print(_ url: URL) {
-        let c = UIPrintInteractionController.shared, info = UIPrintInfo.printInfo()
-        info.jobName = name
-        info.outputType = .general
-        c.printInfo = info
-        c.printingItem = url
-        c.present(animated: true)
-    }
+/// The iPhone's own print sheet.
+@MainActor func printOut(_ url: URL, _ name: String) {
+    let c = UIPrintInteractionController.shared, info = UIPrintInfo.printInfo()
+    info.jobName = name
+    info.outputType = .general
+    c.printInfo = info
+    c.printingItem = url
+    c.present(animated: true)
 }

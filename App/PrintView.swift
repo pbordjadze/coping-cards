@@ -1,4 +1,5 @@
 import CardKit
+import PDFKit
 import SwiftUI
 
 /// Pages of a card to print and cut out.
@@ -24,13 +25,11 @@ struct PrintView: View {
                     } else if let preview {
                         Image(uiImage: preview).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 400).border(.quaternary).accessibilityLabel("The page to print")
                     }
-                }
+                } footer: { if preview != nil { Text("\(Page.count(sheet, card)) to a page, to cut apart.") } }
             }
             .scrollContentBackground(.hidden)
             .background(Theme.paper)
-            .safeAreaInset(edge: .bottom) {
-                if let page { ShareLink(item: page) { MainLabel("Print or share") }.mainButton().padding(.bottom, 8) }
-            }
+            .foot { if let page { ShareLink(item: page) { MainLabel("Print or share") }.mainButton() } }
             .navigationTitle("Print")
             .navigationBarTitleDisplayMode(.inline)
             .task(id: Wanted(sheet: sheet, changed: library[id]?.changed, link: card.online?.url)) { await draw(card) }
@@ -51,6 +50,38 @@ struct PrintView: View {
         if Task.isCancelled { return }
         page = made?.0
         preview = made?.1
+    }
+}
+
+/// A handout as it prints.
+struct PagePrint: View {
+    @Environment(Library.self) private var library
+    let id: UUID
+    @State private var pdf: URL?
+    @State private var sheets: [UIImage] = []
+
+    var body: some View {
+        if let h = library.handout(id) {
+            ScrollView {
+                VStack(spacing: 16) {
+                    ForEach(Array(sheets.enumerated()), id: \.offset) { i, picture in
+                        Image(uiImage: picture).resizable().scaledToFit().shadow(color: .black.opacity(0.15), radius: 8, y: 3).accessibilityLabel("Page \(i + 1) of \(sheets.count)")
+                    }
+                }
+                .padding(.horizontal, 30).padding(.vertical, 16)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.paper)
+            .foot { Button { if let pdf { printOut(pdf, h.name) } } label: { MainLabel("Print") }.mainButton().disabled(pdf == nil) }
+            .navigationTitle("Print")
+            .navigationBarTitleDisplayMode(.inline)
+            .task {
+                guard pdf == nil, let made = Press.pdf([.handout(id)], named: h.name, library) else { return }
+                pdf = made
+                guard let all = PDFDocument(url: made) else { return }
+                sheets = (0..<all.pageCount).compactMap { all.page(at: $0)?.thumbnail(of: CGSize(width: 1224, height: 1584), for: .mediaBox) }
+            }
+        }
     }
 }
 
@@ -138,6 +169,12 @@ struct CodePage: View {
 
 /// Letter pages, in points: 72 an inch.
 private enum Page {
+    /// How many come out of one page.
+    static func count(_ sheet: PrintView.Sheet, _ card: SavedCard) -> Int { switch sheet { case .labels: 12; case .handouts: 3; case .copies: Int(10.6 / inches(card).1) } }
+
+    /// A card's real size, lying on its long side.
+    static func inches(_ card: SavedCard) -> (CGFloat, CGFloat) { switch card.front.size { case .threeByFive: (5, 3); case .fourBySix: (6, 4); case .fiveByEight: (8, 5); case .square: (4, 4) } }
+
     static func draw(_ sheet: PrintView.Sheet, _ card: UIImage, _ code: UIImage?, _ saved: SavedCard) {
         let W: CGFloat = 612, H: CGFloat = 792, inch: CGFloat = 72
         switch sheet {
@@ -162,8 +199,7 @@ private enum Page {
                 words("Scan to keep this card on your phone", CGRect(x: x + 4.05 * inch, y: y + 2.35 * inch, width: 1.8 * inch, height: 40), 11)
             }
         case .copies:  // at its real size, lying on its long side
-            let inches: (CGFloat, CGFloat) = switch saved.front.size { case .threeByFive: (5, 3); case .fourBySix: (6, 4); case .fiveByEight: (8, 5); case .square: (4, 4) }
-            let w = inches.0 * inch, h = inches.1 * inch, n = Int(10.6 / inches.1), y0 = (H - CGFloat(n) * h) / 2
+            let real = inches(saved), w = real.0 * inch, h = real.1 * inch, n = count(sheet, saved), y0 = (H - CGFloat(n) * h) / 2
             let flat = card.size.width >= card.size.height ? card : UIImage(cgImage: card.cgImage!, scale: 1, orientation: .left)
             for i in 0..<n { let r = CGRect(x: (W - w) / 2, y: y0 + CGFloat(i) * h, width: w, height: h); flat.draw(in: r); cut(r) }
         }

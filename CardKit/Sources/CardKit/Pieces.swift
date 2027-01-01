@@ -426,11 +426,24 @@ public enum Lift {
             for p in line.parts.sorted(by: { $0.box.x0 < $1.box.x0 }) {
                 if let l = out.last, p.box.x0 - l.box.x1 < line.box.h * 7 / 5 { out[out.count - 1] = (l.box.with(p.box), l.parts + [p]) } else { out.append((p.box, [p])) }
             }
-            return out
+            return out.map { trimmed($0) }
         }
         return split.filter { $0.parts.reduce(0) { $0 + $1.px.count } > whole(300 * u * u) && $0.box.w > whole(60 * u) }
             .sorted { $0.box.y0 < $1.box.y0 }
             .map { cutInk(card, $0.parts, $0.box, u) }
+    }
+
+    /// A line without a small stroke standing off by itself at either end: that is a drawing's, not a letter.
+    private static func trimmed(_ line: (box: Box, parts: [Part])) -> (box: Box, parts: [Part]) {
+        var parts = line.parts.sorted { $0.box.x0 < $1.box.x0 }
+        func box(_ p: [Part]) -> Box { p.dropFirst().reduce(p[0].box) { $0.with($1.box) } }
+        func stray(_ p: Part, _ rest: [Part]) -> Bool {
+            let b = box(rest), gap = max(b.x0 - p.box.x1, p.box.x0 - b.x1)
+            return p.box.h * 5 < b.h * 2 && p.box.w * 5 < b.h * 2 && gap * 20 > b.h * 9
+        }
+        while parts.count > 3, stray(parts[parts.count - 1], Array(parts.dropLast())) { parts.removeLast() }
+        while parts.count > 3, stray(parts[0], Array(parts.dropFirst())) { parts.removeFirst() }
+        return (box(parts), parts)
     }
 
     /// Pen lifted off the white paper: what is left is the ink's own colour, as see-through as it was pale.
