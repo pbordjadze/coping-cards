@@ -34,10 +34,7 @@ struct SetView: View {
                 }
             }
             .background(Theme.paper)
-            .foot { if !pages.isEmpty { HStack(spacing: 12) {
-                Button { reading = Reader.Open(leaves: library.leaves(pages)) } label: { Text("Look through").font(.headline).lineLimit(1).minimumScaleFactor(0.7).padding(.vertical, 4) }.buttonStyle(.glass).controlSize(.large)
-                Button { sending = true } label: { Text("Send or print").font(.headline).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 8).padding(.vertical, 4) }.mainButton()
-            }.twoUp() } }
+            .foot { if !pages.isEmpty { SetButtons { reading = Reader.Open(leaves: library.leaves(pages)) } send: { sending = true } } }
             .fullScreenCover(item: $reading) { Reader($0) }
             .toolbar(.hidden, for: .tabBar)
             .navigationTitle(title)
@@ -104,7 +101,7 @@ struct SetView: View {
             Group { if let card = library[p.id] { CardPicture(card: card, side: .front) } else if let h = library.handout(p.id) { HandoutPicture(handout: h) } }.frame(width: 84, height: 72)
             VStack(alignment: .leading, spacing: 2) {
                 Text(library[p.id]?.title ?? library.handout(p.id)?.name ?? "").font(.display(.headline, weight: .semibold))
-                Text(library[p.id] != nil ? "Card" : "Handout").font(.subheadline).foregroundStyle(Theme.quiet)
+                Text(library.handout(p.id)?.filling == true ? "Filled in" : library[p.id] != nil ? "Card" : "Handout").font(.subheadline).foregroundStyle(Theme.quiet)
             }
         }
         .padding(.vertical, 4)
@@ -168,10 +165,12 @@ struct SendView: View {
     var name: String
     /// The pack these are, when they are sent as one.
     var pack: Pack?
+    /// It has tools too, which are only here.
+    var tools = false
 
     var body: some View {
         NavigationStack {
-            SendList(pages: pages, name: name, pack: pack)
+            SendList(pages: pages, name: name, pack: pack, tools: tools)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
@@ -184,8 +183,10 @@ struct SendList: View {
     var pages: [Client.Page]
     var name: String
     var pack: Pack?
-    /// A card has its own page for printing.
+    /// One thing by itself has its own page for printing, which shows it first; and a card, one for its code.
     var prints = true
+    var codes = false
+    var tools = false
     @State private var pictures: [URL] = []
     @State private var pdf: URL?
     @State private var parcel: URL?
@@ -197,10 +198,10 @@ struct SendList: View {
                 ShareLink(items: pictures) { Choice(title: pages.count == 1 ? "As a picture" : "As pictures", note: "For a text message", icon: "message") }.disabled(pictures.isEmpty)
                 ShareLink(items: [pdf].compactMap { $0 }) { Choice(title: "As a PDF", note: "For email, or to keep", icon: "doc.richtext") }.disabled(pdf == nil)
                 ShareLink(items: [parcel].compactMap { $0 }) { Choice(title: "For someone with this app", note: "They can make widgets from it too", icon: "square.grid.2x2") }.disabled(parcel == nil)
-                if !prints { NavigationLink(value: UseView.Next.code) { Choice(title: "As a QR code", note: "They scan it, and the card opens on their phone", icon: "qrcode") } }
+                if codes { NavigationLink(value: UseView.Next.code) { Choice(title: "As a QR code", note: "They scan it, and the card opens on their phone", icon: "qrcode") } }
                 if !prints { NavigationLink(value: UseView.Next.print) { Choice(title: "Print", icon: "printer") } }
                 if prints { Button { if let pdf { printOut(pdf, name) } } label: { Choice(title: "Print", icon: "printer") }.disabled(pdf == nil) }
-            } footer: { if ready, pictures.isEmpty, pdf == nil { Text("These couldn't be made. Is the iPhone full?") } else if pack != nil { Text("In a group text, everyone sees each other's number.") } }
+            } footer: { if ready, pictures.isEmpty, pdf == nil { Text("These couldn't be made. Is the iPhone full?") } else if pack != nil { Text(tools ? "The cards and handouts go; the tools stay in the app. In a group text, everyone sees each other's number." : "In a group text, everyone sees each other's number.") } }
             if !ready { GemWait(words: "Getting it ready").frame(maxWidth: .infinity).listRowBackground(Color.clear) }
         }
         .animation(.snappy, value: ready)

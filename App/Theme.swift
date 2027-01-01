@@ -109,6 +109,14 @@ struct GridHeading: View {
     var body: some View { Text(text).font(look?.lettering(23, .title2, .semibold) ?? .display(.title2)).foregroundStyle(look?.accent.color ?? .primary).accessibilityAddTraits(.isHeader) }
 }
 
+/// The words on a button that shares the foot of the screen with another.
+struct FootLabel: View {
+    var words: String
+    var wide: Bool
+    init(_ words: String, wide: Bool = false) { self.words = words; self.wide = wide }
+    var body: some View { Text(words).font(.headline).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, wide ? 8 : 0).padding(.vertical, 4) }
+}
+
 /// The words on a screen's one main button, which keeps one size and one place: the foot of the screen.
 struct MainLabel: View {
     var words: String
@@ -138,6 +146,9 @@ extension View {
 
     /// Two buttons beside each other at the foot: as large as their words can be and still be read whole.
     func twoUp() -> some View { padding(.horizontal, 16).dynamicTypeSize(...DynamicTypeSize.xxLarge) }
+
+    /// One beside the main button.
+    func sideButton() -> some View { buttonStyle(.glass).controlSize(.large) }
 
     func mainButton() -> some View { buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large) }
 }

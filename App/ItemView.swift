@@ -1,7 +1,7 @@
 import PhotosUI
 import SwiftUI
 
-/// One thing from the library, large, with what it can become under it. Cards and handouts, scanned or typed, all open
+/// One thing from the library, large, with what it is for under it. Cards and handouts, scanned or typed, all open
 /// here; changing one is a step further, behind Edit.
 struct ItemView: View {
     @Environment(Library.self) private var library
@@ -18,13 +18,15 @@ struct ItemView: View {
     @State private var deleting = false
     @State private var using: Using?
     @State private var renaming = false
+    /// It is too long to be a card as it is.
+    @State private var long = false
     @State private var reading: Reader.Open?
     #if DEBUG
     @State private var shown = false
     #endif
 
-    /// The sheet, and where it opens when that isn't its start.
-    private struct Using: Identifiable { let id = UUID(); var first: UseView.Next? }
+    /// The sheet, and what it opens on.
+    private struct Using: Identifiable { let id = UUID(); var first: UseView.Next }
     private struct Editing: Identifiable { let id = UUID(); var side: Side; var photo: UIImage }
 
     private var card: SavedCard? { library[id] }
@@ -47,7 +49,7 @@ struct ItemView: View {
             .sheet(item: $using) { UseView(page: library.page(id), first: $0.first) }
             .onAppear {
                 #if DEBUG
-                if !shown { shown = true; if show == "reader" { read() }; if ["use", "usepage"].contains(show) || first != nil { using = Using(first: first) } }
+                if !shown { shown = true; if show == "reader" { read() }; if show == "fillin", let handout { library.make(handout.toFill()) }; if let first { using = Using(first: first) } }
                 #endif
             }
     }
@@ -62,24 +64,55 @@ struct ItemView: View {
             .fullScreenCover(item: $reading) { Reader($0) }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.paper)
-            .foot { UseButtons(card: card != nil || handout?.isCard == true) { using = Using(first: $0) } }
+            .foot { buttons }
             .navigationTitle(card?.title ?? handout?.name ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .tabBar)
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     if handout != nil { NavigationLink("Edit", value: Spot.edit(id)) } else { Button("Edit") { reopen(side) } }
+                    FavoriteToggle(page: library.page(id))
                     Menu("More", systemImage: "ellipsis") { more }
                         .confirmationDialog(card?.key == nil ? "Delete “\(card?.title ?? handout?.name ?? "")”? This can't be undone." : "Delete this card, here and online? Printed codes will stop working.", isPresented: $deleting, titleVisibility: .visible) {
                             Button("Delete", role: .destructive) { Task { await library.delete(id) } }
                         }
                 }
             }
+            .alert("This page is too long for a card", isPresented: $long) {
+                Button("Start from a copy") {
+                    guard var h = handout?.copied() else { return }
+                    h.material = .cards
+                    // nothing can open until the question is gone
+                    Task { try? await Task.sleep(for: .milliseconds(400)); library.make(h) }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text("Start one from a copy, and shorten it there. This page stays as it is.") }
             .alert("Rename", isPresented: $renaming) {
                 TextField("Name", text: $name)
                 Button("Save") { rename() }
                 Button("Cancel", role: .cancel) {}
             }
+    }
+
+    /// A tool that does what this is about, when its name says so.
+    private var tool: (tool: Tool, words: String)? {
+        let name = card?.title ?? handout?.name ?? ""
+        if name.localizedStandardContains("box breathing") { return (.box, "Breathe along") }
+        if name.localizedStandardContains("five senses") || name.localizedStandardContains("come back to right now") { return (.senses, "Go step by step") }
+        return nil
+    }
+
+    @ViewBuilder private var buttons: some View {
+        let isCard = card != nil || handout?.isCard == true, tap = { (n: UseView.Next) in using = Using(first: n) }
+        // something to write on is for writing on, whatever it is called
+        if let tool, handout?.fillable != true {
+            UseButtons(card: isCard, tap: tap) { NavigationLink(value: tool.tool) { FootLabel(tool.words, wide: true) } }
+        } else if let handout, handout.fillable {
+            // one that is being filled in goes on as it is; any other stays blank, and a copy is written on
+            UseButtons(card: isCard, tap: tap) {
+                if handout.filling == true { NavigationLink(value: Spot.edit(id)) { FootLabel("Fill in", wide: true) } } else { Button { library.make(handout.toFill()) } label: { FootLabel("Fill in", wide: true) } }
+            }
+        } else { UseButtons(card: isCard, tap: tap) }
     }
 
     @ViewBuilder private var picture: some View {
@@ -96,7 +129,14 @@ struct ItemView: View {
 
     @ViewBuilder private var more: some View {
         Button("Full screen", systemImage: "arrow.up.left.and.arrow.down.right") { read() }
-        FavoriteButton(page: library.page(id))
+        Button { using = Using(first: .add) } label: {
+            Text("Add to a pack or client")
+            if !inside.isEmpty { Text(inside) }
+            Image(systemName: "tray.and.arrow.down")
+        }
+        if let handout, !handout.isCard {
+            Button { asACard(handout) } label: { Text("Make it a card"); Text("For widgets and wallpapers"); Image(systemName: "rectangle.portrait.on.rectangle.portrait") }
+        }
         Button("Rename", systemImage: "pencil") { name = handout?.title ?? card?.name ?? ""; renaming = true }
         if let handout { Button("Duplicate", systemImage: "plus.square.on.square") { let copy = library.duplicate(handout); open(.page(.handout(copy.id))) } }
         if let card, card.typed != true, card.back == nil {
@@ -106,6 +146,20 @@ struct ItemView: View {
             }
         }
         Section { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = true } }
+    }
+
+    /// The packs by name, and nothing of clients: one of them may be looking on.
+    private var inside: String {
+        let names = library.packs.filter { $0.pages.contains(library.page(id)) }.map(\.name)
+        return names.isEmpty ? "" : "In \(names.formatted(.list(type: .and)))"
+    }
+
+    /// Widgets and wallpapers are made of cards.
+    private func asACard(_ h: Handout) {
+        guard Press.card(h)?.fits == true else { long = true; return }
+        var h = h
+        h.material = .cards
+        library.keep(h)
     }
 
     #if DEBUG

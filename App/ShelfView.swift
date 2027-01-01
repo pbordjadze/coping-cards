@@ -27,7 +27,8 @@ struct ShelfView: View {
         var id: UUID { switch self { case .card(let c): c.id; case .handout(let h): h.id } }
         var title: String { switch self { case .card(let c): c.title; case .handout(let h): h.name } }
         var made: Date { switch self { case .card(let c): c.made; case .handout(let h): h.made } }
-        var note: String { (isCard ? "Card" : "Handout") + " · " + made.formatted(.dateTime.month(.abbreviated).day()) }
+        var day: String { made.formatted(.dateTime.month(.abbreviated).day()) }
+        var note: String { (isCard ? "Card" : "Handout") + " · " + day }
         var isCard: Bool { if case .card = self { true } else { false } }
         var words: [String] { switch self { case .card(let c): [c.title, c.words ?? ""]; case .handout(let h): [h.name] + h.blocks.flatMap(\.said) } }
     }
@@ -147,7 +148,7 @@ struct ShelfView: View {
         let samples = kind == .both ? library.favorites.compactMap { Template.find($0.id) } : []
         let all = made, close = all.filter { library.favorites.contains(library.page($0.id)) }, rest = all.filter { !library.favorites.contains(library.page($0.id)) }
         if !close.isEmpty || !samples.isEmpty {
-            VStack(alignment: .leading, spacing: 16) { GridHeading(text: "Favorites"); grid { ForEach(close) { tile($0) }; ForEach(samples) { sampleTile($0) } } }
+            VStack(alignment: .leading, spacing: 16) { HStack(spacing: 8) { GridHeading(text: "Favorites"); Gem().frame(width: 18, height: 18).accessibilityHidden(true) }; grid { ForEach(close) { tile($0) }; ForEach(samples) { sampleTile($0) } } }
         }
         if !rest.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
@@ -200,9 +201,9 @@ struct ShelfView: View {
     }
 
     private func tile(_ one: Made) -> some View {
-        let page = library.page(one.id)
+        let page = library.page(one.id), note = library.handout(one.id)?.filling == true ? "Filled in · \(one.day)" : one.note
         return asking(.page(page)) { link(.page(page)) {
-            Group { switch one { case .card(let c): CardTile(card: c, note: one.note); case .handout(let h): HandoutTile(handout: h, note: one.note) } }.favored(page)
+            Group { switch one { case .card(let c): CardTile(card: c, note: note); case .handout(let h): HandoutTile(handout: h, note: note) } }.favored(page)
         }
         .contextMenu {
             FavoriteButton(page: page)
@@ -250,8 +251,8 @@ struct ShelfView: View {
         switch UserDefaults.standard.string(forKey: "show") {
         case "piece": if let h = library.sheets.first(where: { $0.blocks.contains { $0.kind == .diagram } }) { library.show(.edit(h.id)) }
         case "handout", "dress": if let h = library.sheets.first { library.show(.edit(h.id)) }
-        case "read", "usepage", "pageprint": if let h = library.sheets.first { go([.page(.handout(h.id))]) }
-        case "card", "use", "widget", "wallpaper", "print", "code", "send", "add": if let c = library.scanned.first { go([.page(.card(c.id))]) }
+        case "read", "pageprint", "fillin": if let h = library.sheets.first { go([.page(.handout(h.id))]) }
+        case "card", "widget", "wallpaper", "print", "code", "send", "add": if let c = library.scanned.first { go([.page(.card(c.id))]) }
         case "looked", "lookcard":
             let edits = UserDefaults.standard.string(forKey: "show") == "looked", h = edits ? Template.pages(in: .glow)[4].copied() : Template.pages(in: .cut)[0].copied()
             library.keep(h)
@@ -261,7 +262,7 @@ struct ShelfView: View {
             let h = Template.copingCard.page(in: UserDefaults.standard.string(forKey: PageLook.chosen).flatMap(PageLook.init)).copied()
             library.keep(h)
             library.show(.edit(h.id))
-        case "starter": go([.starter(Starter.all[0].id)])
+        case "starter", "startersend": go([.starter(Starter.all[0].id)])
         case "sample": go([.starter(Starter.all[0].id), .sample(Starter.all[0].pages[2].id)])
         case "filled", "fill":
             var h = Template.pages[0].copied()
@@ -270,6 +271,7 @@ struct ShelfView: View {
                 h.blocks[1][answer: 0] = "It has been fine before"
                 h.blocks[3].items = ["Box breathing", "", ""]
             }
+            if UserDefaults.standard.string(forKey: "show") == "filled" { h.filling = true }
             library.keep(h)
             library.show(.edit(h.id))
         case "typed", "typedwidget", "reader": if let c = library.cards.first(where: { $0.typed == true }) { go([.page(.handout(c.id))]) }

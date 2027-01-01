@@ -22,13 +22,15 @@ online for its QR code.
 - `tools/icon.py` draws the icon.
 - Three tabs: `App/ShelfView.swift` is the library (everything made, packs, clients), `App/CreateView.swift` where new
   things start, `App/ToolsView.swift` the tools. The rules that keep them one app:
-  - Anything made opens in `App/ItemView.swift`, large, with Edit at the top and "Use this card" at the foot
-    (`App/UseView.swift`, one step deep). Editing is a step further, and its Done lands back there.
+  - Anything made opens in `App/ItemView.swift`, large, with Edit and Favorite at the top. At the foot is the one
+    thing it is most for (a tool of the same name, Fill in, or Widget or wallpaper) and beside it Send or print; each opens
+    its own screen (`App/UseView.swift`). What is done once goes in the menu. Editing is a step further, and its Done lands back there.
+  - Fill in writes on a copy (`Handout.toFill`), so the blank stays blank; on that copy it goes on where it was.
   - `App/Reader.swift` gives a card, a handout or a whole pack the full screen: a tap on the picture, or Look through.
   - Something new opens over Create, and is kept with Done or let go with Cancel; then the library shows it.
   - Packs and clients are one screen, `App/SetView.swift`. A client's name is shown nowhere but there and in Add to.
-  - A screen has one main button (`MainLabel`, `.mainButton()`), at its foot (`.foot {}`, which the rest fades under). What only the person can do on their phone
-    comes after it, in `StepsView`, never as text on the way.
+  - A screen has one main button (`MainLabel`, `.mainButton()`), at its foot (`.foot {}`, which the rest fades under). What only the person can do on
+    their phone comes after it, in `StepsView`, never as text on the way.
   - A look is a style for a template and lives in Create; a pack has a purpose and lives in the library.
 - `App/TypedCards.swift`: a handout whose type is a card keeps a drawn `SavedCard` under the same id, redrawn as its words
   change, so widgets, wallpapers and codes treat it as any card. Packs, sets and favorites name it by its handout.

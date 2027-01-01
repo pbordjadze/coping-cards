@@ -33,7 +33,7 @@ struct Parcel: Codable, Identifiable {
             switch p {
             case .card(let id): wanted.append(id)
             case .handout(let id):
-                guard let h = library.handout(id) else { continue }
+                guard let h = library.anyHandout(id) else { continue }
                 handouts.append(h)
                 wanted += h.blocks.compactMap(\.card) + (h.dress.map { [$0] } ?? [])
                 for b in h.blocks where b.kind == .picture || b.kind == .drawing { pictures[b.id.uuidString] = try? Data(contentsOf: Papers.picture(b.id)) }

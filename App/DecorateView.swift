@@ -7,7 +7,7 @@ struct DecorateView: View {
     @Environment(Library.self) private var library
     let id: UUID
     /// The widgets, or else the wallpapers.
-    var widgets: Bool
+    @State var widgets: Bool
     @State private var kit: Kit?
     @State private var failed = false
     @State private var style = Style()
@@ -22,13 +22,18 @@ struct DecorateView: View {
     @State private var choosing = false
     @State private var wanted: Set<Spot> = [.lock, .home]
 
+    init(id: UUID, widgets: Bool) { self.id = id; _widgets = State(initialValue: widgets) }
+
     private struct Choice: Equatable { var style: Style; var leaving: Set<Int>; var ready: Bool }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 if failed { ContentUnavailableView("This card's photo couldn't be opened", systemImage: "photo.badge.exclamationmark") } else {
-                    if widgets { widgetFaces } else { phones }
+                    if widgets {
+                        widgetFaces
+                        if library[id]?.long == true { Text("There's a lot on this card, so its words will be small. The large widget reads best.").font(.subheadline).foregroundStyle(Theme.quiet) }
+                    } else { phones }
                     if let kit {
                         choices(kit)
                         // the card whole uses none of them
@@ -49,6 +54,11 @@ struct DecorateView: View {
         .alert(told ?? "", isPresented: Binding { told != nil } set: { if !$0 { told = nil } }) {}
         .navigationTitle(widgets ? "Widget" : "Wallpaper")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("Make", selection: $widgets.animation(.snappy)) { Text("Widget").tag(true); Text("Wallpaper").tag(false) }.pickerStyle(.segmented).frame(width: 220).disabled(saving)
+            }
+        }
         .task { await open() }
         .task(id: Choice(style: style, leaving: leaving, ready: kit != nil)) { await redraw() }
     }
@@ -141,7 +151,10 @@ struct DecorateView: View {
     }
 
     private func open() async {
-        guard kit == nil, let card = library[id] else { return }
+        guard kit == nil else { return }
+        // a typed card is drawn with its latest words first
+        await library.settle([library.page(id)])
+        guard let card = library[id] else { failed = true; return }
         style = card.style
         leaving = card.leaving
         kit = await Studio.off { Studio.kit(card) }

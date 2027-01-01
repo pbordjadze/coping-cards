@@ -180,6 +180,8 @@ final class Library {
     var pictures = 0
 
     func handout(_ id: UUID) -> Handout? { handouts.first { $0.id == id } }
+    /// For sending: a ready-made page goes by its id too, without being in the library.
+    func anyHandout(_ id: UUID) -> Handout? { handout(id) ?? Template.find(id) }
     func client(_ id: UUID) -> Client? { clients.first { $0.id == id } }
 
     func keep(_ handout: Handout) {

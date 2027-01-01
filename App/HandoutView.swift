@@ -14,6 +14,8 @@ struct HandoutView: View {
     /// As it was when it opened.
     @State private var was: Handout?
     @State private var leaving = false
+    /// A drawing on it was changed, which the page itself doesn't show.
+    @State private var drew = false
     /// Done, and its picture is being drawn.
     @State private var finishing = false
     /// Where to scroll to and start typing: a piece just added, or the next blank.
@@ -61,6 +63,7 @@ struct HandoutView: View {
                 DrawView(block: block.id) { made in
                     drawing = nil
                     guard made else { return }
+                    drew = true
                     if !FileManager.default.fileExists(atPath: Papers.picture(block.id).path) { page?.blocks.removeAll { $0.id == block.id }; return }
                     if page?.blocks.contains(where: { $0.id == block.id }) == false { insert(block) }
                     library.pictures += 1
@@ -80,6 +83,8 @@ struct HandoutView: View {
                 was = page
                 last = page
                 if page == nil { dismiss() }
+                // a copy made to be written on starts at its first blank, once it has opened
+                if new, page?.filling == true { Task { try? await Task.sleep(for: .milliseconds(700)); if let n = next { touched = n.block; start = n } } }
                 #if DEBUG
                 let show = UserDefaults.standard.string(forKey: "show")
                 dressing = show == "dress" || show == "lookdress"
@@ -328,13 +333,13 @@ struct HandoutView: View {
         page?.blocks.insert(copy, at: i + 1)
     }
 
-    private var changed: Bool { page.map { now in var old = was ?? now; old.changed = now.changed; return old != now } ?? false }
+    private var changed: Bool { drew || page.map { now in var old = was ?? now; old.changed = now.changed; return old != now } ?? false }
     /// Nothing on it, and nothing done to it.
     private var untouched: Bool { !changed && page?.title.isEmpty == true && page?.blocks.allSatisfy { $0.kind == .words && $0.text.isEmpty } == true }
 
     private func finish() {
         guard new else { save(); leave { dismiss() }; return }
-        if untouched { letGo(); return }
+        if untouched || (page?.filling == true && !changed) { letGo(); return }
         save()
         leave {
             // the library turns to it unseen, and this uncovers it

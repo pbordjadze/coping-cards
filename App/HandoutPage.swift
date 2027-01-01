@@ -659,7 +659,7 @@ private struct Columns: Layout {
         for p in pages {
             switch p {
             case .card(let id): if let card = library[id] { print(card, into: c) }
-            case .handout(let id): if let h = library.handout(id) { print(h, into: c) }
+            case .handout(let id): if let h = library.anyHandout(id) { print(h, into: c) }
             }
         }
         c.closePDF()
@@ -699,7 +699,7 @@ private struct Columns: Layout {
             case .handout(let id):
                 // a typed card goes as the card it is
                 if let card = library[id], card.long != true { return [Shelf.clean(id, .front)] }
-                guard let h = library.handout(id), let png = picture(h)?.pngData() else { return [] }
+                guard let h = library.anyHandout(id), let png = picture(h)?.pngData() else { return [] }
                 let at = file("\(i + 1) \(h.name)", "png")
                 return (try? png.write(to: at, options: .atomic)) == nil ? [] : [at]
             }

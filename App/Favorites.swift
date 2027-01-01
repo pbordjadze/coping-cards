@@ -10,6 +10,20 @@ struct FavoriteButton: View {
     }
 }
 
+/// The same in plain sight: a heart that turns into the gem a favorite wears everywhere else.
+struct FavoriteToggle: View {
+    @Environment(Library.self) private var library
+    var page: Client.Page
+    var body: some View {
+        let on = library.favorites.contains(page)
+        Button { withAnimation(.snappy) { library.favor(page) } } label: {
+            if on { Gem().frame(width: 22, height: 22) } else { Image(systemName: "heart") }
+        }
+        .sensoryFeedback(.selection, trigger: on)
+        .accessibilityLabel("Favorite").accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
 /// A gem stuck on the corner of a favorite.
 private struct Favored: ViewModifier {
     @Environment(Library.self) private var library

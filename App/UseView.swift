@@ -1,99 +1,35 @@
 import SwiftUI
 
-/// Everything a card or handout can become, in one place and one step deep. Scanned or typed, a card has all of it.
+/// What opens over a card or handout: handing it over, putting it on a phone, or putting it with others.
 struct UseView: View {
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
     let page: Client.Page
-    var first: Next?
-    @State private var path: [Next] = []
-    /// Whether a page that isn't a card would fit on one; nothing until it has been tried.
-    @State private var fits: Bool?
+    var first: Next
 
     /// `printed` is a print that carries its QR code.
     enum Next: String, Hashable { case widget, wallpaper, send, print, printed, code, add }
 
     private var id: UUID { page.id }
-    private var name: String { library[id]?.title ?? library.handout(id)?.name ?? "" }
 
     var body: some View {
-        NavigationStack(path: $path) {
-            List {
-                if library[id] != nil {
-                    Section {
-                        go(.widget, "Widget", "square.grid.2x2")
-                        go(.wallpaper, "Wallpaper", "iphone.gen3")
-                    } header: { Text("On a phone") } footer: { if library[id]?.long == true { Text("There's a lot on this card, so its words will be small. The large widget reads best.") } }
-                }
-                Section("Give it to someone") {
-                    go(.send, "Send", "square.and.arrow.up", "In a text or an email")
-                    go(.print, "Print", "printer")
-                    if library[id] != nil { go(.code, "QR code", "qrcode", "They scan it, and the card opens on their phone") }
-                }
-                if library[id] == nil {
-                    Section("Fill it in") {
-                        Button {
-                            guard let h = library.handout(id) else { return }
-                            let copy = library.duplicate(h)
-                            dismiss()
-                            library.show(.edit(copy.id))
-                        } label: { Choice(title: "Type on a copy", note: "This one stays as it is", icon: "square.and.pencil") }
-                    }
-                }
-                Section { go(.add, "Add to a pack or client", "tray.and.arrow.down", inside) } header: { Text("Keep it with others") }
-                if library[id] == nil { asACard }
-            }
-            .scrollContentBackground(.hidden)
-            .background(Theme.paper)
-            .navigationTitle(name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
-            .navigationDestination(for: Next.self) { n in
-                switch n {
-                case .widget: DecorateView(id: id, widgets: true)
-                case .wallpaper: DecorateView(id: id, widgets: false)
-                case .send: SendList(pages: [page], name: name, prints: library[id] == nil)
-                case .print: if library[id] == nil { PagePrint(id: id) } else { PrintView(id: id) }
-                case .printed: PrintView(id: id, sheet: .handouts)
-                case .code: CodePage(id: id)
-                case .add: AddToView(page: page)
-                }
-            }
-        }
-        .task {
-            await library.settle([page])
-            if library[id] == nil, let h = library.handout(id) { fits = Press.card(h)?.fits ?? false }
-            if let first { path = [first] }
+        NavigationStack {
+            place(first)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
+                .navigationDestination(for: Next.self) { place($0) }
         }
     }
 
-    /// Widgets and wallpapers are made of cards, so a page says how to become one.
-    @ViewBuilder private var asACard: some View {
-        if let fits {
-            Section {
-                if fits {
-                    Button { if var h = library.handout(id) { h.material = .cards; library.keep(h) } } label: { Label("Make it a card", systemImage: "rectangle.portrait.on.rectangle.portrait") }
-                } else {
-                    Button {
-                        guard var h = library.handout(id)?.copied() else { return }
-                        h.material = .cards
-                        library.keep(h)
-                        dismiss()
-                        library.show(.edit(h.id))
-                    } label: { Label("Start a card from a copy", systemImage: "plus.rectangle.portrait") }
-                }
-            } header: { Text("As a card") } footer: { Text(fits ? "It's short enough to fit on one, and a card can be a widget or a wallpaper." : "A card can be a widget or a wallpaper. This page is too long for one, so shorten a copy.") }
+    @ViewBuilder private func place(_ n: Next) -> some View {
+        switch n {
+        case .widget: DecorateView(id: id, widgets: true)
+        case .wallpaper: DecorateView(id: id, widgets: false)
+        case .send: SendList(pages: [page], name: library[id]?.title ?? library.handout(id)?.name ?? "", prints: false, codes: library[id] != nil || library.handout(id)?.isCard == true)
+        case .print: if library[id] == nil { PagePrint(id: id) } else { PrintView(id: id) }
+        case .printed: PrintView(id: id, sheet: .handouts)
+        case .code: CodePage(id: id)
+        case .add: AddToView(page: page)
         }
-    }
-
-    /// The packs by name, and nothing of clients: one of them may be looking on.
-    private var inside: String {
-        let names = library.packs.filter { $0.pages.contains(page) }.map(\.name)
-        return names.isEmpty ? "" : "In \(names.formatted(.list(type: .and)))"
-    }
-
-    private func go(_ next: Next, _ title: String, _ icon: String, _ note: String = "") -> some View {
-        NavigationLink(value: next) { Choice(title: title, note: note, icon: icon) }
     }
 }
 
@@ -110,14 +46,40 @@ struct Choice: View {
     }
 }
 
-/// What is under a card or a handout: sending it, in plain sight, and everything else it can become.
-struct UseButtons: View {
+/// What is under a card or a handout. The one thing it is most for comes first: doing it, writing on it, or else putting
+/// it on a phone. Sending it is always beside that, in plain sight.
+struct UseButtons<Main: View>: View {
     var card: Bool
-    var tap: (UseView.Next?) -> Void
+    var tap: (UseView.Next) -> Void
+    /// Nothing, when it is only to look at.
+    private var main: Main?
+
+    init(card: Bool, tap: @escaping (UseView.Next) -> Void, @ViewBuilder main: () -> Main) { self.card = card; self.tap = tap; self.main = main() }
+    init(card: Bool, tap: @escaping (UseView.Next) -> Void) where Main == EmptyView { self.card = card; self.tap = tap }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if let main, card { main.mainButton() }
+            HStack(spacing: 12) {
+                if main == nil, !card { Button { tap(.send) } label: { MainLabel("Send or print") }.mainButton() } else { Button { tap(.send) } label: { FootLabel("Send or print") }.sideButton() }
+                if let main, !card { main.mainButton() } else if card {
+                    let phone = Button { tap(.widget) } label: { FootLabel("Widget or wallpaper") }
+                    if main == nil { phone.mainButton() } else { phone.sideButton() }
+                }
+            }
+        }
+        .twoUp()
+    }
+}
+
+/// Under a pack, whoever made it, and a client's set.
+struct SetButtons: View {
+    var look: () -> Void
+    var send: () -> Void
     var body: some View {
         HStack(spacing: 12) {
-            Button { tap(.send) } label: { Label("Send", systemImage: "square.and.arrow.up").font(.headline).lineLimit(1).minimumScaleFactor(0.7).padding(.vertical, 4) }.buttonStyle(.glass).controlSize(.large)
-            Button { tap(nil) } label: { Text(card ? "Use this card" : "Use this handout").font(.headline).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 8).padding(.vertical, 4) }.mainButton()
+            Button(action: look) { FootLabel("Look through") }.sideButton()
+            Button(action: send) { FootLabel("Send or print", wide: true) }.mainButton()
         }
         .twoUp()
     }

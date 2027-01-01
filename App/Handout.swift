@@ -25,6 +25,8 @@ struct Handout: Codable, Identifiable, Equatable {
     var tape: Tape.Pattern? = .waves
     /// Where it is found, when someone has said; see `sort`.
     var material: Genre?
+    /// A copy made to be written on, so its blank stays blank; writing on it again goes on with this one.
+    var filling: Bool?
     var made = Date.now
     var changed = Date.now
 
@@ -55,6 +57,14 @@ struct Handout: Codable, Identifiable, Equatable {
         }
         return copy
     }
+}
+
+extension Handout {
+    /// Whether it asks for something to be written or chosen on it.
+    var fillable: Bool { filling == true || blocks.contains { $0.kind == .scale || $0.kind == .diagram || !$0.blanks.isEmpty } }
+
+    /// A copy to write on.
+    @MainActor func toFill() -> Handout { var h = copied(); h.filling = true; return h }
 }
 
 /// The types of material, in the order they are offered.

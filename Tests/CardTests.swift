@@ -1,5 +1,6 @@
 @testable import CopingCards
 import CardKit
+import PDFKit
 import SwiftUI
 import WidgetKit
 import XCTest
@@ -561,5 +562,24 @@ final class CardTests: XCTestCase {
         for x in [h, page] { library.delete(x) }
         XCTAssertFalse(library.favorites.contains(.handout(page.id)))
         XCTAssertNil(CopingCards.Parcel.read(try XCTUnwrap(Bundle.main.url(forResource: "Sample", withExtension: "jpg"))))
+    }
+    /// A ready-made pack is sent and printed without being in the library.
+    @MainActor func testAReadyMadePackCanBeSent() throws {
+        let library = CopingCards.Library(), s = Starter.all[0], pages = s.pages.map { CopingCards.Client.Page.handout($0.id) }
+        XCTAssertEqual(Press.pictures(pages, library).count, pages.count)
+        let pdf = try XCTUnwrap(PDFDocument(url: XCTUnwrap(Press.pdf(pages, named: s.name, library))))
+        XCTAssertGreaterThanOrEqual(pdf.pageCount, pages.count)
+        XCTAssertEqual(CopingCards.Parcel(pages, library).handouts.map(\.title), s.pages.map(\.title))
+    }
+
+    /// Filling in writes on a copy, and only what asks for writing offers it.
+    @MainActor func testFillingInLeavesTheBlank() {
+        let blank = CopingCards.Template.thoughts.page, mine = blank.toFill()
+        XCTAssertNotEqual(blank.id, mine.id)
+        XCTAssertEqual(mine.filling, true)
+        XCTAssertNil(blank.filling)
+        XCTAssertEqual(mine.title, blank.title)
+        XCTAssertTrue(blank.fillable)
+        XCTAssertFalse(CopingCards.Template.breathing.page.fillable)
     }
 }

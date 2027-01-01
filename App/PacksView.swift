@@ -84,6 +84,7 @@ struct StarterView: View {
     let id: UUID
     var zoom: Namespace.ID
     @State private var reading: Reader.Open?
+    @State private var sending = false
 
     var body: some View {
         if let s = Starter.all.first(where: { $0.id == id }) {
@@ -104,7 +105,14 @@ struct StarterView: View {
                 .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 40)
             }
             .background(Theme.paper)
-            .foot { Button { reading = Reader.Open(leaves: s.pages.map(Reader.Leaf.handout)) } label: { MainLabel("Look through") }.mainButton() }
+            .foot { SetButtons { reading = Reader.Open(leaves: s.pages.map(Reader.Leaf.handout)) } send: { sending = true } }
+            .sheet(isPresented: $sending) {
+                let pages = s.pages.map { Client.Page.handout($0.id) }
+                SendView(pages: pages, name: s.name, pack: Pack(name: s.name, by: "Ready-made", pages: pages), tools: !s.tools.isEmpty)
+            }
+            #if DEBUG
+            .onAppear { if UserDefaults.standard.string(forKey: "show") == "startersend" { sending = true } }
+            #endif
             .fullScreenCover(item: $reading) { Reader($0) }
             .navigationTitle(s.name)
             .navigationBarTitleDisplayMode(.large)
@@ -126,6 +134,7 @@ struct SampleView: View {
     let id: UUID
     var open: (Spot) -> Void
     @State private var reading: Reader.Open?
+    @State private var sending = false
 
     var body: some View {
         if let h = Template.find(id) {
@@ -137,12 +146,17 @@ struct SampleView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.paper)
                 .foot {
-                    Button { let mine = h.copied(); library.keep(mine); open(.page(.handout(mine.id))) } label: { MainLabel("Add to my library") }.mainButton()
+                    HStack(spacing: 12) {
+                        Button { sending = true } label: { FootLabel("Send or print") }.sideButton()
+                        Button { let mine = h.copied(); library.keep(mine); open(.page(.handout(mine.id))) } label: { FootLabel("Add to my library") }.mainButton()
+                    }
+                    .twoUp()
                 }
+                .sheet(isPresented: $sending) { SendView(pages: [.handout(id)], name: h.name) }
                 .navigationTitle(h.name)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar(.hidden, for: .tabBar)
-                .toolbar { ToolbarItem(placement: .primaryAction) { Menu("More", systemImage: "ellipsis") { FavoriteButton(page: .handout(id)) } } }
+                .toolbar { ToolbarItem(placement: .primaryAction) { FavoriteToggle(page: .handout(id)) } }
         }
     }
 }
