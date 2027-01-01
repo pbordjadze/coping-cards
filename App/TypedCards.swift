@@ -51,6 +51,7 @@ extension Handout {
 extension Press {
     struct Face { var image: UIImage; var size: CardSize; var upright: Bool; var fits: Bool }
 
+    /// Past 480 wide its words would print under 7 points on a 3 by 5, too small to read.
     /// A handout on an index card: lying down if it is short, else standing, with the largest type that leaves room for it all.
     static func card(_ h: Handout) -> Face? {
         func laid(_ wide: CGFloat) -> some View {
@@ -70,7 +71,7 @@ extension Press {
             return r.uiImage.map { Face(image: $0, size: .threeByFive, upright: upright, fits: fits) }
         }
         for wide: CGFloat in [390, 440, 500, 560] where tall(wide) <= wide * 0.6 { return face(wide, wide * 0.6, upright: false, fits: true) }
-        for wide: CGFloat in [390, 430, 480, 540, 610, 680] where tall(wide) <= wide / 0.6 { return face(wide, wide / 0.6, upright: true, fits: true) }
+        for wide: CGFloat in [390, 420, 450, 480] where tall(wide) <= wide / 0.6 { return face(wide, wide / 0.6, upright: true, fits: true) }
         for wide: CGFloat in [800, 950, 1100, 1300, 1600] where tall(wide) <= wide / 0.6 { return face(wide, wide / 0.6, upright: true, fits: false) }
         return face(1600, 1600 / 0.6, upright: true, fits: false)
     }

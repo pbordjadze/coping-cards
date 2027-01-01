@@ -144,16 +144,18 @@ struct ShelfView: View {
     }
 
     private func packTile(_ spot: Spot, _ name: String, _ note: String, _ sheets: [Fan.Sheet]) -> some View {
-        link(spot) { Tile(title: name, note: note) { Fan(sheets: sheets, scale: 1.9) } }
+        link(spot) { Tile(title: name, note: note) {
+            if sheets.isEmpty { Image(systemName: "plus").font(.title).foregroundStyle(Theme.quiet) } else { Fan(sheets: sheets, scale: 1.9) }
+        } }
     }
 
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 ForEach(Only.allCases) { o in
                     Button { only = o } label: {
                         Text(o.rawValue).font(.subheadline.weight(.semibold)).foregroundStyle(only == o ? Color.white : Color.primary)
-                            .padding(.horizontal, 15).padding(.vertical, 9)
+                            .padding(.horizontal, 11).padding(.vertical, 9)
                             .background(only == o ? Theme.signature : Theme.surface, in: .capsule)
                             .overlay { Capsule().strokeBorder(.primary.opacity(0.08), lineWidth: 0.5) }
                     }

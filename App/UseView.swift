@@ -32,7 +32,8 @@ struct UseView: View {
                 }
                 Section { NavigationLink(value: Next.add) { row("Add to a pack or client", inside, "tray.and.arrow.down") } }
             }
-            .foregroundStyle(.primary)
+            .scrollContentBackground(.hidden)
+            .background(Theme.paper)
             .navigationTitle(name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
@@ -55,7 +56,7 @@ struct UseView: View {
 
     private var fullPage: some View {
         Section {
-            row("Widget or wallpaper", "These show cards, and this is a full page", "square.grid.2x2").foregroundStyle(.secondary)
+            row("Widget or wallpaper", "These show cards, and this is a full page", "square.grid.2x2", plain: false)
             if fits == true {
                 Button { if var h = library.handout(id) { h.material = .cards; library.keep(h) } } label: { Label("Make it a card", systemImage: "rectangle.portrait.on.rectangle.portrait") }
             }
@@ -65,12 +66,12 @@ struct UseView: View {
     }
 
     private var inside: String {
-        let n = library.packs.filter { $0.pages.contains(page) }.count + library.clients.filter { $0.pages.contains(page) }.count
-        return n == 0 ? "To find it with what goes with it" : n == 1 ? "In one now" : "In \(n) now"
+        let names = library.packs.filter { $0.pages.contains(page) }.map(\.name) + library.clients.filter { $0.pages.contains(page) }.map(\.name)
+        return names.isEmpty ? "To find it with what goes with it" : "In \(names.formatted(.list(type: .and)))"
     }
 
-    private func row(_ title: String, _ note: String, _ icon: String) -> some View {
-        Label { VStack(alignment: .leading, spacing: 2) { Text(title); Text(note).font(.subheadline).foregroundStyle(Theme.quiet) } } icon: { Image(systemName: icon).foregroundStyle(.tint) }
+    private func row(_ title: String, _ note: String, _ icon: String, plain: Bool = true) -> some View {
+        Label { VStack(alignment: .leading, spacing: 2) { Text(title).foregroundStyle(plain ? Color.primary : Theme.quiet); Text(note).font(.subheadline).foregroundStyle(Theme.quiet) } } icon: { Image(systemName: icon).foregroundStyle(.tint) }
             .padding(.vertical, 6)
     }
 }
@@ -106,6 +107,8 @@ struct AddToView: View {
                 Button("New client", systemImage: "plus") { naming = .client }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.paper)
         .navigationTitle("Add to")
         .navigationBarTitleDisplayMode(.inline)
         .naming($naming) { kind, name in

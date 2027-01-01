@@ -16,6 +16,9 @@ enum Template: String, CaseIterable, Identifiable {
         return h
     }
 
+    /// One of these to keep, as Create makes it.
+    @MainActor var page: Handout { Self.pages[Self.allCases.firstIndex(of: self)!].copied() }
+
     /// The same id on every phone and at every launch, so a template can be a favorite. The numbers never change;
     /// a new template takes the next one.
     private var steady: UUID {
