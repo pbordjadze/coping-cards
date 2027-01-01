@@ -64,20 +64,6 @@ struct Sheet {
         return p.svg(high, l.ground)
     }
 
-    static func create(_ l: PageLook) -> String {
-        let d = l.dyes()
-        var p = Sheet()
-        p.put(l.grain(CGSize(width: 390, height: 360)), 0, 0)
-        p.say("Create", 20, 40, 32, d.accent, l.titleFace, 700)
-        for i in 0..<4 {
-            let x = 20 + CGFloat(i % 2) * 181, y = 70 + CGFloat(i / 2) * 118
-            p.put(l.tile(CGSize(width: 169, height: 106), i, d), x, y)
-            p.say("◎", x + 84, y + 46, 24, l.onTile(i, d), "sans-serif", 400, mid: true)
-            p.say(["Scan a card", "Scan from Photos", "Blank card", "Blank handout"][i], x + 84, y + 84, 15, l.onTile(i, d), l.face, 600, mid: true)
-        }
-        return p.svg(330, l.ground)
-    }
-
     /// The two exercise widgets, 170 across.
     static func widgets(_ l: PageLook) -> String {
         var p = Sheet()
@@ -103,6 +89,6 @@ struct Sheet {
     }
 
     static func main() {
-        print("<body style='margin:16px;background:#888;display:flex;flex-wrap:wrap;gap:16px;width:1230px'>" + PageLook.allCases.map(page).joined() + PageLook.allCases.map(create).joined() + PageLook.allCases.map(widgets).joined() + "</body>")
+        print("<body style='margin:16px;background:#888;display:flex;flex-wrap:wrap;gap:16px;width:1230px'>" + PageLook.allCases.map(page).joined() + PageLook.allCases.map(widgets).joined() + "</body>")
     }
 }

@@ -366,7 +366,7 @@ private struct BlockBody: View {
     @ViewBuilder private func bullet(_ i: Int) -> some View {
         let s = dress.size
         if let look = dress.look { Path { p in p.addLines(look.bullet.map { CGPoint(x: $0.x * s * 0.8, y: $0.y * s * 0.8) }); p.closeSubpath() }.fill(dress.dyes?.turn(i).color ?? dress.accent).frame(width: s * 0.8, height: s * 0.8) } else {
-            Circle().fill(dress.accent).frame(width: s * 0.38, height: s * 0.38)
+            Sparkle(pinch: 0.3).fill(dress.accent).frame(width: s * 0.72, height: s * 0.72)
         }
     }
 

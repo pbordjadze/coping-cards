@@ -150,7 +150,7 @@ struct HandoutView: View {
         // dark icons by night too, over a white page
         .toolbarColorScheme(dark ? .dark : .light, for: .navigationBar)
         .foot { bar }
-        .tint(dress?.look == nil ? Theme.accent : dress?.accent)
+        .tint(Theme.accent)
         .overlay { if finishing { MoonWait().padding(22).glassEffect(.regular, in: .rect(cornerRadius: Theme.corner)) } }
         .disabled(finishing)
     }
@@ -177,7 +177,7 @@ struct HandoutView: View {
             }
             .menuOrder(.fixed).buttonBorderShape(.circle).labelStyle(.iconOnly)
             Spacer()
-            if typing, let next { Button("Next blank") { touched = next.block; start = next }.font(lettering) } else { Button("Page style") { dressing = true }.font(lettering) }
+            if typing, let next { Button("Next blank") { touched = next.block; start = next } } else { Button("Page style") { dressing = true } }
             Spacer()
             format.buttonBorderShape(.circle).labelStyle(.iconOnly)
         }
@@ -187,8 +187,6 @@ struct HandoutView: View {
         .environment(\.colorScheme, dark ? .dark : .light)
     }
 
-    /// The bar's words, written as the page's are.
-    private var lettering: Font { dress?.look.map { Faces.grown($0.face, 18, .headline, .semibold) } ?? .headline }
     private var dark: Bool { dress?.look?.dark == true }
 
     private struct Seen: Equatable {
@@ -447,7 +445,7 @@ struct DressView: View {
 
     var body: some View {
         NavigationStack {
-            Form { Group {
+            Form {
                 Section("Look") {
                     LookRow(look: Binding { handout.style } set: { if $0 != handout.style { handout = handout.wearing($0) } }) {}
                         .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 0))
@@ -471,13 +469,12 @@ struct DressView: View {
                 Section("Color") { Swatches(color: $handout.color, own: handout.dress == nil ? handout.style?.accent.color ?? handout.tape?.ink ?? Craft.plum : Craft.plum) }
                 Section { Toggle("This is a card", isOn: Binding { handout.isCard } set: { handout.material = $0 ? .cards : nil }).disabled(online) } footer: { Text(online ? "Its printed QR code opens it as a card. Take it offline first to change this." : "A card can be a widget and a wallpaper, and has copies to print at the size of an index card.") }
                 Section { TextField("Your name or practice", text: $foot) } footer: { Text("Printed small at the foot of every handout.") }
-            }.listRowBackground(PageLook.row(handout.style)) }
-            .wearing(handout.style)
+            }
             .navigationTitle("Page style")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } } }
         }
-        .tint(handout.style?.accent.color ?? Theme.accent)
+        .tint(Theme.accent)
         .presentationDetents([.medium, .large])
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
     }

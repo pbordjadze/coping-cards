@@ -55,8 +55,9 @@ online for its QR code.
   what each makes of a page's plain parts: lines, boxes to tick, headings, scales, tables, the paper and its foot. Both are
   plain geometry, which `tools/looks/look.sh` shows without a Mac; `App/LookPaint.swift` puts it on the screen. Any page can wear
   one, and every template comes in all of them. A colour chosen by hand takes the place of all of a look's own (`Dyes.take`).
-- Create wears the look chosen at its top, and so does what is begun there; the page editor and its sheets wear the page's
-  (`.wearing(look)`, and `\.pageLook` for tiles, headings and how a button gives). **Adding a look**: its case and art in
+- The app's own look, Moonlight, is the first choice. The look chosen at the top of Create is what is begun there is made in;
+  screens, sheets and buttons stay Moonlight, and only the page itself wears a look. Each look has Paint by Moonlight's
+  crescent and stars in its own hand (`Painter.crescent`, `.star`). **Adding a look**: its case and art in
   `Looks.swift`, then each `switch` the compiler stops at, and the two lists widgets offer (`Wear`, `StepWear`).
 - The exercise widgets wear a look too: `App/LookSteps.swift` draws the box and what goes around it, `App/StepFace.swift` shows them.
 - `App/Tool.swift`: the tools and the ready-made packs (`Starter`: pages and tools for one purpose, in one look), as data.

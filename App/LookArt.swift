@@ -16,18 +16,9 @@ extension GraphicsContext {
     }
 }
 
-extension EnvironmentValues {
-    /// The look a screen wears, where it wears one.
-    @Entry var pageLook: PageLook?
-}
-
 extension PageLook {
     /// How heavy its titles are.
     var titleWeight: Font.Weight { switch self { case .cut: .black; case .ink, .glow, .engraved: .regular; case .poster, .pencil, .minarets: .bold } }
-    /// Its titles' lettering, for a screen: it grows with the phone's text size.
-    @MainActor func lettering(_ size: CGFloat, _ style: Font.TextStyle, _ weight: Font.Weight? = nil) -> Font {
-        Faces.member(titleFace, weight ?? titleWeight, false).map { .custom($0, size: size, relativeTo: style) } ?? .system(style, weight: weight ?? titleWeight)
-    }
 }
 
 /// A look's art, as wide as it is given.

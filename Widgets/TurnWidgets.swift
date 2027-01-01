@@ -134,12 +134,12 @@ enum Which: String, AppEnum {
     var made: Exercise { switch self { case .box: .box; case .senses: .senses } }
 }
 
-/// What the exercise wears. Plain is the app's own tape, moon and stars.
+/// What the exercise wears. Moonlight is the app's own tape, moon and stars.
 enum StepWear: String, AppEnum {
     case plain, minarets, cut, ink, glow, poster, pencil, engraved
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Look"
     static let caseDisplayRepresentations: [StepWear: DisplayRepresentation] = [
-        .plain: "Plain", .minarets: "Minarets", .cut: "Cut paper", .ink: "Brush and ink", .glow: "Glowing bay", .poster: "Mid-century", .pencil: "Colored pencil", .engraved: "Engraved",
+        .plain: "Moonlight", .minarets: "Minarets", .cut: "Cut paper", .ink: "Brush and ink", .glow: "Glowing bay", .poster: "Mid-century", .pencil: "Colored pencil", .engraved: "Engraved",
     ]
     var look: PageLook? {
         switch self { case .plain: nil; case .minarets: .minarets; case .cut: .cut; case .ink: .ink; case .glow: .glow; case .poster: .poster; case .pencil: .pencil; case .engraved: .engraved }

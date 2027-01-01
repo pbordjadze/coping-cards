@@ -38,7 +38,8 @@ struct DiagramView: View {
 /// A diagram small, to choose by.
 struct DiagramTile: View {
     var diagram: Diagram
-    @Environment(\.pageLook) private var look
+    /// The look of the page it would begin.
+    var look: PageLook?
     var body: some View {
         let paper = look?.ground.color ?? .white
         let n = diagram.start, tall = diagram.height(n)
