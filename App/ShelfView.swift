@@ -98,7 +98,7 @@ struct ShelfView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
                 chips
-                if only == .all, search.isEmpty, !library.favorites.isEmpty { FavoritesRow { path.append($0) }.padding(.horizontal, -20) }
+                if only == .all, search.isEmpty, !library.favorites.isEmpty { FavoritesRow { path.append(.page($0)) }.padding(.horizontal, -20) }
                 cardShelf
                 handoutShelf
                 packShelf
