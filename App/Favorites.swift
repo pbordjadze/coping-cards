@@ -1,42 +1,5 @@
 import SwiftUI
 
-/// What someone reaches for most, in a row: cards, handouts and templates. It can sit on any screen.
-struct FavoritesRow: View {
-    @Environment(Library.self) private var library
-    var open: (Client.Page) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            GridHeading(text: "Favorites").padding(.horizontal, 20)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 16) {
-                    ForEach(library.favorites, id: \.self) { p in
-                        Button { tap(p) } label: { picture(p).frame(width: 132) }
-                            .buttonStyle(Pressable())
-                            .contextMenu { FavoriteButton(page: p) }
-                    }
-                }
-                .padding(.horizontal, 20).padding(.bottom, 12)
-            }
-            .scrollClipDisabled()
-        }
-    }
-
-    @ViewBuilder private func picture(_ p: Client.Page) -> some View {
-        if let card = library[p.id] { CardTile(card: card) } else if let h = library.handout(p.id) ?? template(p.id) { HandoutTile(handout: h) }
-    }
-
-    private func template(_ id: UUID) -> Handout? { Template.pages.first { $0.id == id } }
-
-    /// A template is copied to be used; anything else opens as it is.
-    private func tap(_ p: Client.Page) {
-        guard case .handout(let id) = p, let t = template(id) else { open(p); return }
-        let mine = t.copied()
-        library.keep(mine)
-        open(.handout(mine.id))
-    }
-}
-
 /// Makes something a favorite, or lets it go.
 struct FavoriteButton: View {
     @Environment(Library.self) private var library

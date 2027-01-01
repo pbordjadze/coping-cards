@@ -80,3 +80,14 @@ struct GridHeading: View {
     var text: String
     var body: some View { Text(text).font(.display(.title2)).accessibilityAddTraits(.isHeader) }
 }
+
+/// The words on a screen's one main button, which keeps one size and one place: the foot of the screen.
+struct MainLabel: View {
+    var words: String
+    init(_ words: String) { self.words = words }
+    var body: some View { Text(words).font(.headline).frame(minWidth: 200).padding(.vertical, 4) }
+}
+
+extension View {
+    func mainButton() -> some View { buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large) }
+}

@@ -5,6 +5,7 @@ struct ToolsView: View {
     @Environment(Library.self) private var library
     @Namespace private var zoom
     @State private var path: [Exercise] = []
+    @State private var adding = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -12,23 +13,24 @@ struct ToolsView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18, alignment: .top)], spacing: 26) {
                         ForEach(Exercise.allCases) { e in
-                            NavigationLink(value: e) { Tile(title: e.title) { picture(e) } }
+                            NavigationLink(value: e) { Tile(title: e.title, note: e.note) { picture(e) } }
                                 .buttonStyle(Pressable())
                                 .matchedTransitionSource(id: e, in: zoom)
                         }
                     }
-                    Text("These come as a widget too, called Exercise. Each tap on it shows the next step.").font(.footnote).foregroundStyle(Theme.quiet)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
             }
             .background(Theme.paper)
-            .navigationTitle("Exercises")
+            .navigationTitle("Tools")
             .navigationDestination(for: Exercise.self) { e in
                 Group { switch e { case .box: BreatheView(); case .senses: SensesView() } }
                     .navigationTitle(e.title)
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar(.hidden, for: .tabBar)
+                    .toolbar { ToolbarItem(placement: .primaryAction) { Button("Add as a widget", systemImage: "square.grid.2x2") { adding = true } } }
+                    .sheet(isPresented: $adding) { StepsView(title: "Add the widget", steps: StepsView.widget("Exercise", "“\(e.title)”"), note: "Each tap on it shows the next step.") }
                     .navigationTransition(.zoom(sourceID: e, in: zoom))
             }
         }
@@ -69,11 +71,10 @@ struct BreatheView: View {
             VStack(spacing: 18) {
                 Picker("Seconds a side", selection: $side) { ForEach(3...6, id: \.self) { Text("\($0) seconds").tag($0) } }
                     .pickerStyle(.segmented).opacity(began == nil ? 1 : 0).disabled(began != nil)
-                Button { began = began == nil ? .now : nil } label: { Text(began == nil ? "Start" : "Stop").font(.headline).frame(minWidth: 180).padding(.vertical, 4) }
-                    .buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large)
                 Text("If you feel dizzy, stop and breathe as you normally do.").font(.footnote).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
+                Button { began = began == nil ? .now : nil } label: { MainLabel(began == nil ? "Start" : "Stop") }.mainButton()
             }
-            .padding(.horizontal, 24).padding(.bottom, 20)
+            .padding(.horizontal, 24).padding(.bottom, 8)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.paper)
@@ -133,11 +134,10 @@ struct SensesView: View {
                     .accessibilityElement().accessibilityLabel("\(found) found")
             }
             Spacer()
-            Button(action: tap) { Text(over ? "Start again" : "Found one").font(.headline).frame(minWidth: 180).padding(.vertical, 4) }
-                .buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large)
+            Button(action: tap) { MainLabel(over ? "Start again" : "Found one") }.mainButton()
         }
         .multilineTextAlignment(.center)
-        .padding(24)
+        .padding(.horizontal, 24).padding(.top, 24).padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.paper)
         .animation(.snappy, value: place)
@@ -157,4 +157,8 @@ struct SensesView: View {
             if place == was, found >= steps[was].count { place += 1; found = 0 }
         }
     }
+}
+
+extension Exercise {
+    var note: String { switch self { case .box: "Slow your breath"; case .senses: "Notice where you are" } }
 }

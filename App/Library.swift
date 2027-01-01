@@ -260,7 +260,7 @@ final class Library {
             keep(Client(name: "J.", pages: [.card(card.id)] + handouts.prefix(2).map { .handout($0.id) }))
             keep(Client(name: "Sunflower", pages: [.card(card.id)]))
             favor(.card(card.id))
-            favor(.handout(Template.pages[4].id))
+            favor(.handout(handouts[0].id))
             keep(Pack(name: "Calm down kit", pages: [.card(card.id)] + handouts.suffix(2).map { .handout($0.id) }))
             keep(Pack(name: "Mine"))
             await drawing[card.id]?.value

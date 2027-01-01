@@ -13,7 +13,7 @@ struct CopingCardsApp: App {
     }
 }
 
-/// The app's places: what you have, making something new, and exercises for the moment.
+/// The app's places: what you have, making something new, and tools for the moment.
 struct HomeView: View {
     @Environment(Library.self) private var library
     @State private var parcel: Parcel?
@@ -31,7 +31,7 @@ struct HomeView: View {
         TabView(selection: $library.place) {
             Tab("Library", systemImage: "square.grid.2x2", value: Place.library) { ShelfView() }
             Tab("Create", systemImage: "plus.square.on.square", value: Place.create) { CreateView() }
-            Tab("Exercises", systemImage: "wind", value: Place.exercises) { ToolsView() }
+            Tab("Tools", systemImage: "wind", value: Place.exercises) { ToolsView() }
         }
         .onOpenURL { url in
             library.place = .library

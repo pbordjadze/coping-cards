@@ -17,6 +17,9 @@ struct DecorateView: View {
     @State private var faces: [(face: WidgetFace, image: UIImage)] = []
     @State private var told: String?
     @State private var saving = false
+    /// The steps only the person can do, shown when it is time for them.
+    @State private var next = false
+    @State private var wanted: Set<Spot> = [.lock, .home]
 
     private struct Choice: Equatable { var style: Style; var leaving: Set<Int>; var ready: Bool }
 
@@ -25,31 +28,49 @@ struct DecorateView: View {
             VStack(alignment: .leading, spacing: 28) {
                 if failed { ContentUnavailableView("This card's photo couldn't be opened", systemImage: "photo.badge.exclamationmark") } else {
                     if widgets { widgetFaces } else { phones }
-                    if let kit { choices(kit); if widgets { widgetSteps } else { save }; if kit.hasPieces || !leaving.isEmpty { pieces(kit) } }
+                    if let kit { choices(kit); if kit.hasPieces || !leaving.isEmpty { pieces(kit) } }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
         }
         .background(Theme.paper)
-        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom) { if kit != nil { main.padding(.bottom, 8) } }
+        .sheet(isPresented: $next) {
+            if widgets { StepsView(title: "Add the widget", steps: StepsView.widget("Card", "“\(library[id]?.title ?? "")”"), note: "To turn through several cards with a tap, choose Pack instead of Card. For the Lock Screen, touch and hold it, then tap Customize.") } else {
+                StepsView(title: "Saved. Now set it", steps: [wanted.count == 1 ? "Open Photos. Your wallpaper is the newest picture." : "Open Photos. Your wallpapers are the two newest pictures.", "Open one, tap Share, then Use as Wallpaper.", "Tap Add, and choose where it goes."], note: "iPhone keeps this last part for you to do.")
+            }
+        }
+        .alert(told ?? "", isPresented: Binding { told != nil } set: { if !$0 { told = nil } }) {}
         .navigationTitle(widgets ? "Widget" : "Wallpaper")
         .navigationBarTitleDisplayMode(.inline)
         .task { await open() }
         .task(id: Choice(style: style, leaving: leaving, ready: kit != nil)) { await redraw() }
     }
 
+    private enum Spot: CaseIterable { case lock, home }
+
     private var phones: some View {
-        HStack(spacing: 16) {
-            Phone(picture: lock, clock: true).accessibilityLabel("Lock Screen")
-            Phone(picture: home, clock: false).accessibilityLabel("Home Screen")
+        HStack(alignment: .top, spacing: 16) { phone(.lock, "Lock Screen", lock); phone(.home, "Home Screen", home) }
+    }
+
+    /// A tap leaves one out, so only the other is saved.
+    private func phone(_ spot: Spot, _ name: String, _ picture: UIImage?) -> some View {
+        let on = wanted.contains(spot)
+        return Button { if on { if wanted.count > 1 { wanted.remove(spot) } } else { wanted.insert(spot) } } label: {
+            VStack(spacing: 10) {
+                Phone(picture: picture, clock: spot == .lock).opacity(on ? 1 : 0.4)
+                Label(name, systemImage: on ? "checkmark.circle.fill" : "circle").font(.subheadline.weight(.semibold))
+            }
         }
+        .buttonStyle(Pressable())
+        .accessibilityLabel(name).accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func choices(_ kit: Kit) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             if kit.hasPieces {
-                Picker("Layout", selection: $style.layout) { Text("Whole card").tag(Style.Layout.whole); Text("Laid out").tag(Style.Layout.pieces); Text("Scattered").tag(Style.Layout.scattered) }.pickerStyle(.segmented)
+                Picker("Layout", selection: $style.layout) { Text("Whole card").tag(Style.Layout.whole); Text("Pieces").tag(Style.Layout.pieces); Text("Scattered").tag(Style.Layout.scattered) }.pickerStyle(.segmented)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
                         ForEach(Array(kit.backs.enumerated()), id: \.offset) { i, tint in
@@ -67,12 +88,9 @@ struct DecorateView: View {
         }
     }
 
-    private var save: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Button { Task { await saveWallpapers() } } label: { Label("Save both wallpapers", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity) }
-                .buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large).disabled(saving || lock == nil)
-            if let told { Text(told).font(.callout) }
-            Text("Then, in Photos, open one and tap Share, Use as Wallpaper. iPhone asks you to do this part yourself.").font(.footnote).foregroundStyle(.secondary)
+    @ViewBuilder private var main: some View {
+        if widgets { Button { next = true } label: { MainLabel("Add to my phone") }.mainButton() } else {
+            Button { Task { await saveWallpapers() } } label: { MainLabel(wanted.count == 1 ? "Save wallpaper" : "Save both wallpapers") }.mainButton().disabled(saving || lock == nil)
         }
     }
 
@@ -88,25 +106,9 @@ struct DecorateView: View {
             }
     }
 
-    private var widgetSteps: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 12) {
-                step(1, "Touch and hold an empty spot on your Home Screen, then tap Edit, Add Widget, Coping Cards.")
-                step(2, "Choose **Card** for this card, or **Pack** to turn through several with a tap. Every card in your library can be a widget, scanned or typed.")
-                step(3, "Touch and hold the widget, tap Edit Widget, and pick “\(library[id]?.title ?? "")”.")
-            }
-            Text("For the Lock Screen, touch and hold it, then tap Customize and Add Widgets.").font(.footnote).foregroundStyle(Theme.quiet)
-        }
-    }
-
-    private func step(_ n: Int, _ words: LocalizedStringKey) -> some View {
-        HStack(alignment: .top, spacing: 12) { Text("\(n)").font(.display(.headline)).foregroundStyle(.tint).frame(width: 18); Text(words) }.accessibilityElement(children: .combine)
-    }
-
     private func pieces(_ kit: Kit) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Pieces").font(.display(.title2))
-            Text("Tap one to leave it out.").font(.footnote).foregroundStyle(.secondary)
+            GridHeading(text: "Pieces to use")
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
                 ForEach(Array(kit.lifted.all.enumerated()), id: \.offset) { i, piece in
                     let out = leaving.contains(i)
@@ -160,12 +162,43 @@ struct DecorateView: View {
             told = "To save them, allow Photos in Settings, Apps, Coping Cards."
             return
         }
-        let use = kit.without(leaving), style = style, n = UIScreen.main.nativeBounds.size
-        let pictures = await Studio.off { [use.lockScreen(style, width: Int(n.width), height: Int(n.height)), use.homeScreen(style, width: Int(n.width), height: Int(n.height))].compactMap { $0.image.pngData() } }
+        let use = kit.without(leaving), style = style, wanted = wanted, n = UIScreen.main.nativeBounds.size
+        let pictures = await Studio.off { Spot.allCases.filter(wanted.contains).compactMap { ($0 == .lock ? use.lockScreen(style, width: Int(n.width), height: Int(n.height)) : use.homeScreen(style, width: Int(n.width), height: Int(n.height))).image.pngData() } }
         do {
             try await PHPhotoLibrary.shared().performChanges { for d in pictures { PHAssetCreationRequest.forAsset().addResource(with: .photo, data: d, options: nil) } }
-            told = "Saved. They're the newest two pictures in Photos."
+            next = true
         } catch { told = "They couldn't be saved. \(error.localizedDescription)" }
+    }
+}
+
+/// What is left for the person to do on their phone, a step to a line.
+struct StepsView: View {
+    @Environment(\.dismiss) private var dismiss
+    var title: String
+    var steps: [String]
+    var note = ""
+
+    static func widget(_ kind: String, _ what: String) -> [String] {
+        ["Touch and hold an empty spot on your Home Screen.", "Tap Edit, Add Widget, then Coping Cards, and choose \(kind).", "Touch and hold the new widget, tap Edit Widget, and pick \(what)."]
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    ForEach(Array(steps.enumerated()), id: \.offset) { i, words in
+                        HStack(alignment: .firstTextBaseline, spacing: 14) { Text("\(i + 1)").font(.display(.title2)).foregroundStyle(.tint).frame(width: 22); Text(words) }.accessibilityElement(children: .combine)
+                    }
+                    if !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(Theme.quiet) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(24)
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 

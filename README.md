@@ -12,7 +12,7 @@ online for its QR code.
   `cardtool scan|art|lift|dress` and `sheet.py` show the results as pictures; `arttest.py` measures `Art` against the truth.
 - `App/`: the screens. `Theme` and `Craft` are the look (iOS's own controls, New York titles, tape and gems);
   `Handout` is what a page holds, `Templates` the starting points, `HandoutPage` the one view that is typed into,
-  printed and sent, `ClientsView` the sets.
+  printed and sent.
 - `Shared/`: what a card is and where it is kept (an app group). `Widgets/`: the Home Screen widget and the Lock
   Screen one. The app draws every widget's picture ahead of time.
 - Handouts and clients stay in the app's own folder, unreadable while the phone is locked, and a client's name is
@@ -20,8 +20,14 @@ online for its QR code.
 - `App/Diagram.swift` is the diagrams as plain geometry; `tools/diagrams/look.sh` shows them all without a Mac.
   `App/Faces.swift` is the fonts, `App/PieceView.swift` the tools for one piece of a page.
 - `tools/icon.py` draws the icon.
-- Three tabs: `App/ShelfView.swift` is the library (cards, handouts, packs and clients), `App/CreateView.swift` where
-  new things start, `App/ToolsView.swift` the exercises. `App/UseView.swift` is the one "Use this card" sheet.
+- Three tabs: `App/ShelfView.swift` is the library (everything made, packs, clients), `App/CreateView.swift` where new
+  things start, `App/ToolsView.swift` the tools. The rules that keep them one app:
+  - Anything made opens in `App/ItemView.swift`, large, with Edit at the top and "Use this card" at the foot
+    (`App/UseView.swift`, one step deep). Editing is a step further, and its Done lands back there.
+  - Packs and clients are one screen, `App/SetView.swift`. A client's name is shown nowhere but there and in Add to.
+  - A screen has one main button (`MainLabel`, `.mainButton()`), at its foot. What only the person can do on their phone
+    comes after it, in `StepsView`, never as text on the way.
+  - A look is a style for a template and lives in Create; a pack has a purpose and lives in the library.
 - `App/TypedCards.swift`: a handout whose type is a card keeps a drawn `SavedCard` under the same id, redrawn as its words
   change, so widgets, wallpapers and codes treat it as any card. Packs, sets and favorites name it by its handout.
 - `App/PacksView.swift`: packs, collections to work from. The app's own templates are the first; people make their own

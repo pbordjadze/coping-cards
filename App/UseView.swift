@@ -1,18 +1,16 @@
 import SwiftUI
 
-/// Everything a card or handout can become, in one place. Scanned or typed, a card has all of it; a full page says
-/// what it is too long for, and how to make a card of it.
+/// Everything a card or handout can become, in one place and one step deep. Scanned or typed, a card has all of it.
 struct UseView: View {
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
     let page: Client.Page
     var first: Next?
     @State private var path: [Next] = []
-    @State private var sending = false
     /// Whether a page that isn't a card would fit on one; nothing until it has been tried.
     @State private var fits: Bool?
 
-    enum Next: String, Hashable { case widget, wallpaper, print, add }
+    enum Next: String, Hashable { case widget, wallpaper, send, print, code, add }
 
     private var id: UUID { page.id }
     private var name: String { library[id]?.title ?? library.handout(id)?.name ?? "" }
@@ -22,15 +20,19 @@ struct UseView: View {
             List {
                 if library[id] != nil {
                     Section {
-                        NavigationLink(value: Next.widget) { row("Widget", "On your Home Screen or Lock Screen", "square.grid.2x2") }
-                        NavigationLink(value: Next.wallpaper) { row("Wallpaper", "Made from this card", "iphone.gen3") }
-                    } footer: { if library[id]?.long == true { Text("There's a lot on this card, so its words will be small. The large widget reads best.") } }
-                } else { fullPage }
-                Section {
-                    Button { sending = true } label: { row("Send or print", "As a picture, a PDF, or to someone with the app", "square.and.arrow.up") }
-                    if library[id] != nil { NavigationLink(value: Next.print) { row("QR code and copies", "To print and hand out", "qrcode") } }
+                        go(.widget, "Widget", "square.grid.2x2")
+                        go(.wallpaper, "Wallpaper", "iphone.gen3")
+                    } header: { Text("On a phone") } footer: { if library[id]?.long == true { Text("There's a lot on this card, so its words will be small. The large widget reads best.") } }
                 }
-                Section { NavigationLink(value: Next.add) { row("Add to a pack or client", inside, "tray.and.arrow.down") } }
+                Section("Give it to someone") {
+                    go(.send, "Send", "square.and.arrow.up")
+                    if library[id] != nil {
+                        go(.print, "Print", "printer")
+                        go(.code, "QR code", "qrcode")
+                    }
+                }
+                Section { go(.add, "Add to a pack or client", "tray.and.arrow.down", inside) } header: { Text("Keep it with others") }
+                if library[id] == nil { asACard }
             }
             .scrollContentBackground(.hidden)
             .background(Theme.paper)
@@ -41,12 +43,13 @@ struct UseView: View {
                 switch n {
                 case .widget: DecorateView(id: id, widgets: true)
                 case .wallpaper: DecorateView(id: id, widgets: false)
+                case .send: SendList(pages: [page], name: name, prints: library[id] == nil)
                 case .print: PrintView(id: id)
+                case .code: CodePage(id: id)
                 case .add: AddToView(page: page)
                 }
             }
         }
-        .sheet(isPresented: $sending) { SendView(pages: [page], name: name) }
         .task {
             await library.settle([page])
             if library[id] == nil, let h = library.handout(id) { fits = Press.card(h)?.fits ?? false }
@@ -54,44 +57,56 @@ struct UseView: View {
         }
     }
 
-    private var fullPage: some View {
-        Section {
-            row("Widget or wallpaper", "These show cards, and this is a full page", "square.grid.2x2", plain: false)
-            if fits == false {
-                Button {
-                    guard var h = library.handout(id)?.copied() else { return }
-                    h.material = .cards
-                    library.keep(h)
-                    dismiss()
-                    library.show(.edit(h.id))
-                } label: { Label("Start a card from a copy", systemImage: "plus.rectangle.portrait") }
-            }
-            if fits == true {
-                Button { if var h = library.handout(id) { h.material = .cards; library.keep(h) } } label: { Label("Make it a card", systemImage: "rectangle.portrait.on.rectangle.portrait") }
-            }
-        } footer: {
-            if fits == true { Text("It's short enough to fit on one. Your words stay as they are.") } else if fits == false { Text("There's too much on it to read at the size of a card. Start from a copy, and take out what it can do without.") }
+    /// Widgets and wallpapers are made of cards, so a page says how to become one.
+    @ViewBuilder private var asACard: some View {
+        if let fits {
+            Section {
+                if fits {
+                    Button { if var h = library.handout(id) { h.material = .cards; library.keep(h) } } label: { Label("Make it a card", systemImage: "rectangle.portrait.on.rectangle.portrait") }
+                } else {
+                    Button {
+                        guard var h = library.handout(id)?.copied() else { return }
+                        h.material = .cards
+                        library.keep(h)
+                        dismiss()
+                        library.show(.edit(h.id))
+                    } label: { Label("Start a card from a copy", systemImage: "plus.rectangle.portrait") }
+                }
+            } header: { Text("As a card") } footer: { Text(fits ? "It's short enough to fit on one, and a card can be a widget or a wallpaper." : "A card can be a widget or a wallpaper. This page is too long for one, so shorten a copy.") }
         }
     }
 
+    /// The packs by name, and only how many clients: someone may be looking on.
     private var inside: String {
-        let names = library.packs.filter { $0.pages.contains(page) }.map(\.name) + library.clients.filter { $0.pages.contains(page) }.map(\.name)
-        return names.isEmpty ? "To find it with what goes with it" : "In \(names.formatted(.list(type: .and)))"
+        let clients = library.clients.count { $0.pages.contains(page) }
+        let names = library.packs.filter { $0.pages.contains(page) }.map(\.name) + (clients == 0 ? [] : [clients == 1 ? "1 client's set" : "\(clients) clients' sets"])
+        return names.isEmpty ? "" : "In \(names.formatted(.list(type: .and)))"
     }
 
-    private func row(_ title: String, _ note: String, _ icon: String, plain: Bool = true) -> some View {
-        Label { VStack(alignment: .leading, spacing: 2) { Text(title).foregroundStyle(plain ? Color.primary : Theme.quiet); Text(note).font(.subheadline).foregroundStyle(Theme.quiet) } } icon: { Image(systemName: icon).foregroundStyle(.tint) }
-            .padding(.vertical, 6)
+    private func go(_ next: Next, _ title: String, _ icon: String, _ note: String = "") -> some View {
+        NavigationLink(value: next) { Choice(title: title, note: note, icon: icon) }
     }
 }
 
-/// The one button under a card and in a handout's bar.
+/// A row that names something to do, with a second line only where the name leaves a question.
+struct Choice: View {
+    var title: String
+    var note = ""
+    var icon: String
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) { Text(title).foregroundStyle(Color.primary); if !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(Theme.quiet) } }
+        } icon: { Image(systemName: icon).foregroundStyle(.tint) }
+            .padding(.vertical, 4)
+    }
+}
+
+/// The one button under a card or a handout.
 struct UseButton: View {
     var card: Bool
     var tap: () -> Void
     var body: some View {
-        Button(action: tap) { Text(card ? "Use this card" : "Use this handout").font(.headline).frame(minWidth: 200).padding(.vertical, 4) }
-            .buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large)
+        Button(action: tap) { MainLabel(card ? "Use this card" : "Use this handout") }.mainButton()
     }
 }
 
@@ -137,7 +152,13 @@ struct AddToView: View {
 }
 
 /// Asking what a new pack or client is called.
-enum Naming: String, Identifiable { case pack, client; var id: String { rawValue } }
+enum Naming: String, Identifiable {
+    case pack, client
+    var id: String { rawValue }
+    var hint: String { self == .client ? "Nickname or initials" : "Name" }
+    /// What is asked before one is deleted.
+    func farewell(_ name: String) -> String { "Delete “\(name)”? The cards and handouts in it stay in your library." }
+}
 
 private struct NamingAlert: ViewModifier {
     @Binding var what: Naming?
@@ -146,7 +167,7 @@ private struct NamingAlert: ViewModifier {
 
     func body(content: Content) -> some View {
         content.alert(what == .client ? "New client" : "New pack", isPresented: Binding { what != nil } set: { if !$0 { what = nil } }, presenting: what) { kind in
-            TextField(kind == .client ? "Nickname or initials" : "Name", text: $name)
+            TextField(kind.hint, text: $name)
             Button("Add") {
                 let plain = name.trimmingCharacters(in: .whitespaces)
                 name = ""

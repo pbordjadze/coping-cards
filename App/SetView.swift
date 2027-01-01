@@ -1,0 +1,218 @@
+import SwiftUI
+
+/// What is in a pack or in a client's set, in the order it is read or turned through. Both look and work the same.
+struct SetView: View {
+    @Environment(Library.self) private var library
+    @Environment(\.dismiss) private var dismiss
+    let id: UUID
+    @State private var picking = false
+    @State private var sending = false
+    @State private var renaming = false
+    @State private var deleting = false
+    @State private var name = ""
+
+    private var pack: Pack? { library.pack(id) }
+    private var client: Client? { library.client(id) }
+    private var kind: Naming { client == nil ? .pack : .client }
+    private var title: String { pack?.name ?? client?.name ?? "" }
+    private var pages: [Client.Page] { pack?.pages ?? client?.pages ?? [] }
+
+    private func keep(_ pages: [Client.Page]) {
+        if var p = pack { p.pages = pages; library.keep(p) } else if var c = client { c.pages = pages; library.keep(c) }
+    }
+
+    var body: some View {
+        if pack == nil, client == nil { Color.clear.onAppear { dismiss() } } else { page }
+    }
+
+    private var page: some View {
+        list
+            .overlay {
+                if pages.isEmpty {
+                    Nothing(title: "Nothing here yet", words: "Add cards and handouts from your library.", button: "Add") { picking = true }
+                }
+            }
+            .background(Theme.paper)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if !pages.isEmpty {
+                        Button("Add", systemImage: "plus") { picking = true }
+                        Button("Share", systemImage: "square.and.arrow.up") { sending = true }
+                    }
+                    Menu("More", systemImage: "ellipsis") {
+                        Button("Rename", systemImage: "pencil") { name = title; renaming = true }
+                        Section { Button("Delete \(kind.rawValue)…", systemImage: "trash", role: .destructive) { deleting = true } }
+                    }
+                    .confirmationDialog(kind.farewell(title), isPresented: $deleting, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) { if let pack { library.delete(pack) } else if let client { library.delete(client) } }
+                    }
+                }
+            }
+            .sheet(isPresented: $picking) {
+                PickView(title: "Add", taken: Set(pages)) { p in keep(pages.contains(p) ? pages.filter { $0 != p } : pages + [p]) }
+            }
+            // never the client's name: these are what the files are called
+            .sheet(isPresented: $sending) { SendView(pages: pages, name: pack?.name ?? "Cards and handouts", pack: pack) }
+            .alert("Rename", isPresented: $renaming) {
+                TextField(kind.hint, text: $name)
+                Button("Save") {
+                    let plain = name.trimmingCharacters(in: .whitespaces)
+                    if plain.isEmpty { return }
+                    if var p = pack { p.name = plain; library.keep(p) } else if var c = client { c.name = plain; library.keep(c) }
+                }
+                Button("Cancel", role: .cancel) {}
+            }
+    }
+
+    private var list: some View {
+        List {
+            Section {
+                ForEach(pages, id: \.self) { p in
+                    NavigationLink(value: Spot.page(p)) { row(p) }
+                        .listRowBackground(Theme.surface)
+                        .swipeActions { Button("Remove", systemImage: "minus.circle") { remove(p) }.tint(.red) }
+                        .contextMenu {
+                            FavoriteButton(page: p)
+                            if let h = library.handout(p.id) {
+                                Picker("Type", selection: Binding { h.sort } set: { var now = h; now.material = $0; library.keep(now) }) { ForEach(Genre.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.menu)
+                            }
+                            Button("Remove from this \(kind.rawValue)", systemImage: "minus.circle") { remove(p) }
+                        }
+                }
+                .onMove { from, to in var now = pages; now.move(fromOffsets: from, toOffset: to); keep(now) }
+            } footer: { if !pages.isEmpty { Text("Drag to reorder. Swipe to remove; it stays in your library.") } }
+        }
+        .scrollContentBackground(.hidden)
+    }
+
+    private func remove(_ p: Client.Page) { withAnimation { keep(pages.filter { $0 != p }) } }
+
+    private func row(_ p: Client.Page) -> some View {
+        HStack(spacing: 16) {
+            Group { if let card = library[p.id] { CardPicture(card: card, side: .front) } else if let h = library.handout(p.id) { HandoutPicture(handout: h) } }.frame(width: 84, height: 72)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(library[p.id]?.title ?? library.handout(p.id)?.name ?? "").font(.display(.headline, weight: .semibold))
+                Text(library[p.id] != nil ? "Card" : "Handout").font(.subheadline).foregroundStyle(Theme.quiet)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// A place with nothing in it, and the one thing to do about that.
+struct Nothing: View {
+    var title: String
+    var words: String
+    var button: String
+    var tap: () -> Void
+    var body: some View {
+        ContentUnavailableView {
+            Text(title).font(.display(.title2))
+        } description: { Text(words) } actions: {
+            Button(action: tap) { MainLabel(button) }.mainButton()
+        }
+    }
+}
+
+/// Picks from the library. What's already taken shows a check, and a tap on it takes it back out.
+struct PickView: View {
+    @Environment(Library.self) private var library
+    @Environment(\.dismiss) private var dismiss
+    var title: String
+    var taken: Set<Client.Page>
+    var cardsOnly = false
+    var tap: (Client.Page) -> Void
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 18, alignment: .top)], spacing: 24) {
+                    ForEach(cardsOnly ? library.scanned : library.cards) { card in pick(library.page(card.id)) { CardTile(card: card) } }
+                    if !cardsOnly { ForEach(library.sheets) { h in pick(.handout(h.id)) { HandoutTile(handout: h) } } }
+                }
+                .padding(20)
+            }
+            .overlay { if library.cards.isEmpty, cardsOnly || library.handouts.isEmpty { ContentUnavailableView("Your library is empty", systemImage: "square.grid.2x2", description: Text("Scan a card or make a handout first.")) } }
+            .background(Theme.paper)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } } }
+        }
+    }
+
+    private func pick(_ p: Client.Page, @ViewBuilder _ tile: () -> some View) -> some View {
+        Button { tap(p) } label: {
+            tile().overlay(alignment: .topTrailing) { if taken.contains(p) { Gem().frame(width: 26, height: 26).shadow(radius: 2).padding(10) } }
+        }
+        .buttonStyle(Pressable())
+        .accessibilityAddTraits(taken.contains(p) ? .isSelected : [])
+    }
+}
+
+/// The ways to hand a pack or a client's set over.
+struct SendView: View {
+    @Environment(\.dismiss) private var dismiss
+    var pages: [Client.Page]
+    var name: String
+    /// The pack these are, when they are sent as one.
+    var pack: Pack?
+
+    var body: some View {
+        NavigationStack {
+            SendList(pages: pages, name: name, pack: pack)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// Pictures for a phone, pages for paper, or the things themselves for someone else with the app.
+struct SendList: View {
+    @Environment(Library.self) private var library
+    var pages: [Client.Page]
+    var name: String
+    var pack: Pack?
+    /// A card has its own page for printing.
+    var prints = true
+    @State private var pictures: [URL] = []
+    @State private var pdf: URL?
+    @State private var parcel: URL?
+    @State private var ready = false
+
+    var body: some View {
+        List {
+            Section {
+                ShareLink(items: pictures) { Choice(title: pages.count == 1 ? "As a picture" : "As pictures", note: "For a text message", icon: "message") }.disabled(pictures.isEmpty)
+                if let pdf { ShareLink(item: pdf) { Choice(title: "As a PDF", note: "For email, or to keep", icon: "doc.richtext") } }
+                if let parcel { ShareLink(item: parcel) { Choice(title: "To this app", note: "If they have it, they can make widgets too", icon: "square.grid.2x2") } }
+                if prints { Button { if let pdf { print(pdf) } } label: { Choice(title: "Print", icon: "printer") }.disabled(pdf == nil) }
+            } footer: { if ready, pictures.isEmpty, pdf == nil { Text("These couldn't be made. Is the iPhone full?") } else if pack != nil { Text("In a group text, everyone sees each other's number.") } }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.paper)
+        .overlay { if !ready { GemWait() } }
+        .navigationTitle(prints ? "Send or print" : "Send")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            guard !ready else { return }
+            await library.settle(pages)
+            // let the sheet arrive before the drawing starts
+            try? await Task.sleep(for: .milliseconds(350))
+            pictures = Press.pictures(pages, library)
+            pdf = Press.pdf(pages, named: name, library)
+            parcel = Parcel(pages, library, pack: pack).write(named: name)
+            ready = true
+        }
+    }
+
+    private func print(_ url: URL) {
+        let c = UIPrintInteractionController.shared, info = UIPrintInfo.printInfo()
+        info.jobName = name
+        info.outputType = .general
+        c.printInfo = info
+        c.printingItem = url
+        c.present(animated: true)
+    }
+}

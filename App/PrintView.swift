@@ -1,48 +1,80 @@
 import CardKit
 import SwiftUI
 
-/// A QR code for the card, and pages to print.
+/// Pages of a card to print and cut out.
 struct PrintView: View {
     @Environment(Library.self) private var library
     let id: UUID
-    @State private var sheet = Sheet.handouts
+    @State private var sheet = Sheet.copies
     @State private var page: URL?
     @State private var preview: UIImage?
+
+    enum Sheet: String, CaseIterable { case copies = "Cards", handouts = "Cards with code", labels = "Codes only" }
+    private struct Wanted: Equatable { var sheet: Sheet; var changed: Date?; var link: URL? }
+
+    var body: some View {
+        if let card = library[id] {
+            List {
+                Section {
+                    Picker("Page", selection: $sheet) { ForEach(Sheet.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+                    if sheet != .copies, card.online == nil {
+                        NavigationLink(value: UseView.Next.code) { Choice(title: "Make its QR code first", icon: "qrcode") }
+                    } else if let preview {
+                        Image(uiImage: preview).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 400).border(.quaternary).accessibilityLabel("The page to print")
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Theme.paper)
+            .safeAreaInset(edge: .bottom) {
+                if let page { ShareLink(item: page) { MainLabel("Print or share") }.mainButton().padding(.bottom, 8) }
+            }
+            .navigationTitle("Print")
+            .navigationBarTitleDisplayMode(.inline)
+            .task(id: Wanted(sheet: sheet, changed: library[id]?.changed, link: card.online?.url)) { await draw(card) }
+        }
+    }
+
+    private func draw(_ card: SavedCard) async {
+        guard sheet == .copies || card.online != nil else { page = nil; preview = nil; return }
+        let sheet = sheet
+        let made = await Studio.off { () -> (URL, UIImage)? in
+            guard let picture = UIImage(contentsOfFile: Shelf.clean(card.id, .front).path) else { return nil }
+            let code = card.online.flatMap { qrCode($0.url) }, bounds = CGRect(x: 0, y: 0, width: 612, height: 792)
+            let at = URL.temporaryDirectory.appending(path: "\(card.title.replacingOccurrences(of: "/", with: "-")) \(sheet.rawValue).pdf")
+            do { try UIGraphicsPDFRenderer(bounds: bounds).writePDF(to: at) { c in c.beginPage(); Page.draw(sheet, picture, code, card) } } catch { return nil }
+            let image = UIGraphicsImageRenderer(bounds: bounds).image { c in UIColor.white.setFill(); c.fill(bounds); Page.draw(sheet, picture, code, card) }
+            return (at, image)
+        }
+        if Task.isCancelled { return }
+        page = made?.0
+        preview = made?.1
+    }
+}
+
+/// A card's page online, and the QR code that opens it.
+struct CodePage: View {
+    @Environment(Library.self) private var library
+    let id: UUID
     @State private var asking = false
     @State private var password = ""
     @State private var busy = false
     @State private var told: String?
     @State private var removing = false
 
-    enum Sheet: String, CaseIterable { case handouts = "3 handouts", labels = "12 QR labels", copies = "Card copies" }
-    private struct Wanted: Equatable { var sheet: Sheet; var changed: Date?; var link: URL? }
-
     var body: some View {
         if let card = library[id] {
-            List {
-                online(card)
-                Section("Print") {
-                    Picker("Page", selection: $sheet) { ForEach(Sheet.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
-                    if sheet != .copies, card.online == nil { Text("These need a QR code. Put the card online first.").foregroundStyle(.secondary) } else if let preview {
-                        Image(uiImage: preview).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 340).border(.quaternary).accessibilityLabel("The page to print")
-                        if let page { ShareLink(item: page) { Label("Print or share the page", systemImage: "printer") } }
-                    }
+            List { online(card) }
+                .scrollContentBackground(.hidden)
+                .background(Theme.paper)
+                .navigationTitle("QR code")
+                .navigationBarTitleDisplayMode(.inline)
+                .alert("Password for putting cards online", isPresented: $asking) {
+                    SecureField("Password", text: $password)
+                    Button("Continue") { put(card, password) }
+                    Button("Cancel", role: .cancel) {}
                 }
-            }
-            .scrollContentBackground(.hidden)
-            .background(Theme.paper)
-            .toolbar(.hidden, for: .tabBar)
-            .navigationTitle("QR code and copies")
-            .navigationBarTitleDisplayMode(.inline)
-            // offline, only copies of the card can be printed
-            .onChange(of: card.online == nil, initial: true) { _, offline in sheet = offline ? .copies : .handouts }
-            .task(id: Wanted(sheet: sheet, changed: library[id]?.changed, link: card.online?.url)) { await draw(card) }
-            .alert("Password for putting cards online", isPresented: $asking) {
-                SecureField("Password", text: $password)
-                Button("Continue") { put(card, password) }
-                Button("Cancel", role: .cancel) {}
-            }
-            .confirmationDialog("Take it offline? Printed codes will stop working.", isPresented: $removing, titleVisibility: .visible) { Button("Take it offline", role: .destructive) { takeDown(card) } }
+                .confirmationDialog("Take it offline? Printed codes will stop working.", isPresented: $removing, titleVisibility: .visible) { Button("Take it offline", role: .destructive) { takeDown(card) } }
         }
     }
 
@@ -50,16 +82,17 @@ struct PrintView: View {
         Section {
             if let on = card.online {
                 if let code = qrCode(on.url) { Image(uiImage: code).interpolation(.none).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 200).padding(8).background(.white).accessibilityLabel("QR code for \(card.title)") }
+                NavigationLink(value: UseView.Next.print) { Label("Print it", systemImage: "printer") }
                 ShareLink(item: on.url) { Label("Share the link", systemImage: "link") }
                 Button("Update the online card", systemImage: "arrow.triangle.2.circlepath") { put(card) }.disabled(busy)
                 Button("Take it offline", systemImage: "icloud.slash", role: .destructive) { removing = true }.disabled(busy)
             } else {
-                Button("Put this card online", systemImage: "icloud.and.arrow.up") { put(card) }.disabled(busy)
+                Button("Put it online and make its code", systemImage: "icloud.and.arrow.up") { put(card) }.disabled(busy)
             }
             if busy { ProgressView() }
             if let told { Text(told).font(.callout) }
-        } header: { Text("QR code") } footer: {
-            Text("The QR code opens this card on a page of its own. Anyone with the link can see it, so leave out names and anything private.")
+        } footer: {
+            Text("A QR code opens the card from a page online. Anyone with the code can see it, so leave out names and anything private.")
         }
     }
 
@@ -98,22 +131,6 @@ struct PrintView: View {
             do { try await Online.remove(key: key) } catch let e as Online.Failure where e.status == 404 {} catch { told = error.localizedDescription; return }
             if var now = library[id] { now.online = nil; now.key = nil; library.keep(now) }
         }
-    }
-
-    private func draw(_ card: SavedCard) async {
-        guard sheet == .copies || card.online != nil else { page = nil; preview = nil; return }
-        let sheet = sheet
-        let made = await Studio.off { () -> (URL, UIImage)? in
-            guard let picture = UIImage(contentsOfFile: Shelf.clean(card.id, .front).path) else { return nil }
-            let code = card.online.flatMap { qrCode($0.url) }, bounds = CGRect(x: 0, y: 0, width: 612, height: 792)
-            let at = URL.temporaryDirectory.appending(path: "\(card.title.replacingOccurrences(of: "/", with: "-")) \(sheet.rawValue).pdf")
-            do { try UIGraphicsPDFRenderer(bounds: bounds).writePDF(to: at) { c in c.beginPage(); Page.draw(sheet, picture, code, card) } } catch { return nil }
-            let image = UIGraphicsImageRenderer(bounds: bounds).image { c in UIColor.white.setFill(); c.fill(bounds); Page.draw(sheet, picture, code, card) }
-            return (at, image)
-        }
-        if Task.isCancelled { return }
-        page = made?.0
-        preview = made?.1
     }
 }
 

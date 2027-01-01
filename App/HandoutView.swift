@@ -12,7 +12,6 @@ struct HandoutView: View {
     @State private var dress: Dress?
     @State private var dressing = false
     @State private var pickingCard = false
-    @State private var using = false
     @State private var choosing = false
     @State private var chosen: PhotosPickerItem?
     @State private var browsing = false
@@ -64,7 +63,6 @@ struct HandoutView: View {
                 #if DEBUG
                 let show = UserDefaults.standard.string(forKey: "show")
                 dressing = show == "dress"
-                using = show == "usepage"
                 if show == "piece" { touched = page?.blocks.first { $0.kind == .diagram }?.id; styling = touched != nil }
                 #endif
             }
@@ -82,7 +80,6 @@ struct HandoutView: View {
             .sheet(isPresented: $styling) {
                 if let block = piece, let dress { PieceView(block: block, dress: dress, duplicate: { duplicate(block.wrappedValue) }, remove: { remove(block.wrappedValue) }) }
             }
-            .sheet(isPresented: $using) { UseView(page: .handout(id)) }
             .sheet(isPresented: $pickingCard) {
                 PickView(title: "Add a card", taken: [], cardsOnly: true) { picked in
                     if case .card(let card) = picked { insert(Block(kind: .card, card: card)) }
@@ -98,15 +95,14 @@ struct HandoutView: View {
         // under the keyboard's round corners too
         .background { Color.white.ignoresSafeArea() }
         .navigationBarTitleDisplayMode(.inline)
+        // Done is the one way out, and keeps everything
+        .navigationBarBackButtonHidden()
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .topBarLeading) {
                 Button("Undo", systemImage: "arrow.uturn.backward") { remember(); step(&past, &undone) }.disabled(past.isEmpty)
-                Button("Page style", systemImage: "paintbrush") { dressing = true }
-                Menu("More", systemImage: "ellipsis") {
-                    Button("Redo", systemImage: "arrow.uturn.forward") { remember(); step(&undone, &past) }.disabled(undone.isEmpty)
-                    FavoriteButton(page: .handout(id))
-                }
+                Button("Redo", systemImage: "arrow.uturn.forward") { remember(); step(&undone, &past) }.disabled(undone.isEmpty)
             }
+            ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { save(); dismiss() } }
             ToolbarItem(placement: .bottomBar) {
                 Menu("Add", systemImage: "plus") {
                     Section { ForEach([Block.Kind.heading, .words, .bullets, .numbers, .checks], id: \.self, content: adder) }
@@ -127,7 +123,7 @@ struct HandoutView: View {
                 .menuOrder(.fixed)
             }
             ToolbarSpacer(.flexible, placement: .bottomBar)
-            ToolbarItem(placement: .bottomBar) { Button(page?.isCard == true ? "Use this card" : "Use this handout") { save(); using = true } }
+            ToolbarItem(placement: .bottomBar) { Button("Page style") { dressing = true } }
             ToolbarSpacer(.flexible, placement: .bottomBar)
             ToolbarItem(placement: .bottomBar) { format }
             ToolbarItemGroup(placement: .keyboard) {

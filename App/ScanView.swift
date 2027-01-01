@@ -43,7 +43,7 @@ struct ScanView: View {
                 }
             }
             .background(Theme.paper)
-            .navigationTitle(corners ? "Drag the corners" : side == .front ? "How it looks" : "Back of the card")
+            .navigationTitle(corners ? "Drag the corners" : side == .front ? "Clean up" : "Back of the card")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { if !corners { Button("Cancel") { done(nil) }.disabled(saving) } }
@@ -74,9 +74,11 @@ struct ScanView: View {
             .padding()
             .accessibilityLabel("The cleaned card")
             Form {
-                Section {
-                    Picker("Look", selection: s.look) { Text("As made").tag(Look.photo); Text("Crisp").tag(Look.clean); Text("Flat").tag(Look.graphic); Text("Ink").tag(Look.ink) }.pickerStyle(.segmented)
-                    Picker("Paper", selection: s.paper) { Text("White").tag(Paper.white); Text("Cream").tag(Paper.cream); Text("As it was").tag(Paper.own) }.pickerStyle(.segmented).disabled(s.wrappedValue.unruled)
+                Section("Look") {
+                    Picker("Look", selection: s.look) { Text("Natural").tag(Look.photo); Text("Crisp").tag(Look.clean); Text("Flat").tag(Look.graphic); Text("Ink").tag(Look.ink) }.pickerStyle(.segmented)
+                }
+                Section("Paper") {
+                    Picker("Paper", selection: s.paper) { Text("White").tag(Paper.white); Text("Cream").tag(Paper.cream); Text("Original").tag(Paper.own) }.pickerStyle(.segmented).disabled(s.wrappedValue.unruled)
                     DisclosureGroup("Adjust") {
                         LabeledContent("Brightness") { Slider(value: s.bright, in: -1...1).accessibilityLabel("Brightness") }
                         LabeledContent("Color") { Slider(value: s.colour, in: -1...1).accessibilityLabel("Color") }

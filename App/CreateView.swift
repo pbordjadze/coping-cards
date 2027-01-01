@@ -1,7 +1,7 @@
 import PhotosUI
 import SwiftUI
 
-/// Where every new thing starts: scanned, from a template, or from nothing.
+/// Where every new thing starts: scanned, blank, from a template, or from a diagram.
 struct CreateView: View {
     @Environment(Library.self) private var library
     @State private var camera = false
@@ -18,19 +18,13 @@ struct CreateView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
-                    part("Scan a card") {
-                        HStack(spacing: 12) {
-                            if Camera.ready { way("Camera", "camera") { camera = true } }
-                            way("Photos", "photo.on.rectangle") { choosing = true }.disabled(pile != nil)
-                            if CodeView.possible { way("QR code", "qrcode.viewfinder") { code = true } }
-                        }
+                    LazyVGrid(columns: [GridItem(spacing: 12), GridItem(spacing: 12)], spacing: 12) {
+                        way("Scan a card", "camera") { if Camera.ready { camera = true } else { choosing = true } }.disabled(pile != nil)
+                        way("Scan from Photos", "photo.on.rectangle") { choosing = true }.disabled(pile != nil)
+                        way("Blank card", "rectangle") { make(Handout(blocks: [.blank(.words)], material: .cards)) }
+                        way("Blank handout", "doc") { make(Handout(blocks: [.blank(.words)])) }
                     }
-                    part("Start with nothing") {
-                        HStack(spacing: 12) {
-                            way("Blank card", "rectangle.portrait") { make(Handout(blocks: [.blank(.words)], material: .cards)) }
-                            way("Blank handout", "doc") { make(Handout(blocks: [.blank(.words)])) }
-                        }
-                    }
+                    TemplateShelves { make($0) }
                     part("Start with a diagram") {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(alignment: .top, spacing: 14) { ForEach(Diagram.allCases) { d in Button { make(Handout(blocks: [.diagram(d)])) } label: { DiagramTile(diagram: d) }.buttonStyle(Pressable()) } }
@@ -38,13 +32,13 @@ struct CreateView: View {
                         }
                         .padding(.horizontal, -20).scrollClipDisabled()
                     }
-                    TemplateShelves { make($0) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 40)
             }
             .background(Theme.paper)
             .navigationTitle("Create")
+            .toolbar { ToolbarItem(placement: .primaryAction) { if CodeView.possible { Button("Scan a QR code", systemImage: "qrcode.viewfinder") { code = true } } } }
         }
         .fullScreenCover(isPresented: $camera) { Camera { photo in camera = false; if let photo { scan = NewScan(photo: photo) } }.ignoresSafeArea() }
         .photosPicker(isPresented: $choosing, selection: $chosen, maxSelectionCount: 30, matching: .images)

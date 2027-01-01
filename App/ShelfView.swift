@@ -1,261 +1,242 @@
 import CardKit
 import SwiftUI
 
-/// Everything made so far: cards, handouts, packs and clients, in one place.
+/// Everything made so far, newest first, and the packs and clients it is gathered into.
 struct ShelfView: View {
     @Environment(Library.self) private var library
     @Namespace private var zoom
     @State private var path: [Spot] = []
     @State private var search = ""
-    @State private var only = Only.first
-    @State private var deleting: Client.Page?
+    @State private var part = Part.first
+    @State private var kind = Kind.both
+    @State private var byName = false
+    @State private var deleting: Spot?
     @State private var naming: Naming?
 
-    /// What is being looked at, when it isn't all of it.
-    enum Only: String, CaseIterable, Identifiable {
-        case all = "All", cards = "Cards", handouts = "Handouts", packs = "Packs", clients = "Clients"
+    enum Part: String, CaseIterable, Identifiable {
+        case all = "All", packs = "Packs", clients = "Clients"
         var id: String { rawValue }
-        static var first: Only { switch UserDefaults.standard.string(forKey: "show") { case "packs": .packs; case "clients": .clients; default: .all } }
+        static var first: Part { switch UserDefaults.standard.string(forKey: "show") { case "packs": .packs; case "clients": .clients; default: .all } }
     }
-    /// How many of a kind show among all the rest.
-    private let few = 4
+    private enum Kind: String, CaseIterable { case both = "Cards and handouts", cards = "Cards", handouts = "Handouts" }
 
-    private func match(_ words: String?) -> Bool { search.isEmpty || words?.localizedStandardContains(search) == true }
-    private var cards: [SavedCard] { library.cards.filter { match($0.title) || match($0.words) } }
-    private var handouts: [Handout] { library.sheets.filter { h in match(h.name) || h.blocks.contains { ([$0.text] + $0.items).contains(where: match) } } }
+    /// A card or a handout, as the library lists it.
+    private enum Made: Identifiable {
+        case card(SavedCard), handout(Handout)
+        var id: UUID { switch self { case .card(let c): c.id; case .handout(let h): h.id } }
+        var title: String { switch self { case .card(let c): c.title; case .handout(let h): h.name } }
+        var made: Date { switch self { case .card(let c): c.made; case .handout(let h): h.made } }
+        var note: String { (isCard ? "Card" : "Handout") + " · " + made.formatted(.dateTime.month(.abbreviated).day()) }
+        var isCard: Bool { if case .card = self { true } else { false } }
+        var words: [String] { switch self { case .card(let c): [c.title, c.words ?? ""]; case .handout(let h): [h.name] + h.blocks.flatMap { [$0.text] + $0.items } } }
+    }
+
+    private func match(_ words: String) -> Bool { search.isEmpty || words.localizedStandardContains(search) }
+    private var made: [Made] {
+        var all: [Made] = []
+        if kind != .handouts { all += library.cards.map(Made.card) }
+        if kind != .cards { all += library.sheets.map(Made.handout) }
+        all = all.filter { search.isEmpty || $0.words.contains(where: match) }
+        return byName ? all.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } : all.sorted { $0.made > $1.made }
+    }
     private var packs: [Pack] { library.packs.filter { match($0.name) || match($0.by) } }
     private var clients: [Client] { library.clients.filter { match($0.name) } }
-    private var bare: Bool { library.cards.isEmpty && library.handouts.isEmpty && library.packs.isEmpty && library.clients.isEmpty }
+    private var bare: Bool { library.cards.isEmpty && library.handouts.isEmpty }
 
     var body: some View {
         NavigationStack(path: $path) {
-            Group { if bare { empty } else { shelves } }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            shelf
                 .background(Theme.paper)
                 .navigationTitle("Library")
-                .navigationDestination(for: Spot.self) { spot in
-                    Group {
-                        switch spot {
-                        case .page(let p): PageView(id: p.id)
-                        case .edit(let id): HandoutView(id: id)
-                        case .templates: TemplatePackView { h in library.keep(h); path.append(.edit(h.id)) }
-                        case .pack(let id): PackView(id: id) { path.append(.page($0)) }
-                        case .client(let id): ClientView(id: id)
-                        }
-                    }
-                    .navigationTransition(.zoom(sourceID: spot, in: zoom))
-                }
-                .toolbar {
-                    if !bare {
-                        ToolbarItem(placement: .primaryAction) {
-                            Menu("New", systemImage: "plus") {
-                                Button("Card or handout", systemImage: "square.and.pencil") { library.place = .create }
-                                Button("Pack", systemImage: "shippingbox") { naming = .pack }
-                                Button("Client", systemImage: "person") { naming = .client }
-                            }
-                        }
-                    }
+                .navigationDestination(for: Spot.self) { place($0) }
+                .toolbar { ToolbarItem(placement: .primaryAction) { tool } }
+                .confirmationDialog(farewell, isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { spot in
+                    Button("Delete", role: .destructive) { delete(spot) }
                 }
         }
         .naming($naming) { kind, name in
             switch kind {
-            case .pack: let p = Pack(name: name); library.keep(p); path = [.pack(p.id)]
-            case .client: let c = Client(name: name); library.keep(c); path = [.client(c.id)]
+            case .pack: let p = Pack(name: name); library.keep(p); path = [.set(p.id)]
+            case .client: let c = Client(name: name); library.keep(c); path = [.set(c.id)]
             }
         }
         .onChange(of: library.asked, initial: true) { _, spot in
             guard let spot else { return }
             library.asked = nil
-            path = [spot]
+            // leaving the editor lands on what was made
+            if case .edit(let id) = spot { path = [.page(.handout(id)), spot] } else { path = [spot] }
         }
         #if DEBUG
         .onChange(of: library.filled, initial: true) { if library.filled { showForPictures() } }
         #endif
     }
 
-    private var empty: some View {
-        ScrollView {
-            VStack(spacing: 22) {
-                if let sample = NewScan.sample?.photo {
-                    Image(uiImage: sample).resizable().scaledToFit().clipShape(.rect(cornerRadius: Theme.corner, style: .continuous))
-                        .shadow(color: .black.opacity(0.15), radius: 16, y: 8).frame(maxWidth: 168).accessibilityHidden(true)
-                }
-                VStack(spacing: 10) {
-                    Text("Start with something you made").font(.display(.title))
-                    Text("Photograph a card you drew, or type one from a template. Everything you make is kept here.").foregroundStyle(Theme.quiet)
-                }
-                .multilineTextAlignment(.center)
-                Button { library.place = .create } label: { Text("Make the first one").font(.headline).frame(minWidth: 200).padding(.vertical, 4) }
-                    .buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large)
-            }
-            .padding(.horizontal, 32).padding(.vertical, 12)
-            .containerRelativeFrame(.horizontal)
+    @ViewBuilder private func place(_ spot: Spot) -> some View {
+        switch spot {
+        case .page(let p): ItemView(id: p.id).navigationTransition(.zoom(sourceID: spot, in: zoom))
+        case .set(let id): SetView(id: id).navigationTransition(.zoom(sourceID: spot, in: zoom))
+        case .edit(let id): HandoutView(id: id)
         }
-        .scrollBounceBehavior(.basedOnSize)
     }
 
-    private var shelves: some View {
+    @ViewBuilder private var tool: some View {
+        switch part {
+        case .all:
+            if !bare {
+                Menu("Show and sort", systemImage: "line.3.horizontal.decrease") {
+                    Picker("Show", selection: $kind) { ForEach(Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                    Picker("Sort", selection: $byName) { Text("Newest first").tag(false); Text("By name").tag(true) }
+                }
+                .pickerStyle(.inline)
+            }
+        case .packs: Button("New pack", systemImage: "plus") { naming = .pack }
+        case .clients: Button("New client", systemImage: "plus") { naming = .client }
+        }
+    }
+
+    private var shelf: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
-                chips
-                if only == .all, search.isEmpty, !library.favorites.isEmpty { FavoritesRow { path.append(.page($0)) }.padding(.horizontal, -20) }
-                cardShelf
-                handoutShelf
-                packShelf
-                clientShelf
+            VStack(alignment: .leading, spacing: 28) {
+                if search.isEmpty {
+                    Picker("Show", selection: $part) { ForEach(Part.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+                    switch part {
+                    case .all: if !bare { everything }
+                    case .packs: packGrid
+                    case .clients: grid { ForEach(clients) { clientTile($0) } }
+                    }
+                } else { found }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 40)
         }
-        .overlay { if !search.isEmpty, cards.isEmpty, handouts.isEmpty, packs.isEmpty, clients.isEmpty, !match(Template.pack) { ContentUnavailableView.search(text: search) } }
-        .searchable(text: $search, prompt: "Search")
+        .overlay { if search.isEmpty { nothing } else if made.isEmpty, packs.isEmpty, clients.isEmpty { ContentUnavailableView.search(text: search) } }
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
         .animation(.snappy, value: library.cards.map(\.id))
         .animation(.snappy, value: library.handouts.map(\.id))
+        .animation(.snappy, value: library.packs)
+        .animation(.snappy, value: library.clients)
         .animation(.snappy, value: library.favorites)
-        .animation(.snappy, value: only)
     }
 
-    private var cardShelf: some View {
-        section(.cards, cards.map(\.id), none: "Scan a card, or start one from a template.") { id in
-            if let card = library[id] { tile(library.page(id)) { CardTile(card: card) } }
+    @ViewBuilder private var nothing: some View {
+        switch part {
+        case .all where bare:
+            Nothing(title: "Start with something you made", words: "Photograph a card you drew, or type one. Everything you make is kept here.", button: "Make the first one") { library.place = .create }
+        case .packs where library.packs.isEmpty:
+            Nothing(title: "No packs yet", words: "Keep what goes together in a pack, to send at once or turn through in a widget.", button: "New pack") { naming = .pack }
+        case .clients where library.clients.isEmpty:
+            Nothing(title: "No clients yet", words: "Put together a set for each one. Use a nickname; it stays on this iPhone and is never on what you send.", button: "New client") { naming = .client }
+        default: EmptyView()
         }
     }
 
-    private var handoutShelf: some View {
-        section(.handouts, handouts.map(\.id), none: "Worksheets, check-ins and pages to read go here.") { id in
-            if let h = library.handout(id) { tile(.handout(id)) { HandoutTile(handout: h) } }
+    /// The favorites first, then everything else; nothing is shown twice.
+    @ViewBuilder private var everything: some View {
+        let all = made, close = all.filter { library.favorites.contains(library.page($0.id)) }, rest = all.filter { !library.favorites.contains(library.page($0.id)) }
+        if !close.isEmpty {
+            VStack(alignment: .leading, spacing: 16) { GridHeading(text: "Favorites"); grid { ForEach(close) { tile($0) } } }
         }
-    }
-
-    private var packShelf: some View {
-        // the app's own pack comes first, under an id that is no pack's
-        let own: [UUID] = match(Template.pack) ? [CardSet.favorites] : [], ids: [UUID] = own + packs.map(\.id)
-        return section(.packs, ids, none: "") { id in
-            if let p = library.pack(id) { packTile(.pack(id), p.name, p.by.isEmpty ? (p.pages.count == 1 ? "1 thing" : "\(p.pages.count) things") : p.by, library.sheets(p.pages)) } else {
-                packTile(.templates, Template.pack, "\(Template.pages.count) to start from", Template.pages.map(Fan.Sheet.handout))
-            }
-        }
-    }
-
-    private var clientShelf: some View {
-        section(.clients, clients.map(\.id), none: "A set of cards and handouts for each client, kept on this iPhone.") { id in
-            if let c = library.client(id) { packTile(.client(id), c.name, c.pages.count == 1 ? "1 thing" : "\(c.pages.count) things", library.sheets(c.pages)) }
-        }
-    }
-
-    private func packTile(_ spot: Spot, _ name: String, _ note: String, _ sheets: [Fan.Sheet]) -> some View {
-        link(spot) { Tile(title: name, note: note) {
-            if sheets.isEmpty { Image(systemName: "plus").font(.title).foregroundStyle(Theme.quiet) } else { Fan(sheets: sheets, scale: 1.9) }
-        } }
-    }
-
-    private var chips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(Only.allCases) { o in
-                    Button { only = o } label: {
-                        Text(o.rawValue).font(.subheadline.weight(.semibold)).foregroundStyle(only == o ? Color.white : Color.primary)
-                            .padding(.horizontal, 11).padding(.vertical, 9)
-                            .background(only == o ? Theme.signature : Theme.surface, in: .capsule)
-                            .overlay { Capsule().strokeBorder(.primary.opacity(0.08), lineWidth: 0.5) }
-                    }
-                    .buttonStyle(Pressable())
-                    .accessibilityAddTraits(only == o ? .isSelected : [])
-                }
-            }
-            .padding(.horizontal, 20)
-        }
-        .padding(.horizontal, -20)
-    }
-
-    /// One kind of thing: the first few among all, or every one when it is all that is looked at.
-    @ViewBuilder private func section(_ kind: Only, _ ids: [UUID], none: String, @ViewBuilder _ one: @escaping (UUID) -> some View) -> some View {
-        let whole = only == kind || !search.isEmpty
-        if only == .all || only == kind, !ids.isEmpty || only == kind && search.isEmpty {
+        if !rest.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .firstTextBaseline) {
-                    GridHeading(text: kind.rawValue)
-                    Spacer()
-                    if !whole, ids.count > few { Button("See all \(ids.count)") { only = kind }.font(.subheadline.weight(.semibold)) }
-                }
-                if ids.isEmpty { Text(none).foregroundStyle(Theme.quiet) }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18, alignment: .top)], spacing: 26) {
-                    ForEach(whole ? ids : Array(ids.prefix(few)), id: \.self) { one($0) }
-                }
+                if !close.isEmpty { GridHeading(text: "Everything else") }
+                grid { ForEach(rest) { tile($0) } }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        if all.isEmpty { Text("No \(kind.rawValue.lowercased()) yet.").foregroundStyle(Theme.quiet) }
+    }
+
+    private var packGrid: some View { grid { ForEach(packs) { packTile($0) } } }
+
+    @ViewBuilder private var found: some View {
+        let all = made
+        if !all.isEmpty { grid { ForEach(all) { tile($0) } } }
+        if !packs.isEmpty { VStack(alignment: .leading, spacing: 16) { GridHeading(text: "Packs"); packGrid } }
+        if !clients.isEmpty { VStack(alignment: .leading, spacing: 16) { GridHeading(text: "Clients"); grid { ForEach(clients) { clientTile($0) } } } }
+    }
+
+    private func grid(@ViewBuilder _ tiles: () -> some View) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18, alignment: .top)], spacing: 26) { tiles() }
     }
 
     private func link(_ spot: Spot, @ViewBuilder _ label: () -> some View) -> some View {
         NavigationLink(value: spot) { label() }.buttonStyle(Pressable()).matchedTransitionSource(id: spot, in: zoom)
     }
 
-    private func tile(_ page: Client.Page, @ViewBuilder _ label: () -> some View) -> some View {
-        link(.page(page)) { label().favored(page) }
-            .contextMenu {
-                FavoriteButton(page: page)
-                if let h = library.handout(page.id) {
-                    Button("Duplicate", systemImage: "plus.square.on.square") {
-                        var copy = h.copied()
-                        copy.title = h.title.isEmpty ? "" : "\(h.title) copy"
-                        library.keep(copy)
-                    }
-                }
-                Button("Delete…", systemImage: "trash", role: .destructive) { deleting = page }
-            }
-            .confirmationDialog("Delete it? This can't be undone.", isPresented: Binding { deleting == page } set: { if !$0 { deleting = nil } }, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) {
-                    if let card = library[page.id] { Task { await library.delete(card) } } else if let h = library.handout(page.id) { library.delete(h) }
-                }
-            } message: { if library[page.id]?.key != nil { Text("It goes from its web page too, so printed codes stop working.") } }
+    private func tile(_ one: Made) -> some View {
+        let page = library.page(one.id)
+        return link(.page(page)) {
+            Group { switch one { case .card(let c): CardTile(card: c, note: one.note); case .handout(let h): HandoutTile(handout: h, note: one.note) } }.favored(page)
+        }
+        .contextMenu {
+            FavoriteButton(page: page)
+            if let h = library.handout(one.id) { Button("Duplicate", systemImage: "plus.square.on.square") { library.duplicate(h) } }
+            Button("Delete…", systemImage: "trash", role: .destructive) { deleting = .page(page) }
+        }
+    }
+
+    private func packTile(_ p: Pack) -> some View { setTile(p.id, p.name, p.pages) }
+    private func clientTile(_ c: Client) -> some View { setTile(c.id, c.name, c.pages) }
+
+    private func setTile(_ id: UUID, _ name: String, _ pages: [Client.Page]) -> some View {
+        link(.set(id)) {
+            Tile(title: name, note: pages.isEmpty ? "Empty" : pages.count == 1 ? "1 item" : "\(pages.count) items") { Fan(sheets: library.sheets(pages), scale: 1.9) }
+        }
+        .contextMenu { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = .set(id) } }
+    }
+
+    private var farewell: String {
+        switch deleting {
+        case .page(let p): library[p.id]?.key != nil ? "Delete this card, here and online? Printed codes will stop working." : "Delete “\(library[p.id]?.title ?? library.handout(p.id)?.name ?? "")”? This can't be undone."
+        case .set(let id): library.client(id).map { Naming.client.farewell($0.name) } ?? Naming.pack.farewell(library.pack(id)?.name ?? "")
+        default: ""
+        }
+    }
+
+    private func delete(_ spot: Spot) {
+        switch spot {
+        case .page(let p): Task { await library.delete(p.id) }
+        case .set(let id): if let p = library.pack(id) { library.delete(p) } else if let c = library.client(id) { library.delete(c) }
+        case .edit: break
+        }
     }
 
     #if DEBUG
     /// The tests' pictures: `-show <screen>` opens there with made-up things.
     private func showForPictures() {
         switch UserDefaults.standard.string(forKey: "show") {
-        case "piece": if let h = library.sheets.first(where: { $0.blocks.contains { $0.kind == .diagram } }) { path = [.edit(h.id)] }
-        case "handout", "dress", "usepage": if let h = library.sheets.first { path = [.edit(h.id)] }
-        case "card", "use", "widget", "wallpaper", "print", "add": if let c = library.scanned.first { path = [.page(.card(c.id))] }
+        case "piece": if let h = library.sheets.first(where: { $0.blocks.contains { $0.kind == .diagram } }) { library.show(.edit(h.id)) }
+        case "handout", "dress": if let h = library.sheets.first { library.show(.edit(h.id)) }
+        case "read", "usepage": if let h = library.sheets.first { path = [.page(.handout(h.id))] }
+        case "card", "use", "widget", "wallpaper", "print", "code", "add": if let c = library.scanned.first { path = [.page(.card(c.id))] }
         case "typed", "typedwidget": if let c = library.cards.first(where: { $0.typed == true }) { path = [.page(.handout(c.id))] }
-        case "pack": if let p = library.packs.first { path = [.pack(p.id)] }
-        case "emptypack": if let p = library.packs.last { path = [.pack(p.id)] }
-        case "client": if let c = library.clients.first { path = [.client(c.id)] }
+        case "pack": if let p = library.packs.first { path = [.set(p.id)] }
+        case "emptypack": if let p = library.packs.last { path = [.set(p.id)] }
+        case "client": if let c = library.clients.first { path = [.set(c.id)] }
         default: break
         }
     }
     #endif
 }
 
-/// A card, or else a page to type on. Which one is settled as it opens: a page made into a card is still being typed.
-private struct PageView: View {
-    @Environment(Library.self) private var library
-    let id: UUID
-    @State private var card: Bool?
-    var body: some View {
-        let isCard = card ?? (library[id] != nil)
-        Group { if isCard, library[id] != nil || library.handout(id) == nil { CardView(id: id) } else { HandoutView(id: id) } }.onAppear { if card == nil { card = isCard } }
-    }
-}
-
-/// Somewhere in the library.
-enum Spot: Hashable { case page(Client.Page), edit(UUID), templates, pack(UUID), client(UUID) }
+/// Somewhere in the library: a card or handout, its editor, or a pack or client's set.
+enum Spot: Hashable { case page(Client.Page), edit(UUID), set(UUID) }
 
 struct CardTile: View {
     var card: SavedCard
-    var body: some View { Tile(title: card.title) { CardPicture(card: card, side: .front, taped: true).padding(18) } }
+    var note = ""
+    var body: some View { Tile(title: card.title, note: note) { CardPicture(card: card, side: .front, taped: true).padding(18) } }
 }
 
 /// The top of a handout, small.
 struct HandoutTile: View {
     @Environment(Library.self) private var library
     var handout: Handout
+    var note = ""
     @State private var image: UIImage?
     private struct Look: Equatable { var handout: Handout; var trims: Int; var pictures: Int }
 
     var body: some View {
-        Tile(title: handout.name) {
+        Tile(title: handout.name, note: note) {
             Color.white.overlay(alignment: .top) { if let image { Image(uiImage: image).resizable().scaledToFill() } }
         }
         .task(id: Look(handout: handout, trims: library.trims, pictures: library.pictures)) { image = Press.picture(handout, scale: 1.5) }
