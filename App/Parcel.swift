@@ -157,7 +157,7 @@ struct ParcelView: View {
                     Task {
                         if await library.add(parcel) { dismiss() } else { adding = false; library.problem = "These couldn't be saved. Is the iPhone full?" }
                     }
-                } label: { Group { if adding { GemWait() } else { Text("Add to my library").font(.headline) } }.frame(minWidth: 200, minHeight: 28) }
+                } label: { Group { if adding { MoonWait() } else { Text("Add to my library").font(.headline) } }.frame(minWidth: 200, minHeight: 28) }
                     .buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large).disabled(adding)
             }
         }

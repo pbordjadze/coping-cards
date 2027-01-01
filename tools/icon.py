@@ -1,4 +1,4 @@
-"""Draws the app's icon: a card taped to purple paper, with a row of gems. python3 tools/icon.py [out.png]
+"""Draws the app's icon: Paint by Moonlight's night, with a taped index card standing in it. python3 tools/icon.py [out.png]
 Needs Chromium ($CHROME, or /opt/pw-browsers/chromium). The tape's pattern is our own, in the spirit of the first cards' tapes."""
 import math, os, pathlib, subprocess, sys, tempfile
 out = sys.argv[1] if len(sys.argv) > 1 else 'App/Assets.xcassets/AppIcon.appiconset/icon.png'
@@ -9,13 +9,6 @@ def lattice(w, h, s):
             for dx, dy in ((.27, 0), (-.27, 0), (0, .27), (0, -.27)):
                 o += f'<circle cx="{(c + dx) * s:.1f}" cy="{(r + dy) * s:.1f}" r="{s * .23:.1f}"/>'
     return f'<g fill="none" stroke="#eebd5c" stroke-width="{s * .075:.1f}">{o}</g>'
-def waves(w, h, r):
-    o = ''
-    for row in range(int(h / r) + 3):
-        for i in range(-1, int(w / (2 * r)) + 2):
-            x, y = (2 * i + row % 2) * r, row * r * 1.05 - r
-            o += f'<path d="M{x - r:.1f} {y:.1f}a{r} {r} 0 0 0 {2 * r} 0" /><path d="M{x - r * .6:.1f} {y:.1f}a{r * .6:.1f} {r * .6:.1f} 0 0 0 {r * 1.2:.1f} 0" opacity=".6"/>'
-    return f'<g fill="none" stroke="#fff" stroke-width="{r * .14:.1f}">{o}</g>'
 def tape(x, y, w, h, angle, colour, art, seed):
     n = 8; bite = lambda i: (seed * 37 + i * 53) % 17
     pts = [(bite(0), 0)] + [(w - bite(i + 9), h * i / n) for i in range(n + 1)] + [(bite(i), h * i / n) for i in range(n, -1, -1)]
@@ -29,20 +22,30 @@ def gem(x, y, r):
         o += f'<polygon points="{" ".join(f"{u:.1f},{v:.1f}" for u, v in q)}" fill="rgb({int(13 + 77 * l)},{int(64 + 102 * l)},{int(191 + 64 * l)})"/>'
     q = ' '.join(f'{x + math.cos(i * math.pi / 4 + .2) * r * .56:.1f},{y + math.sin(i * math.pi / 4 + .2) * r * .56:.1f}' for i in range(8))
     return o + f'<polygon points="{q}" fill="url(#g)"/><ellipse cx="{x - r * .27}" cy="{y - r * .36}" rx="{r * .18}" ry="{r * .11}" fill="#fff" opacity=".95"/>'
-gems = ''.join(gem(118 + i * 103, 330, 42) for i in range(5))
+def star(x, y, r, o=1):
+    k = r * .133
+    return f'<path d="M{x} {y - r}Q{x + k} {y - k} {x + r} {y}Q{x + k} {y + k} {x} {y + r}Q{x - k} {y + k} {x - r} {y}Q{x - k} {y - k} {x} {y - r}z" fill="url(#au)" opacity="{o}"/>'
+sky = star(266, 185, 44) + star(143, 369, 20, .7) + star(450, 338, 23, .8) + star(921, 123, 21, .75) + ''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#edd089" opacity=".75"/>' for x, y, r in ((82, 225, 6), (368, 123, 7), (573, 225, 6)))
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">
 <defs><filter id="s" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="5" stdDeviation="6" flood-opacity=".28"/></filter>
-<filter id="c" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="22" stdDeviation="24" flood-opacity=".38"/></filter>
-<radialGradient id="p" cx=".35" cy=".25" r="1"><stop offset="0" stop-color="#8d3a94"/><stop offset="1" stop-color="#4d1a5c"/></radialGradient>
+<filter id="c" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="18" stdDeviation="24" flood-opacity=".42"/></filter>
+<linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2448"/><stop offset=".52" stop-color="#3a5290"/></linearGradient>
+<linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#48396e"/><stop offset="1" stop-color="#3a2d5c"/></linearGradient>
+<linearGradient id="h" x1="0" y1="0" x2="1" y2=".7"><stop offset="0" stop-color="#9a55a0"/><stop offset=".8" stop-color="#5a2b5e"/></linearGradient>
+<linearGradient id="au" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#edd089"/><stop offset="1" stop-color="#b98f32"/></linearGradient>
+<radialGradient id="l"><stop offset="0" stop-color="#edd089" stop-opacity=".42"/><stop offset="1" stop-color="#edd089" stop-opacity="0"/></radialGradient>
+<linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf7ee"/><stop offset="1" stop-color="#eae0cf"/></linearGradient>
 <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6ba6ff"/><stop offset="1" stop-color="#1246cf"/></linearGradient></defs>
-<rect width="1024" height="1024" fill="url(#p)"/>
-<g transform="translate(512 530) rotate(-7) translate(-330 -225)">
-<rect width="660" height="450" rx="10" fill="#fffdf8" filter="url(#c)"/>
-{tape(-46, 372, 752, 92, -4, '#a3154a', lattice(760, 100, 46), 3)}
-{gems}
-{tape(200, -52, 270, 96, 3, '#12388f', waves(280, 100, 28), 5)}
-<path d="M70 118c80-26 120 22 190-4s120-14 180 2" fill="none" stroke="#2b2833" stroke-width="15" stroke-linecap="round" opacity="0"/>
-<g fill="none" stroke="#2b2833" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M330 236c-34-34-86-52-86-94 0-44 62-54 86-12 24-42 86-32 86 12 0 42-52 60-86 94z"/></g>
+<rect width="1024" height="1024" fill="url(#n)"/>
+<circle cx="735" cy="305" r="265" fill="url(#l)"/>{sky}
+<path d="M696 186A122 122 0 1 0 830 353A108 108 0 0 1 696 186z" fill="url(#au)"/>
+<path d="M0 532C170 440 320 440 480 500S700 545 1024 432V1024H0z" fill="url(#r)"/>
+<path d="M0 634C190 490 400 490 610 590S850 660 1024 572V1024H0z" fill="url(#h)"/>
+<g transform="translate(512 742) rotate(-6) translate(-345 -215)">
+<rect width="690" height="430" rx="14" fill="url(#p)" filter="url(#c)"/>
+<path d="M345 352c-52-50-136-78-136-146 0-66 92-82 136-20 44-62 136-46 136 20 0 68-84 96-136 146z" fill="none" stroke="#1e1a22" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+{tape(205, -44, 280, 92, 3, '#a3154a', lattice(290, 100, 46), 5)}
+{gem(600, 348, 40)}
 </g></svg>'''
 with tempfile.TemporaryDirectory() as d:
     page = pathlib.Path(d) / 'icon.html'

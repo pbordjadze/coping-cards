@@ -36,7 +36,8 @@ struct ToolsView: View {
     }
 }
 
-/// Breathing around a box: a gem goes along each side in the same time.
+/// Breathing around a box: a moon goes along each side in the same time, filling with the breath in and emptying with
+/// the breath out.
 struct BreatheView: View {
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.scenePhase) private var phase
@@ -62,7 +63,7 @@ struct BreatheView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.paper)
-        .animation(.snappy, value: began)
+        .animation(.settle, value: began)
         .onChange(of: began) { UIApplication.shared.isIdleTimerDisabled = began != nil }
         .onChange(of: phase) { if phase == .background { began = nil } }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -84,7 +85,7 @@ struct BreatheView: View {
             .accessibilityElement(children: .combine)
             GeometryReader { g in
                 let a = BreathBox.corner(b?.side ?? 0, in: g.size), z = BreathBox.corner((b?.side ?? 0) + 1, in: g.size), k = still ? 0 : b?.along ?? 0
-                Gem().frame(width: 46, height: 46).shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+                Moon(full: b?.full ?? 0.3, waning: b?.side == 2).frame(width: 46, height: 46).shadow(color: .black.opacity(0.25), radius: 4, y: 2)
                     .position(x: a.x + (z.x - a.x) * k, y: a.y + (z.y - a.y) * k)
             }
         }
@@ -93,7 +94,7 @@ struct BreatheView: View {
     }
 }
 
-/// Five things to see, four to feel, and on: a gem lights for each one found.
+/// Five things to see, four to feel, and on: a star lights for each one found.
 struct SensesView: View {
     @State private var place = 0
     @State private var found = 0
@@ -104,7 +105,7 @@ struct SensesView: View {
         VStack(spacing: 26) {
             Spacer()
             if over {
-                HStack(spacing: 10) { ForEach(0..<5, id: \.self) { _ in Gem().frame(width: 34, height: 34) } }
+                HStack(spacing: 10) { ForEach(0..<5, id: \.self) { _ in Star().frame(width: 36, height: 36) } }
                 Text("You're here").font(.display(.largeTitle))
                 Text("Take a slow breath before you go on.").foregroundStyle(Theme.quiet)
             } else {
@@ -114,7 +115,7 @@ struct SensesView: View {
                     Text(step.words).font(.display(.title)).id(place).transition(.push(from: .trailing))
                 }
                 .accessibilityElement(children: .combine)
-                HStack(spacing: 14) { ForEach(0..<step.count, id: \.self) { i in Gem(lit: i < found).frame(width: 40, height: 40).scaleEffect(i < found ? 1 : 0.8) } }
+                HStack(spacing: 14) { ForEach(0..<step.count, id: \.self) { i in Star(lit: i < found).frame(width: 40, height: 40).scaleEffect(i < found ? 1 : 0.8) } }
                     .accessibilityElement().accessibilityLabel("\(found) found")
             }
             Spacer()
@@ -124,7 +125,7 @@ struct SensesView: View {
         .padding(.horizontal, 24).padding(.top, 24).padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.paper)
-        .animation(.snappy, value: place)
+        .animation(.settle, value: place)
         .animation(.bouncy, value: found)
         .sensoryFeedback(.impact(weight: .light), trigger: found) { _, now in now > 0 }
         .sensoryFeedback(.success, trigger: over) { _, now in now }
@@ -136,7 +137,7 @@ struct SensesView: View {
         guard found == steps[place].count else { return }
         let was = place
         Task {
-            // the last gem is seen lit before the page turns
+            // the last star is seen lit before the page turns
             try? await Task.sleep(for: .milliseconds(450))
             if place == was, found >= steps[was].count { place += 1; found = 0 }
         }

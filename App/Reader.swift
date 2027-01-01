@@ -71,7 +71,7 @@ private struct LeafView: View {
     }
 
     var body: some View {
-        Group { if let ready { Closer(image: ready, words: leaf.words, tap: tap) } else { GemWait().frame(maxWidth: .infinity, maxHeight: .infinity) } }
+        Group { if let ready { Closer(image: ready, words: leaf.words, tap: tap) } else { MoonWait().frame(maxWidth: .infinity, maxHeight: .infinity) } }
             .task {
                 switch leaf {
                 case .side(let c, let s): let url = Shelf.clean(c.id, s); image = await Studio.off { Shown.read(url, long: 2400) }

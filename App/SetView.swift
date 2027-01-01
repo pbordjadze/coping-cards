@@ -116,7 +116,10 @@ struct Nothing: View {
     var tap: () -> Void
     var body: some View {
         ContentUnavailableView {
-            Text(title).font(.display(.title2))
+            VStack(spacing: 30) {
+                NightCard().frame(width: 220)
+                Text(title).font(.display(.title2))
+            }
         } description: { Text(words) } actions: {
             Button(action: tap) { MainLabel(button) }.mainButton()
         }
@@ -151,7 +154,7 @@ struct PickView: View {
 
     private func pick(_ p: Client.Page, @ViewBuilder _ tile: () -> some View) -> some View {
         Button { tap(p) } label: {
-            tile().overlay(alignment: .topTrailing) { if taken.contains(p) { Gem().frame(width: 26, height: 26).shadow(radius: 2).padding(10) } }
+            tile().overlay(alignment: .topTrailing) { if taken.contains(p) { Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(.white, Theme.signature).shadow(radius: 2).padding(10) } }
         }
         .buttonStyle(Pressable())
         .accessibilityAddTraits(taken.contains(p) ? .isSelected : [])
@@ -202,9 +205,9 @@ struct SendList: View {
                 if !prints { NavigationLink(value: UseView.Next.print) { Choice(title: "Print", icon: "printer") } }
                 if prints { Button { if let pdf { printOut(pdf, name) } } label: { Choice(title: "Print", icon: "printer") }.disabled(pdf == nil) }
             } footer: { if ready, pictures.isEmpty, pdf == nil { Text("These couldn't be made. Is the iPhone full?") } else if pack != nil { Text(tools ? "The cards and handouts go; the tools stay in the app. In a group text, everyone sees each other's number." : "In a group text, everyone sees each other's number.") } }
-            if !ready { GemWait(words: "Getting it ready").frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            if !ready { MoonWait(words: "Getting it ready").frame(maxWidth: .infinity).listRowBackground(Color.clear) }
         }
-        .animation(.snappy, value: ready)
+        .animation(.settle, value: ready)
         .scrollContentBackground(.hidden)
         .background(Theme.paper)
         .navigationTitle("Send or print")

@@ -1,16 +1,23 @@
 import SwiftUI
 import UIKit
 
-/// The look: iOS's own controls on warm paper, New York for titles, one strong colour (the blue of the first cards' tape and gems). Pictures lead and words stay few.
+/// The look, which is Paint by Moonlight's: iOS's own controls on cool paper by day and on night, New York for titles and
+/// numbers, plum for what matters, gold for moons and stars. Pictures lead and words stay few. The blue gem is for favorites.
 enum Theme {
     /// Behind everything.
-    static let paper = adaptive(0xF7F4EE, 0x17151B)
+    static let paper = adaptive(0xF2F1F4, 0x141117)
     /// Cards and grouped rows, on the paper.
-    static let surface = adaptive(0xFFFFFF, 0x242129)
-    /// Links, icons and choices.
-    static let accent = adaptive(0x1F479F, 0x9DB9FF)
+    static let surface = adaptive(0xFFFFFF, 0x1F1B23)
+    /// Links, icons and choices: plum by day and, as plum is too dark to read at night, gold then.
+    static let accent = adaptive(0x7B3F7E, 0xC9A24A)
     /// Under the white words of the one main button on a screen, by day and by night.
-    static let signature = adaptive(0x1F479F, 0x3560C4)
+    static let signature = adaptive(0x7B3F7E, 0x7B3F7E)
+    /// The only colours of the moon and the stars.
+    static let gold = adaptive(0xC9A24A, 0xC9A24A), goldLight = adaptive(0xEDD089, 0xEDD089)
+    /// The sky behind them.
+    static let midnight = adaptive(0x2F3F70, 0x2F3F70)
+    /// Lines drawn and not yet painted.
+    static let outline = adaptive(0x8E8693, 0x6E6874)
     static let quiet = Color.primary.opacity(0.7)
     static let corner: CGFloat = 20
 

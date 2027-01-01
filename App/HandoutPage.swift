@@ -13,7 +13,7 @@ struct Dress {
     var ink = Color.black
     /// The size of its plain text, in points.
     var size: CGFloat = 13
-    var accent = Craft.blue
+    var accent = Craft.plum
     var trim: UIImage?
     var tape: Tape.Pattern?
     var look: PageLook?
@@ -184,7 +184,7 @@ struct BlockView: View {
             .padding(pad)
             .background { if frame == .tint || frame == .tape { RoundedRectangle(cornerRadius: frame == .tape ? 3 : 10).fill(worn.accent.opacity(0.1)) } }
             .overlay { if frame == .line { if let look = worn.look, let dyes = worn.dyes { Inked { look.border($0, dyes) } } else { RoundedRectangle(cornerRadius: 10).strokeBorder(worn.accent, lineWidth: 1.2) } } }
-            .overlay(alignment: .top) { if frame == .tape { Tape(dress.tape ?? .suns, seed: 4).frame(width: dress.size * 6, height: dress.size * 1.2).rotationEffect(.degrees(-2)).offset(y: -dress.size * 0.6) } }
+            .overlay(alignment: .top) { if frame == .tape { Tape(dress.tape ?? .moonlight, seed: 4).frame(width: dress.size * 6, height: dress.size * 1.2).rotationEffect(.degrees(-2)).offset(y: -dress.size * 0.6) } }
             .padding(.top, frame == .tape ? dress.size * 0.6 : 0)
     }
 }
@@ -290,7 +290,7 @@ private struct BlockBody: View {
         switch block.mark ?? .line {
         case .line: rule(0, Rectangle().fill(dress.accent.opacity(0.6))).frame(height: 1.5).padding(.vertical, dress.size * 0.4)
         case .dots: HStack(spacing: dress.size) { ForEach(0..<3, id: \.self) { _ in Circle().fill(dress.accent).frame(width: dress.size * 0.45, height: dress.size * 0.45) } }.frame(maxWidth: .infinity).padding(.vertical, dress.size * 0.3)
-        case .tape: Tape(dress.tape ?? .waves, seed: 6).frame(height: dress.size * 1.1).padding(.vertical, 2)
+        case .tape: Tape(dress.tape ?? .moonlight, seed: 6).frame(height: dress.size * 1.1).padding(.vertical, 2)
         }
     }
     private func rule(_ i: Int) -> some View { rule(i, Rectangle().fill(pale)).frame(height: 1) }

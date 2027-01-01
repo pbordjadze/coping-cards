@@ -2,6 +2,7 @@
 
     connect.py register   the two bundle ids, each with App Groups
     connect.py testers    the internal TestFlight group: every build, for the account's owner
+    connect.py rename     the app's name in App Store Connect and TestFlight, from project.yml
     connect.py look       after a failed signing: what this key may do, and the app groups a profile made now would carry
 
 The app group itself (group.com.pbordjadze.copingcards) has no API: Xcode's signing makes it, or a person does once
@@ -44,10 +45,26 @@ def register():
         print(identifier, "ready, with App Groups")
 
 
-def testers():
+def the_app():
     app = next((a for a in call("GET", "/apps?limit=200") if a["attributes"]["bundleId"] == "com.pbordjadze.copingcards"), None)
     if not app:
         raise SystemExit("App Store Connect has no app for com.pbordjadze.copingcards yet")
+    return app
+
+
+def rename():
+    name = re.search(r"CFBundleDisplayName: (.+)", open("project.yml").read())[1].strip()
+    for info in call("GET", f"/apps/{the_app()['id']}/appInfos"):
+        if (info["attributes"].get("state") or info["attributes"].get("appStoreState")) in ("READY_FOR_DISTRIBUTION", "READY_FOR_SALE", "REPLACED_WITH_NEW_INFO"):
+            continue  # what is on sale can't be changed
+        for place in call("GET", f"/appInfos/{info['id']}/appInfoLocalizations"):
+            if place["attributes"]["name"] != name:
+                call("PATCH", f"/appInfoLocalizations/{place['id']}", {"type": "appInfoLocalizations", "id": place["id"], "attributes": {"name": name}})
+            print(place["attributes"]["locale"], "is called", name)
+
+
+def testers():
+    app = the_app()
     groups = call("GET", f"/apps/{app['id']}/betaGroups?limit=200")
     group = next((g for g in groups if g["attributes"]["isInternalGroup"]), None) or call("POST", "/betaGroups", {
         "type": "betaGroups", "attributes": {"name": "Team", "isInternalGroup": True, "hasAccessToAllBuilds": True},
@@ -88,4 +105,4 @@ def look():
             attempt("Clearing up", "DELETE", f"/profiles/{profile['id']}")
 
 
-{"register": register, "look": look, "testers": testers}[sys.argv[1]]()
+{"register": register, "look": look, "testers": testers, "rename": rename}[sys.argv[1]]()

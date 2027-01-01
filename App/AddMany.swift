@@ -29,7 +29,7 @@ struct Pile: Equatable { var done = 0; var of: Int }
 struct PileView: View {
     var words: String
     var body: some View {
-        GemWait(words: words)
+        MoonWait(words: words)
             .padding(.horizontal, 26).padding(.vertical, 20)
             .glassEffect(.regular, in: .rect(cornerRadius: Theme.corner))
             .padding(.bottom, 20)

@@ -187,7 +187,7 @@ struct DecorateView: View {
         saving = true
         defer { saving = false }
         guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) == .authorized else {
-            told = "To save them, allow Photos in Settings, Apps, Coping Cards."
+            told = "To save them, allow Photos in Settings, Apps, \(Brand.name)."
             return
         }
         let use = kit.without(leaving), style = style, wanted = wanted, n = UIScreen.main.nativeBounds.size, w = Int(n.width), h = Int(n.height)
@@ -207,7 +207,7 @@ struct StepsView: View {
     var note = ""
 
     static func widget(_ kind: String, _ what: String) -> [String] {
-        ["Touch and hold an empty spot on your Home Screen.", "Tap Edit, Add Widget, then Coping Cards, and choose \(kind).", "Touch and hold the new widget, tap Edit Widget, and pick \(what)."]
+        ["Touch and hold an empty spot on your Home Screen.", "Tap Edit, Add Widget, then \(Brand.name), and choose \(kind).", "Touch and hold the new widget, tap Edit Widget, and pick \(what)."]
     }
 
     var body: some View {
@@ -247,7 +247,7 @@ private struct Phone: View {
     var body: some View {
         let n = UIScreen.main.nativeBounds.size
         Color(.secondarySystemBackground)
-            .overlay { if let picture { Image(uiImage: picture).resizable() } else { GemWait() } }
+            .overlay { if let picture { Image(uiImage: picture).resizable() } else { MoonWait() } }
             .aspectRatio(n.width / n.height, contentMode: .fit)
             .overlay {
                 GeometryReader { g in

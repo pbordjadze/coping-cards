@@ -131,7 +131,7 @@ struct LockCardView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(entry.name.isEmpty ? "A card" : entry.name)
             } else {
-                Text(entry.name.isEmpty ? "Coping Cards" : entry.name).font(.headline).minimumScaleFactor(0.6)
+                Text(entry.name.isEmpty ? Brand.name : entry.name).font(.headline).minimumScaleFactor(0.6)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// The craft table: washi tape, stick-on gems and a card set down a little crooked. The patterns are drawn
-/// here, in the spirit of the tapes on the first cards the app was made for.
+/// The craft table: washi tape, a stick-on gem and a card set down a little crooked. The patterns are drawn here, one of the
+/// app's own night and three in the spirit of the tapes on the first cards it was made for.
 enum Craft {
     static let blue = Color(red: 0.07, green: 0.22, blue: 0.58)
+    /// The app's own colour, on a page: paper is white by night too, so it never changes.
+    static let plum = Color(red: 0.482, green: 0.247, blue: 0.494)
     static let berry = Color(red: 0.64, green: 0.08, blue: 0.29)
     static let gold = Color(red: 0.93, green: 0.74, blue: 0.36)
     static let lime = Color(red: 0.68, green: 0.75, blue: 0.20)
@@ -16,16 +18,16 @@ enum Craft {
 /// A torn piece of washi tape.
 struct Tape: View {
     enum Pattern: String, Codable, CaseIterable {
-        case waves, lattice, suns
+        case waves, lattice, suns, moonlight
         /// The colour of words beside it.
-        var ink: Color { switch self { case .waves: Craft.blue; case .lattice: Craft.berry; case .suns: Craft.teal } }
-        var name: String { switch self { case .waves: "Blue tape"; case .lattice: "Berry tape"; case .suns: "Green tape" } }
+        var ink: Color { switch self { case .waves: Craft.blue; case .lattice: Craft.berry; case .suns: Craft.teal; case .moonlight: Craft.plum } }
+        var name: String { switch self { case .waves: "Blue tape"; case .lattice: "Berry tape"; case .suns: "Green tape"; case .moonlight: "Moonlit tape" } }
     }
     var pattern: Pattern
     var seed = 0
 
     init(_ pattern: Pattern, seed: Int = 0) { self.pattern = pattern; self.seed = seed }
-    init(for id: UUID) { let n = Craft.number(id); self.init(Pattern.allCases[n % 3], seed: n) }
+    init(for id: UUID) { let n = Craft.number(id); self.init(Pattern.allCases[n % Pattern.allCases.count], seed: n) }
 
     var body: some View {
         Canvas { c, size in
@@ -61,6 +63,17 @@ struct Tape: View {
                     dot(at, h * 0.11, Color(red: 0.35, green: 0.68, blue: 0.72))
                     for k in 0..<12 { let a = CGFloat(k) * .pi / 6; dot(CGPoint(x: at.x + cos(a) * h * 0.37, y: at.y + sin(a) * h * 0.37), h * 0.035, Craft.teal) }
                 }
+            case .moonlight:
+                c.fill(Path(all), with: .color(Theme.midnight))
+                // a moon, then two stars, and again
+                let step = h * 2.1
+                func star(_ x: CGFloat, _ y: CGFloat, _ d: CGFloat) { c.fill(Sparkle().path(in: CGRect(x: x - d / 2, y: y - d / 2, width: d, height: d)), with: .color(Theme.goldLight)) }
+                for i in 0...Int(size.width / step) + 1 {
+                    let x = (CGFloat(i) + 0.3) * step, d = h * 0.56
+                    c.fill(Crescent.path(in: CGRect(x: x - d / 2, y: (h - d) / 2, width: d, height: d)), with: .color(Theme.goldLight))
+                    star(x + h * 0.86, h * 0.34, h * 0.44)
+                    star(x + h * 1.3, h * 0.7, h * 0.28)
+                }
             }
         }
         .opacity(0.94)
@@ -88,10 +101,10 @@ struct BreathBox: View {
     var body: some View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height
-            Tape(.suns, seed: 3).frame(width: w + tape, height: tape).position(x: w / 2, y: 0)
-            Tape(.suns, seed: 8).frame(width: w + tape, height: tape).position(x: w / 2, y: h)
-            Tape(.suns, seed: 5).frame(width: h + tape, height: tape).rotationEffect(.degrees(90)).position(x: 0, y: h / 2)
-            Tape(.suns, seed: 1).frame(width: h + tape, height: tape).rotationEffect(.degrees(90)).position(x: w, y: h / 2)
+            Tape(.moonlight, seed: 3).frame(width: w + tape, height: tape).position(x: w / 2, y: 0)
+            Tape(.moonlight, seed: 8).frame(width: w + tape, height: tape).position(x: w / 2, y: h)
+            Tape(.moonlight, seed: 5).frame(width: h + tape, height: tape).rotationEffect(.degrees(90)).position(x: 0, y: h / 2)
+            Tape(.moonlight, seed: 1).frame(width: h + tape, height: tape).rotationEffect(.degrees(90)).position(x: w, y: h / 2)
         }
     }
 
@@ -102,9 +115,8 @@ struct BreathBox: View {
     }
 }
 
-/// A stick-on gem.
+/// A stick-on gem: what marks a favorite.
 struct Gem: View {
-    var lit = true
     var body: some View {
         Canvas { c, s in
             let r = min(s.width, s.height) / 2, at = CGPoint(x: s.width / 2, y: s.height / 2)
@@ -119,25 +131,7 @@ struct Gem: View {
                    with: .linearGradient(Gradient(colors: [Color(red: 0.35, green: 0.62, blue: 1), Color(red: 0.05, green: 0.25, blue: 0.8)]), startPoint: spot(0.6, -2.2), endPoint: spot(0.6, 0.9)))
             c.fill(Path(ellipseIn: CGRect(x: at.x - r * 0.42, y: at.y - r * 0.48, width: r * 0.3, height: r * 0.2)), with: .color(.white.opacity(0.9)))
         }
-        .opacity(lit ? 1 : 0.25)
         .accessibilityHidden(true)
-    }
-}
-
-/// Waiting, as a row of gems that catch the light one after another.
-struct GemWait: View {
-    var words = ""
-    @Environment(\.accessibilityReduceMotion) private var still
-    var body: some View {
-        VStack(spacing: 14) {
-            TimelineView(.animation(minimumInterval: 0.18, paused: still)) { t in
-                let on = Int(t.date.timeIntervalSinceReferenceDate / 0.18) % 7
-                HStack(spacing: 7) { ForEach(0..<5, id: \.self) { i in Gem(lit: still || i == on || i == on - 1).frame(width: 16, height: 16) } }
-            }
-            if !words.isEmpty { Text(words).font(.subheadline).foregroundStyle(Theme.quiet) }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(words.isEmpty ? "Working" : words)
     }
 }
 

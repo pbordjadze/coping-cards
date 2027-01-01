@@ -34,7 +34,7 @@ struct CodeView: View {
             .background(Theme.paper)
             .overlay(alignment: .bottom) {
                 if ready == true {
-                    Group { if busy { GemWait(words: "Getting the card") } else { Text(told ?? "Point at the QR code printed with a card").font(.callout).multilineTextAlignment(.center) } }
+                    Group { if busy { MoonWait(words: "Getting the card") } else { Text(told ?? "Point at the QR code printed with a card").font(.callout).multilineTextAlignment(.center) } }
                         .padding(.horizontal, 22).padding(.vertical, 14)
                         .glassEffect(.regular, in: .rect(cornerRadius: Theme.corner))
                         .padding(24)

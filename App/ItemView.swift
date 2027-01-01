@@ -124,7 +124,7 @@ struct ItemView: View {
                 }
             }
             .padding(.bottom, 16)
-        } else if let handout { if handout.isCard { GemWait() } else { HandoutSheet(handout: handout) } }
+        } else if let handout { if handout.isCard { MoonWait() } else { HandoutSheet(handout: handout) } }
     }
 
     @ViewBuilder private var more: some View {
@@ -198,7 +198,7 @@ struct HandoutSheet: View {
                     .accessibilityLabel(([handout.name] + handout.blocks.flatMap(\.said)).filter { !$0.isEmpty }.joined(separator: ". "))
             }
         }
-        .overlay { if shown == nil { GemWait() } }
+        .overlay { if shown == nil { MoonWait() } }
         .task(id: Drawn.Look(handout, library)) {
             // drawing holds up everything else, so it waits for the page to have opened
             if image == nil, Drawn.now(handout, Drawn.sharp, library) == nil { try? await Task.sleep(for: .milliseconds(450)) }

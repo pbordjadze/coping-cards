@@ -120,11 +120,11 @@ struct ShelfView: View {
         }
         .overlay { if !wanted.isEmpty, made.isEmpty, packs.isEmpty, starters.isEmpty, clients.isEmpty { ContentUnavailableView.search(text: wanted) } }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
-        .animation(.snappy, value: library.cards.map(\.id))
-        .animation(.snappy, value: library.handouts.map(\.id))
-        .animation(.snappy, value: library.packs)
-        .animation(.snappy, value: library.clients)
-        .animation(.snappy, value: library.favorites)
+        .animation(.settle, value: library.cards.map(\.id))
+        .animation(.settle, value: library.handouts.map(\.id))
+        .animation(.settle, value: library.packs)
+        .animation(.settle, value: library.clients)
+        .animation(.settle, value: library.favorites)
     }
 
     @ViewBuilder private var nothing: some View {
@@ -148,12 +148,12 @@ struct ShelfView: View {
         let samples = kind == .both ? library.favorites.compactMap { Template.find($0.id) } : []
         let all = made, close = all.filter { library.favorites.contains(library.page($0.id)) }, rest = all.filter { !library.favorites.contains(library.page($0.id)) }
         if !close.isEmpty || !samples.isEmpty {
-            VStack(alignment: .leading, spacing: 16) { HStack(spacing: 8) { GridHeading(text: "Favorites"); Gem().frame(width: 18, height: 18).accessibilityHidden(true) }; grid { ForEach(close) { tile($0) }; ForEach(samples) { sampleTile($0) } } }
+            VStack(alignment: .leading, spacing: 16) { HStack(spacing: 8) { GridHeading(text: "Favorites"); Gem().frame(width: 18, height: 18).accessibilityHidden(true) }; grid { ForEach(Array(close.enumerated()), id: \.element.id) { i, one in tile(one).comesOut(i) }; ForEach(samples) { sampleTile($0) } } }
         }
         if !rest.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
                 if !close.isEmpty || !samples.isEmpty { GridHeading(text: "Everything else") }
-                grid { ForEach(rest) { tile($0) } }
+                grid { ForEach(Array(rest.enumerated()), id: \.element.id) { i, one in tile(one).comesOut(i + close.count) } }
             }
         }
         if all.isEmpty { Text("No \(kind.rawValue.lowercased()) yet.").foregroundStyle(Theme.quiet) }
@@ -169,7 +169,7 @@ struct ShelfView: View {
         }
         VStack(alignment: .leading, spacing: 16) {
             if !starters.isEmpty { GridHeading(text: "Ready-made"); grid { ForEach(starters) { starterTile($0) } } }
-            if library.someHidden { Button("Bring back deleted ready-made packs") { withAnimation(.snappy) { library.restoreStarters() } }.font(.subheadline.weight(.semibold)) }
+            if library.someHidden { Button("Bring back deleted ready-made packs") { withAnimation(.settle) { library.restoreStarters() } }.font(.subheadline.weight(.semibold)) }
         }
     }
 
@@ -240,7 +240,7 @@ struct ShelfView: View {
         switch spot {
         case .page(let p): Task { await library.delete(p.id) }
         case .set(let id): if let p = library.pack(id) { library.delete(p) } else if let c = library.client(id) { library.delete(c) }
-        case .starter(let id): if let s = Starter.all.first(where: { $0.id == id }) { withAnimation(.snappy) { library.hide(s) } }
+        case .starter(let id): if let s = Starter.all.first(where: { $0.id == id }) { withAnimation(.settle) { library.hide(s) } }
         case .edit, .sample: break
         }
     }

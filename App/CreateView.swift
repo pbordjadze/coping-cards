@@ -51,7 +51,7 @@ struct CreateView: View {
             .background { if look == nil { Theme.paper.ignoresSafeArea() } }
             .wearing(look)
             .animation(.smooth, value: wears)
-            .animation(.snappy, value: pack)
+            .animation(.settle, value: pack)
             .sensoryFeedback(.selection, trigger: wears)
             .navigationTitle("Create")
             .toolbarTitleDisplayMode(.inline)
@@ -86,8 +86,8 @@ struct CreateView: View {
         }
         .fullScreenCover(isPresented: $code) { CodeView() }
         .overlay(alignment: .bottom) { if let pile { PileView(words: "Card \(min(pile.done + 1, pile.of)) of \(pile.of)") } else if opening { PileView(words: "Opening the photo") } }
-        .animation(.snappy, value: pile)
-        .animation(.snappy, value: opening)
+        .animation(.settle, value: pile)
+        .animation(.settle, value: opening)
         #if DEBUG
         .onChange(of: library.filled, initial: true) { if library.filled, UserDefaults.standard.string(forKey: "show") == "scan" { scan = NewScan.sample } }
         #endif

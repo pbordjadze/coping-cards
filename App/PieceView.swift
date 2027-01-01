@@ -89,7 +89,7 @@ struct Swatches: View {
     /// What it is when nothing is chosen.
     var own: Color
     private static let few: [(name: String, tint: Tint)] = [
-        ("Blue", Tint(0.07, 0.22, 0.58)), ("Berry", Tint(0.64, 0.08, 0.29)), ("Teal", Tint(0.10, 0.42, 0.47)), ("Green", Tint(0.24, 0.45, 0.16)),
+        ("Plum", Tint(0.482, 0.247, 0.494)), ("Blue", Tint(0.07, 0.22, 0.58)), ("Berry", Tint(0.64, 0.08, 0.29)), ("Teal", Tint(0.10, 0.42, 0.47)), ("Green", Tint(0.24, 0.45, 0.16)),
         ("Orange", Tint(0.78, 0.36, 0.07)), ("Purple", Tint(0.38, 0.22, 0.60)), ("Black", Tint(0, 0, 0)),
     ]
 

@@ -33,7 +33,7 @@ targets:
     info:
       path: Generated/App-Info.plist
       properties:
-        CFBundleDisplayName: Coping Cards
+        CFBundleDisplayName: Cards by Moonlight
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # the paper itself, so the app doesn't open with a flash of white
@@ -65,7 +65,7 @@ targets:
   CardWidgets:
     type: app-extension
     platform: iOS
-    sources: [Widgets, Shared, App/Craft.swift, App/Theme.swift, App/Looks.swift, App/LookArt.swift, App/LookParts.swift, App/LookSteps.swift, App/StepFace.swift, App/FaceFinder.swift, App/AffirmationFace.swift]
+    sources: [Widgets, Shared, App/Craft.swift, App/Moonlight.swift, App/Theme.swift, App/Looks.swift, App/LookArt.swift, App/LookParts.swift, App/LookSteps.swift, App/StepFace.swift, App/FaceFinder.swift, App/AffirmationFace.swift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.pbordjadze.copingcards.widgets
@@ -75,7 +75,7 @@ targets:
     info:
       path: Generated/Widgets-Info.plist
       properties:
-        CFBundleDisplayName: Coping Cards
+        CFBundleDisplayName: Cards by Moonlight
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
@@ -92,6 +92,7 @@ targets:
         excludes: [CardWidgets.swift]
       - Shared
       - App/Craft.swift
+      - App/Moonlight.swift
       - App/Theme.swift
       - App/Looks.swift
       - App/LookArt.swift

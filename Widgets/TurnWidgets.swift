@@ -134,7 +134,7 @@ enum Which: String, AppEnum {
     var made: Exercise { switch self { case .box: .box; case .senses: .senses } }
 }
 
-/// What the exercise wears. Plain is the app's own tape and gems.
+/// What the exercise wears. Plain is the app's own tape, moon and stars.
 enum StepWear: String, AppEnum {
     case plain, minarets, cut, ink, glow, poster, pencil, engraved
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Look"
@@ -204,7 +204,7 @@ struct StepWidgetView: View {
         .containerBackground(for: .widget) { if let set = entry.set { Image(uiImage: set.paper).resizable() } else { Theme.paper } }
     }
 
-    /// The gem goes along one side with each tap, as long as a widget may move for.
+    /// The moon goes along one side with each tap, as long as a widget may move for.
     private func box(_ step: Exercise.Step) -> some View {
         ZStack {
             BreathBox(tape: 13).padding(5)
@@ -217,7 +217,7 @@ struct StepWidgetView: View {
             .id(entry.place)
             .transition(.opacity)
             GeometryReader { g in
-                Gem().frame(width: 24, height: 24).position(BreathBox.corner(entry.place, in: g.size, inset: 5))
+                Moon(full: [0.25, 1, 0.6, 0.08][entry.place % 4], waning: entry.place == 2).frame(width: 26, height: 26).position(BreathBox.corner(entry.place, in: g.size, inset: 5))
                     .animation(.easeInOut(duration: 2), value: entry.place)
             }
         }
@@ -227,7 +227,7 @@ struct StepWidgetView: View {
         VStack(spacing: 4) {
             Text("\(step.count)").font(.system(size: 58, weight: .bold, design: .serif)).foregroundStyle(Theme.accent).contentTransition(.numericText(countsDown: true))
             Text(step.words).font(.display(.subheadline, weight: .semibold)).multilineTextAlignment(.center).minimumScaleFactor(0.7).id(entry.place).transition(.push(from: .trailing))
-            HStack(spacing: 4) { ForEach(0..<5, id: \.self) { i in Gem(lit: i < step.count).frame(width: 12, height: 12) } }.padding(.top, 4)
+            HStack(spacing: 4) { ForEach(0..<5, id: \.self) { i in Star(lit: i < step.count).frame(width: 14, height: 14) } }.padding(.top, 4)
         }
         .animation(.snappy(duration: 0.5), value: entry.place)
     }

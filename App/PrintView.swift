@@ -24,7 +24,7 @@ struct PrintView: View {
                         NavigationLink(value: UseView.Next.code) { Choice(title: "Make its QR code first", icon: "qrcode") }
                     } else if let preview {
                         Image(uiImage: preview).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 400).border(.quaternary).accessibilityLabel("The page to print")
-                    } else { GemWait().frame(maxWidth: .infinity).frame(height: 400) }
+                    } else { MoonWait().frame(maxWidth: .infinity).frame(height: 400) }
                 } footer: { if preview != nil { Text("\(Page.count(sheet, card)) to a page, to cut apart.") } }
             }
             .scrollContentBackground(.hidden)
@@ -71,7 +71,7 @@ struct PagePrint: View {
                 .padding(.horizontal, 30).padding(.vertical, 16)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay { if sheets.isEmpty { GemWait() } }
+            .overlay { if sheets.isEmpty { MoonWait() } }
             .background(Theme.paper)
             .foot { Button { if let pdf { printOut(pdf, h.name) } } label: { MainLabel("Print") }.mainButton().disabled(pdf == nil) }
             .navigationTitle("Print")
@@ -118,7 +118,7 @@ struct CodePage: View {
             } else {
                 Button("Put it online and make its code", systemImage: "icloud.and.arrow.up") { put(card) }.disabled(busy)
             }
-            if busy { GemWait().frame(maxWidth: .infinity) }
+            if busy { MoonWait().frame(maxWidth: .infinity) }
             if let told { Text(told).font(.callout) }
         } footer: {
             Text("A QR code opens the card from a page online. Anyone with the code can see it, so leave out names and anything private.")

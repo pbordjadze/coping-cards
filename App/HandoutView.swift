@@ -151,7 +151,7 @@ struct HandoutView: View {
         .toolbarColorScheme(dark ? .dark : .light, for: .navigationBar)
         .foot { bar }
         .tint(dress?.look == nil ? Theme.accent : dress?.accent)
-        .overlay { if finishing { GemWait().padding(22).glassEffect(.regular, in: .rect(cornerRadius: Theme.corner)) } }
+        .overlay { if finishing { MoonWait().padding(22).glassEffect(.regular, in: .rect(cornerRadius: Theme.corner)) } }
         .disabled(finishing)
     }
 
@@ -207,10 +207,10 @@ struct HandoutView: View {
                     .id(place(of: block.wrappedValue))
                     .overlay { if block.wrappedValue.kind == .drawing { Color.clear.contentShape(.rect).onTapGesture { drawing = block.wrappedValue }.accessibilityLabel("Draw on it again").accessibilityAddTraits(.isButton) } }
                     .plain(dress)
-                    .background { if touched == block.wrappedValue.id { RoundedRectangle(cornerRadius: 10).strokeBorder((dress.look == nil ? Craft.blue : dress.accent).opacity(0.35), lineWidth: 1).padding(.horizontal, -9).padding(.vertical, -5) } }
+                    .background { if touched == block.wrappedValue.id { RoundedRectangle(cornerRadius: 10).strokeBorder((dress.look == nil ? Craft.plum : dress.accent).opacity(0.35), lineWidth: 1).padding(.horizontal, -9).padding(.vertical, -5) } }
                     .overlay(alignment: .bottomTrailing) { if block.wrappedValue.kind.hasRows, touched == block.wrappedValue.id, !typing { rows(block).transition(.opacity) } }
                     .contentShape(.rect)
-                    .simultaneousGesture(TapGesture().onEnded { withAnimation(.snappy) { touched = block.wrappedValue.id } })
+                    .simultaneousGesture(TapGesture().onEnded { withAnimation(.settle) { touched = block.wrappedValue.id } })
                     .swipeActions { Button("Remove", systemImage: "trash", role: .destructive) { remove(block.wrappedValue) } }
                     .contextMenu {
                         Button("Format", systemImage: "textformat") { touched = block.wrappedValue.id; styling = true }
@@ -236,12 +236,12 @@ struct HandoutView: View {
         // the page is paper: as light or dark as it is, by day and by night
         .environment(\.colorScheme, dark ? .dark : .light)
         .scrollDismissesKeyboard(.interactively)
-        .animation(.snappy, value: h.wrappedValue.blocks.map(\.id))
+        .animation(.settle, value: h.wrappedValue.blocks.map(\.id))
         .task(id: start) {
             guard let start else { return }
             // a piece just added has to be on the page first
             try? await Task.sleep(for: start.wait / 2)
-            if let b = page?.blocks.first(where: { $0.id == start.block }) { withAnimation(.snappy) { to.scrollTo(place(of: b), anchor: .center) } }
+            if let b = page?.blocks.first(where: { $0.id == start.block }) { withAnimation(.settle) { to.scrollTo(place(of: b), anchor: .center) } }
             try? await Task.sleep(for: .milliseconds(900))
             if !Task.isCancelled { self.start = nil }
         }
@@ -468,7 +468,7 @@ struct DressView: View {
                     Toggle("Large print", isOn: $handout.large)
                     Toggle("Center the title", isOn: $handout.centered.or(false))
                 } header: { Text("Fonts") }
-                Section("Color") { Swatches(color: $handout.color, own: handout.dress == nil ? handout.style?.accent.color ?? handout.tape?.ink ?? Craft.blue : Craft.blue) }
+                Section("Color") { Swatches(color: $handout.color, own: handout.dress == nil ? handout.style?.accent.color ?? handout.tape?.ink ?? Craft.plum : Craft.plum) }
                 Section { Toggle("This is a card", isOn: Binding { handout.isCard } set: { handout.material = $0 ? .cards : nil }).disabled(online) } footer: { Text(online ? "Its printed QR code opens it as a card. Take it offline first to change this." : "A card can be a widget and a wallpaper, and has copies to print at the size of an index card.") }
                 Section { TextField("Your name or practice", text: $foot) } footer: { Text("Printed small at the foot of every handout.") }
             }.listRowBackground(PageLook.row(handout.style)) }

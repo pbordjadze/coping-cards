@@ -39,7 +39,7 @@ struct ScanView: View {
                 if let binding = Binding($scan) {
                     if corners { CornerView(photo: joined ?? photo, quad: binding.quad).padding() } else { look(binding) }
                 } else {
-                    GemWait(words: "Finding the card").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    MoonWait(words: "Finding the card").frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .background(Theme.paper)
@@ -68,7 +68,7 @@ struct ScanView: View {
     private func look(_ s: Binding<Scanned>) -> some View {
         VStack(spacing: 0) {
             ZStack {
-                if let shown { Image(uiImage: shown).resizable().scaledToFit().clipShape(.rect(cornerRadius: 10)).shadow(color: .black.opacity(0.2), radius: 8, y: 3) } else { GemWait() }
+                if let shown { Image(uiImage: shown).resizable().scaledToFit().clipShape(.rect(cornerRadius: 10)).shadow(color: .black.opacity(0.2), radius: 8, y: 3) } else { MoonWait() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding()
@@ -109,7 +109,7 @@ struct ScanView: View {
             if Camera.ready { Button("Take a photo", systemImage: "camera") { taking = step } }
             Button("Choose a photo", systemImage: "photo") { art.step = step; picking = true }
         } label: {
-            HStack { Label(title, systemImage: icon); Spacer(); if art.busy, art.step == step { GemWait() } }
+            HStack { Label(title, systemImage: icon); Spacer(); if art.busy, art.step == step { MoonWait() } }
         }
     }
 

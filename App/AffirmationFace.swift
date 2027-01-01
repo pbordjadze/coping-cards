@@ -21,7 +21,7 @@ struct AffirmationFace: View {
                 if let look {
                     if let picture { Image(uiImage: picture).resizable().widgetAccentedRenderingMode(.fullColor).frame(width: g.size.width, height: LookArt.tall(look, g.size.width, art)) } else { LookArt(look: look, wide: g.size.width, about: art) }
                 } else {
-                    Tape(.waves, seed: 3).frame(width: min(64, g.size.width * 0.34), height: min(18, g.size.width * 0.1)).rotationEffect(.degrees(-3)).padding(.top, 14)
+                    Tape(.moonlight, seed: 3).frame(width: min(64, g.size.width * 0.34), height: min(18, g.size.width * 0.1)).rotationEffect(.degrees(-3)).padding(.top, 14)
                 }
                 Text(words)
                     .font(font)

@@ -337,6 +337,18 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(h.letters, .rounded)
     }
 
+    /// The moon's light is as much of it as is said.
+    func testTheMoonFills() {
+        let box = CGRect(x: 0, y: 0, width: 100, height: 100)
+        XCTAssertTrue(MoonPhase(full: 0).path(in: box).isEmpty)
+        for full in [0.25, 0.5, 0.75, 1] {
+            let moon = MoonPhase(full: full).path(in: box).cgPath
+            var lit = 0, all = 0
+            for x in stride(from: 1.0, to: 100, by: 2) { for y in stride(from: 1.0, to: 100, by: 2) where hypot(x - 50, y - 50) < 50 { all += 1; if moon.contains(CGPoint(x: x, y: y)) { lit += 1 } } }
+            XCTAssertEqual(Double(lit) / Double(all), full, accuracy: 0.03)
+        }
+    }
+
     /// Handouts kept by the first build, before there were fonts and styles to choose.
     func testAnOlderHandoutStillOpens() throws {
         let old = #"{"id":"7E3A115C-204B-4D90-8F61-0000000000AA","title":"Old","letters":"Plain","large":false,"tape":"waves","made":0,"changed":0,"blocks":[{"id":"7E3A115C-204B-4D90-8F61-0000000000AB","kind":"Text","text":"Hi","items":[],"names":[],"rows":0,"width":1}]}"#

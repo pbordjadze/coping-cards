@@ -22,7 +22,7 @@ struct Handout: Codable, Identifiable, Equatable {
     /// The look it wears, by name; see `PageLook`.
     var look: String?
     /// The tape along its top, when it doesn't match a card. Nothing leaves it plain.
-    var tape: Tape.Pattern? = .waves
+    var tape: Tape.Pattern? = .moonlight
     /// Where it is found, when someone has said; see `sort`.
     var material: Genre?
     /// A copy made to be written on, so its blank stays blank; writing on it again goes on with this one.

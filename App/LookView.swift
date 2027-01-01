@@ -19,7 +19,7 @@ struct LookRow<More: View>: View {
     private var tiles: some View {
         HStack(alignment: .top, spacing: 12) {
             LookTile(name: "Plain", on: look == nil && !elsewhere, tap: { look = nil }) {
-                Color.white.overlay { VStack(alignment: .leading, spacing: 7) { Tape(.waves, seed: 3).frame(width: 44, height: 12).rotationEffect(.degrees(-3)); ForEach(0..<3, id: \.self) { _ in Capsule().fill(.black.opacity(0.15)).frame(width: 64, height: 3) } } }
+                Color.white.overlay { VStack(alignment: .leading, spacing: 7) { Tape(.moonlight, seed: 3).frame(width: 44, height: 12).rotationEffect(.degrees(-3)); ForEach(0..<3, id: \.self) { _ in Capsule().fill(.black.opacity(0.15)).frame(width: 64, height: 3) } } }
             }
             ForEach(PageLook.allCases) { l in
                 LookTile(name: l.rawValue, on: look == l && !elsewhere, tap: { look = l }) {
@@ -74,7 +74,7 @@ extension Handout {
         h.centered = l.map(\.centered)
         h.color = nil
         h.dress = nil
-        h.tape = l == nil ? .waves : nil
+        h.tape = l == nil ? .moonlight : nil
         return h
     }
 }

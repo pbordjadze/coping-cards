@@ -6,7 +6,7 @@ struct FavoriteButton: View {
     var page: Client.Page
     var body: some View {
         let on = library.favorites.contains(page)
-        Button(on ? "Remove from Favorites" : "Favorite", systemImage: on ? "heart.slash" : "heart") { withAnimation(.snappy) { library.favor(page) } }
+        Button(on ? "Remove from Favorites" : "Favorite", systemImage: on ? "heart.slash" : "heart") { withAnimation(.settle) { library.favor(page) } }
     }
 }
 
@@ -16,7 +16,7 @@ struct FavoriteToggle: View {
     var page: Client.Page
     var body: some View {
         let on = library.favorites.contains(page)
-        Button { withAnimation(.snappy) { library.favor(page) } } label: {
+        Button { withAnimation(.settle) { library.favor(page) } } label: {
             if on { Gem().frame(width: 22, height: 22) } else { Image(systemName: "heart") }
         }
         .sensoryFeedback(.selection, trigger: on)
