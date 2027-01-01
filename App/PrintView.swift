@@ -24,7 +24,7 @@ struct PrintView: View {
                         NavigationLink(value: UseView.Next.code) { Choice(title: "Make its QR code first", icon: "qrcode") }
                     } else if let preview {
                         Image(uiImage: preview).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 400).border(.quaternary).accessibilityLabel("The page to print")
-                    }
+                    } else { GemWait().frame(maxWidth: .infinity).frame(height: 400) }
                 } footer: { if preview != nil { Text("\(Page.count(sheet, card)) to a page, to cut apart.") } }
             }
             .scrollContentBackground(.hidden)
@@ -71,12 +71,15 @@ struct PagePrint: View {
                 .padding(.horizontal, 30).padding(.vertical, 16)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay { if sheets.isEmpty { GemWait() } }
             .background(Theme.paper)
             .foot { Button { if let pdf { printOut(pdf, h.name) } } label: { MainLabel("Print") }.mainButton().disabled(pdf == nil) }
             .navigationTitle("Print")
             .navigationBarTitleDisplayMode(.inline)
             .task {
-                guard pdf == nil, let made = Press.pdf([.handout(id)], named: h.name, library) else { return }
+                // the screen arrives before the drawing, which holds everything up
+                if pdf == nil { try? await Task.sleep(for: .milliseconds(450)) }
+                guard !Task.isCancelled, pdf == nil, let made = Press.pdf([.handout(id)], named: h.name, library) else { return }
                 pdf = made
                 guard let all = PDFDocument(url: made) else { return }
                 sheets = (0..<all.pageCount).compactMap { all.page(at: $0)?.thumbnail(of: CGSize(width: 1224, height: 1584), for: .mediaBox) }
@@ -107,7 +110,6 @@ struct CodePage: View {
                     Button("Continue") { put(card, password) }
                     Button("Cancel", role: .cancel) {}
                 }
-                .confirmationDialog("Take it offline? Printed codes will stop working.", isPresented: $removing, titleVisibility: .visible) { Button("Take it offline", role: .destructive) { takeDown(card) } }
         }
     }
 
@@ -119,10 +121,11 @@ struct CodePage: View {
                 ShareLink(item: on.url) { Label("Share the link", systemImage: "link") }
                 Button("Update the online card", systemImage: "arrow.triangle.2.circlepath") { put(card) }.disabled(busy)
                 Button("Take it offline", systemImage: "icloud.slash", role: .destructive) { removing = true }.disabled(busy)
+                    .confirmationDialog("Take it offline? Printed codes will stop working.", isPresented: $removing, titleVisibility: .visible) { Button("Take it offline", role: .destructive) { takeDown(card) } }
             } else {
                 Button("Put it online and make its code", systemImage: "icloud.and.arrow.up") { put(card) }.disabled(busy)
             }
-            if busy { ProgressView() }
+            if busy { GemWait().frame(maxWidth: .infinity) }
             if let told { Text(told).font(.callout) }
         } footer: {
             Text("A QR code opens the card from a page online. Anyone with the code can see it, so leave out names and anything private.")

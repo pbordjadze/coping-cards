@@ -39,7 +39,13 @@ struct HomeView: View {
             if let p = Parcel.read(url) { parcel = p } else { library.problem = "That file couldn't be opened." }
         }
         .sheet(item: $parcel) { ParcelView(parcel: $0) }
-        .alert("Something went wrong", isPresented: Binding { library.problem != nil } set: { if !$0 { library.problem = nil } }) {} message: { Text(library.problem ?? "") }
+        // something new is made over everything, and lands in the library when it is done
+        .fullScreenCover(item: $library.making) { new in NavigationStack { HandoutView(id: new.id, new: true) } }
+        .onChange(of: library.problem, initial: true) { _, words in
+            guard let words else { return }
+            library.problem = nil
+            Task { await say(words) }
+        }
         .task {
             #if DEBUG
             await library.fillForPictures()

@@ -36,7 +36,8 @@ targets:
         CFBundleDisplayName: Coping Cards
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        UILaunchScreen: {}
+        # the paper itself, so the app doesn't open with a flash of white
+        UILaunchScreen: { UIColorName: Paper }
         # sleep sounds go on with the screen locked
         UIBackgroundModes: [audio]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

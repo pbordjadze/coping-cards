@@ -145,13 +145,16 @@ struct GemWait: View {
 struct Taped: ViewModifier {
     var id: UUID
     @Environment(\.accessibilityReduceMotion) private var still
-    @State private var down = false
+    @State private var down: Bool
+    init(id: UUID) { self.id = id; _down = State(initialValue: Self.settled.contains(id)) }
+    /// Each one settles once a launch, not every time it scrolls back in.
+    @MainActor private static var settled: Set<UUID> = []
 
     func body(content: Content) -> some View {
         let n = Craft.number(id), tilt = Double(n % 7 - 3) * 0.55
         content
             .overlay(alignment: .top) { Tape(for: id).frame(width: 50, height: 15).rotationEffect(.degrees(Double(n % 5 - 2) * 2.5)).offset(y: -11) }
             .rotationEffect(.degrees(down || still ? tilt : tilt * 3))
-            .onAppear { withAnimation(still ? nil : .spring(response: 0.45, dampingFraction: 0.6)) { down = true } }
+            .onAppear { guard Self.settled.insert(id).inserted else { return }; withAnimation(still ? nil : .spring(response: 0.45, dampingFraction: 0.6)) { down = true } }
     }
 }

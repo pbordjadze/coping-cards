@@ -11,6 +11,8 @@ struct CreateView: View {
     @State private var unsure: [PhotosPickerItem] = []
     @State private var pile: Pile?
     @State private var lost = 0
+    /// A photo is on its way, maybe from iCloud.
+    @State private var opening = false
     @State private var code = false
     @State private var scan: NewScan?
 
@@ -19,15 +21,15 @@ struct CreateView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
                     LazyVGrid(columns: [GridItem(spacing: 12), GridItem(spacing: 12)], spacing: 12) {
-                        way("Scan a card", "camera") { if Camera.ready { camera = true } else { choosing = true } }.disabled(pile != nil)
-                        way("Scan from Photos", "photo.on.rectangle") { choosing = true }.disabled(pile != nil)
-                        way("Blank card", "rectangle") { make(Handout(blocks: [.blank(.words)], material: .cards)) }
-                        way("Blank handout", "doc") { make(Handout(blocks: [.blank(.words)])) }
+                        way("Scan a card", "camera") { if Camera.ready { camera = true } else { choosing = true } }.disabled(busy)
+                        way("Scan from Photos", "photo.on.rectangle") { choosing = true }.disabled(busy)
+                        way("Blank card", "rectangle") { library.make(Handout(blocks: [.blank(.words)], material: .cards)) }
+                        way("Blank handout", "doc") { library.make(Handout(blocks: [.blank(.words)])) }
                     }
-                    TemplateShelves { make($0) }
+                    TemplateShelves { library.make($0) }
                     part("Start with a diagram") {
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(alignment: .top, spacing: 14) { ForEach(Diagram.allCases) { d in Button { make(Handout(blocks: [.diagram(d)])) } label: { DiagramTile(diagram: d) }.buttonStyle(Pressable()) } }
+                            HStack(alignment: .top, spacing: 14) { ForEach(Diagram.allCases) { d in Button { library.make(Handout(blocks: [.diagram(d)])) } label: { DiagramTile(diagram: d) }.buttonStyle(Pressable()) } }
                                 .padding(.horizontal, 20).padding(.bottom, 12)
                         }
                         .padding(.horizontal, -20).scrollClipDisabled()
@@ -38,6 +40,7 @@ struct CreateView: View {
             }
             .background(Theme.paper)
             .navigationTitle("Create")
+            .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar { if CodeView.possible { ToolbarItem(placement: .primaryAction) { Button("Scan a QR code", systemImage: "qrcode.viewfinder") { code = true } } } }
         }
         .fullScreenCover(isPresented: $camera) { Camera { photo in camera = false; if let photo { scan = NewScan(photo: photo) } }.ignoresSafeArea() }
@@ -46,22 +49,28 @@ struct CreateView: View {
             guard !items.isEmpty else { return }
             chosen = []
             Task {
-                if items.count > 1 { await add(items) } else if let photo = await items[0].photo() { scan = NewScan(photo: photo) } else { library.problem = "That photo couldn't be opened." }
+                if items.count > 1 { await add(items); return }
+                opening = true
+                defer { opening = false }
+                if let photo = await items[0].photo() { scan = NewScan(photo: photo) } else { library.problem = "That photo couldn't be opened." }
             }
         }
         .fullScreenCover(item: $scan) { new in
             ScanView(photo: new.photo) { id in
                 if new.ofMany { Task { await showUnsure() } } else { scan = nil; if let id { library.show(.page(.card(id))) } }
             }
-            .id(new.id)
+            .id(new.each)
         }
         .fullScreenCover(isPresented: $code) { CodeView() }
-        .overlay(alignment: .bottom) { if let pile { PileView(pile: pile) } }
+        .overlay(alignment: .bottom) { if let pile { PileView(words: "Card \(min(pile.done + 1, pile.of)) of \(pile.of)") } else if opening { PileView(words: "Opening the photo") } }
         .animation(.snappy, value: pile)
+        .animation(.snappy, value: opening)
         #if DEBUG
         .onChange(of: library.filled, initial: true) { if library.filled, UserDefaults.standard.string(forKey: "show") == "scan" { scan = NewScan.sample } }
         #endif
     }
+
+    private var busy: Bool { pile != nil || opening }
 
     private func part(_ title: String, @ViewBuilder _ inside: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 16) { GridHeading(text: title); inside() }.frame(maxWidth: .infinity, alignment: .leading)
@@ -71,19 +80,14 @@ struct CreateView: View {
         Button(action: tap) {
             VStack(spacing: 10) {
                 Image(systemName: icon).font(.title2).foregroundStyle(.tint).frame(height: 30)
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
             }
-            .frame(maxWidth: .infinity).padding(.vertical, 18).padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 18).padding(.horizontal, 6)
             .background(Theme.surface, in: .rect(cornerRadius: Theme.corner, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).strokeBorder(.primary.opacity(0.08), lineWidth: 0.5) }
             .contentShape(.rect)
         }
         .buttonStyle(Pressable())
-    }
-
-    private func make(_ h: Handout) {
-        library.keep(h)
-        library.show(.edit(h.id))
     }
 
     /// Many photos at once: each plain card goes straight in, and the rest are shown one by one after.
@@ -108,7 +112,12 @@ struct CreateView: View {
 
     private func showUnsure() async {
         while !unsure.isEmpty {
-            if let photo = await unsure.removeFirst().photo() { scan = NewScan(photo: photo, ofMany: true); return }
+            if let photo = await unsure.removeFirst().photo() {
+                // it can only be asked from here, and they may have gone to look at the library
+                if library.place != .create { library.place = .create; try? await Task.sleep(for: .milliseconds(300)) }
+                scan = NewScan(photo: photo, ofMany: true)
+                return
+            }
             lost += 1
         }
         scan = nil
@@ -152,7 +161,10 @@ struct TemplateShelves: View {
 }
 
 struct NewScan: Identifiable {
-    let id = UUID()
+    /// A pile is one cover over the app, and each of its photos a screen of its own in it.
+    var id: UUID { ofMany ? Self.many : each }
+    private static let many = UUID()
+    let each = UUID()
     let photo: UIImage
     /// One of a pile, with maybe more to come.
     var ofMany = false

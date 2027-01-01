@@ -116,9 +116,10 @@ struct UseButtons: View {
     var tap: (UseView.Next?) -> Void
     var body: some View {
         HStack(spacing: 12) {
-            Button { tap(.send) } label: { Label("Send", systemImage: "square.and.arrow.up").font(.headline).padding(.vertical, 4) }.buttonStyle(.glass).controlSize(.large)
-            Button { tap(nil) } label: { Text(card ? "Use this card" : "Use this handout").font(.headline).padding(.horizontal, 8).padding(.vertical, 4) }.mainButton()
+            Button { tap(.send) } label: { Label("Send", systemImage: "square.and.arrow.up").font(.headline).lineLimit(1).minimumScaleFactor(0.7).padding(.vertical, 4) }.buttonStyle(.glass).controlSize(.large)
+            Button { tap(nil) } label: { Text(card ? "Use this card" : "Use this handout").font(.headline).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 8).padding(.vertical, 4) }.mainButton()
         }
+        .padding(.horizontal, 16)
     }
 }
 
@@ -185,6 +186,7 @@ private struct NamingAlert: ViewModifier {
                 name = ""
                 if !plain.isEmpty { done(kind, plain) }
             }
+            .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             Button("Cancel", role: .cancel) { name = "" }
         } message: { kind in if kind == .client { Text("It stays on this iPhone and is never on what you send.") } }
     }

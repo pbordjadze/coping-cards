@@ -7,7 +7,15 @@ import UniformTypeIdentifiers
 struct HandoutView: View {
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
     let id: UUID
+    /// Begun just now, over the app: it can be let go of whole.
+    var new = false
+    /// As it was when it opened.
+    @State private var start: Handout?
+    @State private var leaving = false
+    /// The piece just added, until it has been scrolled to.
+    @State private var fresh: UUID?
     @State private var page: Handout?
     @State private var dress: Dress?
     @State private var dressing = false
@@ -56,8 +64,10 @@ struct HandoutView: View {
                 }
             }
             .onAppear {
+                library.editing = id
                 guard page == nil else { return }
                 page = library.handout(id)
+                start = page
                 last = page
                 if page == nil { dismiss() }
                 #if DEBUG
@@ -71,7 +81,14 @@ struct HandoutView: View {
             .onChange(of: library.handout(id)?.material) { _, now in if page?.material != now { page?.material = now } }
             // kept a moment after the typing stops, and before anything is sent
             .task(id: page) { try? await Task.sleep(for: .milliseconds(400)); if !Task.isCancelled { remember(); save() } }
-            .onDisappear { save() }
+            .onDisappear {
+                save()
+                if library.editing == id { library.editing = nil }
+                drawItsCard()
+            }
+            // the app may not come back from here
+            .onChange(of: phase) { _, now in if now != .active { save() }; if now == .background { drawItsCard() } }
+            .onChange(of: styling || dressing) { _, up in if up { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) } }
     }
 
     private var sheets: some View {
@@ -98,44 +115,55 @@ struct HandoutView: View {
         // Done is the one way out, and keeps everything
         .navigationBarBackButtonHidden()
         .toolbar {
+            if new {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Cancel", systemImage: "xmark") { if changed { leaving = true } else { letGo() } }
+                        .confirmationDialog("Let go of this \(page?.isCard == true ? "card" : "handout")? What you changed isn't kept.", isPresented: $leaving, titleVisibility: .visible) { Button("Don't keep it", role: .destructive) { letGo() } }
+                }
+                ToolbarSpacer(.fixed, placement: .topBarLeading)
+            }
             ToolbarItemGroup(placement: .topBarLeading) {
                 Button("Undo", systemImage: "arrow.uturn.backward") { remember(); step(&past, &undone) }.disabled(past.isEmpty)
                 Button("Redo", systemImage: "arrow.uturn.forward") { remember(); step(&undone, &past) }.disabled(undone.isEmpty)
             }
-            ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { save(); dismiss() } }
-            ToolbarItem(placement: .bottomBar) {
-                Menu("Add", systemImage: "plus") {
-                    Section { ForEach([Block.Kind.heading, .words, .bullets, .numbers, .checks], id: \.self, content: adder) }
-                    Section {
-                        ForEach([Block.Kind.lines, .blanks, .scale, .table], id: \.self, content: adder)
-                        Menu("Diagram", systemImage: Block.Kind.diagram.icon) { ForEach(Diagram.allCases) { d in Button(d.rawValue) { insert(.diagram(d)) } } }
-                    }
-                    Section { ForEach([Block.Kind.divider, .space], id: \.self, content: adder) }
-                    Section {
-                        adder(.card).disabled(library.scanned.isEmpty)
-                        adder(.drawing)
-                        Menu("Picture", systemImage: "photo") {
-                            Button("From Photos", systemImage: "photo.on.rectangle") { choosing = true }
-                            Button("From Files", systemImage: "folder") { browsing = true }
-                        }
-                    }
-                }
-                .menuOrder(.fixed)
-            }
-            ToolbarSpacer(.flexible, placement: .bottomBar)
-            ToolbarItem(placement: .bottomBar) { Button("Page style") { dressing = true } }
-            ToolbarSpacer(.flexible, placement: .bottomBar)
-            ToolbarItem(placement: .bottomBar) { format }
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                format
-            }
+            ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { finish() } }
         }
         .toolbar(.hidden, for: .tabBar)
         // dark icons by night too, over a white page
-        .toolbarColorScheme(dark ? .dark : .light, for: .navigationBar, .bottomBar)
-        // the glass at the foot goes by the screen's scheme alone
-        .preferredColorScheme(dark ? .dark : nil)
+        .toolbarColorScheme(dark ? .dark : .light, for: .navigationBar)
+        .foot { bar }
+    }
+
+    /// At the foot of the page, and over the keyboard while typing. Its own, not the system's bar, whose glass goes by the
+    /// phone's appearance and not the page's.
+    private var bar: some View {
+        HStack {
+            Menu("Add", systemImage: "plus") {
+                Section { ForEach([Block.Kind.heading, .words, .bullets, .numbers, .checks], id: \.self, content: adder) }
+                Section {
+                    ForEach([Block.Kind.lines, .blanks, .scale, .table], id: \.self, content: adder)
+                    Menu("Diagram", systemImage: Block.Kind.diagram.icon) { ForEach(Diagram.allCases) { d in Button(d.rawValue) { insert(.diagram(d)) } } }
+                }
+                Section { ForEach([Block.Kind.divider, .space], id: \.self, content: adder) }
+                Section {
+                    adder(.card).disabled(library.scanned.isEmpty)
+                    adder(.drawing)
+                    Menu("Picture", systemImage: "photo") {
+                        Button("From Photos", systemImage: "photo.on.rectangle") { choosing = true }
+                        Button("From Files", systemImage: "folder") { browsing = true }
+                    }
+                }
+            }
+            .menuOrder(.fixed).buttonBorderShape(.circle).labelStyle(.iconOnly)
+            Spacer()
+            Button("Page style") { dressing = true }
+            Spacer()
+            format.buttonBorderShape(.circle).labelStyle(.iconOnly)
+        }
+        .font(.headline)
+        .buttonStyle(.glass).controlSize(.large)
+        .padding(.horizontal, 20)
+        .environment(\.colorScheme, dark ? .dark : .light)
     }
 
     private var dark: Bool { dress?.look?.dark == true }
@@ -147,12 +175,12 @@ struct HandoutView: View {
     }
 
     private func sheetOfPaper(_ h: Binding<Handout>, _ dress: Dress) -> some View {
-        List {
+        ScrollViewReader { to in List {
             if let look = dress.look { LookArt(look: look, wide: UIScreen.main.bounds.width, about: 0.34).listRowSeparator(.hidden).listRowBackground(dress.ground).listRowInsets(EdgeInsets()) }
             PageTop(title: h.title, dress: dress, editing: true).plain(dress.ground)
             ForEach(h.blocks) { block in
-                BlockView(block: block, dress: dress, editing: true)
-                    .id(block.wrappedValue.kind.isPicture ? "\(block.wrappedValue.id) \(library.pictures)" : "\(block.wrappedValue.id)")
+                BlockView(block: block, dress: dress, editing: true, fresh: fresh == block.wrappedValue.id)
+                    .id(place(of: block.wrappedValue))
                     .overlay { if block.wrappedValue.kind == .drawing { Color.clear.contentShape(.rect).onTapGesture { drawing = block.wrappedValue }.accessibilityLabel("Draw on it again").accessibilityAddTraits(.isButton) } }
                     .plain(dress.ground)
                     .background { if touched == block.wrappedValue.id { RoundedRectangle(cornerRadius: 10).strokeBorder(Craft.blue.opacity(0.35), lineWidth: 1).padding(.horizontal, -9).padding(.vertical, -5) } }
@@ -177,14 +205,25 @@ struct HandoutView: View {
             .onMove { h.wrappedValue.blocks.move(fromOffsets: $0, toOffset: $1) }
         }
         .listStyle(.plain)
-        .contentMargins(.bottom, 72, for: .scrollContent)
+        .contentMargins(.bottom, 24, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .background(dress.ground)
         // the page is paper: as light or dark as it is, by day and by night
         .environment(\.colorScheme, dark ? .dark : .light)
         .scrollDismissesKeyboard(.interactively)
         .animation(.snappy, value: h.wrappedValue.blocks.map(\.id))
+        .task(id: fresh) {
+            guard let fresh else { return }
+            try? await Task.sleep(for: .milliseconds(150))
+            if let b = page?.blocks.first(where: { $0.id == fresh }) { withAnimation(.snappy) { to.scrollTo(place(of: b), anchor: .center) } }
+            try? await Task.sleep(for: .milliseconds(900))
+            if !Task.isCancelled { self.fresh = nil }
+        }
+        }
     }
+
+    /// A picture's row is a new one when its picture is drawn again.
+    private func place(of b: Block) -> String { b.kind.isPicture ? "\(b.id) \(library.pictures)" : "\(b.id)" }
 
     private func rows(_ block: Binding<Block>) -> some View {
         Stepper("Rows", value: block.rows, in: 1...14).labelsHidden().scaleEffect(0.8, anchor: .bottomTrailing)
@@ -212,6 +251,7 @@ struct HandoutView: View {
         let i = page?.blocks.firstIndex { $0.id == touched }.map { $0 + 1 } ?? page?.blocks.count ?? 0
         page?.blocks.insert(block, at: i)
         touched = block.id
+        fresh = block.id
     }
 
     private var format: some View { Button("Format", systemImage: "textformat") { styling = true }.disabled(piece == nil) }
@@ -258,6 +298,26 @@ struct HandoutView: View {
         Papers.copyPicture(block.id, copy.id)
         page?.blocks.insert(copy, at: i + 1)
     }
+
+    private var changed: Bool { page.map { now in var was = start ?? now; was.changed = now.changed; return was != now } ?? false }
+    /// Nothing on it, and nothing done to it.
+    private var untouched: Bool { !changed && page?.title.isEmpty == true && page?.blocks.allSatisfy { $0.kind == .words && $0.text.isEmpty } == true }
+
+    private func finish() {
+        guard new else { save(); dismiss(); return }
+        if untouched { letGo(); return }
+        save()
+        // the library turns to it unseen, and this uncovers it
+        library.show(.page(.handout(id)))
+        dismiss()
+    }
+
+    private func letGo() {
+        if let h = library.handout(id) { library.delete(h) }
+        dismiss()
+    }
+
+    private func drawItsCard() { Task { await library.settle([.handout(id)]) } }
 
     private func save() {
         guard let page, let old = library.handout(id) else { return }

@@ -82,6 +82,12 @@ final class Library {
     /// Where the library should open next: what was just made, or what a widget was tapped for.
     var asked: Spot?
     func show(_ spot: Spot) { place = .library; asked = spot }
+    /// A card or handout just begun, open over the app until it is kept or let go.
+    struct Making: Identifiable { var id: UUID }
+    var making: Making?
+    func make(_ h: Handout) { editing = h.id; keep(h); making = Making(id: h.id) }
+    /// The page being typed on. Its card is drawn when it is left: drawing holds up the typing.
+    @ObservationIgnored var editing: UUID?
     /// Typed cards being drawn; see TypedCards.
     @ObservationIgnored var pressing: [UUID: Task<Void, Never>] = [:]
     /// The latest drawing asked for each card, so an older one can't land on top of it.
@@ -185,7 +191,7 @@ final class Library {
         if self[handout.id]?.key != nil { handout.material = .cards }
         if let i = handouts.firstIndex(where: { $0.id == handout.id }) { handouts[i] = handout } else { handouts.insert(handout, at: 0) }
         write()
-        if handout.isCard { press(handout.id, after: self[handout.id] == nil ? .zero : .milliseconds(900)) } else if let card = self[handout.id] { Task { await forget(card, unlessCard: true) } }
+        if handout.isCard { if editing != handout.id { press(handout.id, after: self[handout.id] == nil ? .zero : .milliseconds(900)) } } else if let card = self[handout.id] { Task { await forget(card, unlessCard: true) } }
     }
 
     func keep(_ client: Client) {

@@ -89,8 +89,9 @@ struct DecorateView: View {
                             .accessibilityAddTraits(style.back == tint ? .isSelected : [])
                         }
                     }
-                    .padding(2)
+                    .padding(.horizontal, 16).padding(.vertical, 2)
                 }
+                .padding(.horizontal, -16)
             }
         }
     }
@@ -118,8 +119,9 @@ struct DecorateView: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.horizontal, 16).padding(.vertical, 4)
             }
+            .padding(.horizontal, -16)
     }
 
     private func pieces(_ kit: Kit) -> some View {
@@ -232,14 +234,14 @@ private struct Phone: View {
     var body: some View {
         let n = UIScreen.main.nativeBounds.size
         Color(.secondarySystemBackground)
-            .overlay { if let picture { Image(uiImage: picture).resizable() } else { ProgressView() } }
+            .overlay { if let picture { Image(uiImage: picture).resizable() } else { GemWait() } }
             .aspectRatio(n.width / n.height, contentMode: .fit)
             .overlay {
                 GeometryReader { g in
                     if picture != nil {
                         if clock {
                             VStack(spacing: 0) {
-                                Text("Wednesday, December 30").font(.system(size: g.size.width * 0.055, weight: .medium))
+                                Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day())).lineLimit(1).font(.system(size: g.size.width * 0.055, weight: .medium))
                                 Text("9:41").font(.system(size: g.size.width * 0.25, weight: .semibold))
                             }
                             .foregroundStyle(ink).frame(maxWidth: .infinity).padding(.top, g.size.height * 0.115)

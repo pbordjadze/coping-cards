@@ -22,7 +22,7 @@ struct SetView: View {
     }
 
     var body: some View {
-        if pack == nil, client == nil { Color.clear.onAppear { dismiss() } } else { page }
+        if pack == nil, client == nil { Theme.paper.ignoresSafeArea().onAppear { dismiss() } } else { page }
     }
 
     private var page: some View {
@@ -63,6 +63,7 @@ struct SetView: View {
                     if plain.isEmpty { return }
                     if var p = pack { p.name = plain; library.keep(p) } else if var c = client { c.name = plain; library.keep(c) }
                 }
+                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 Button("Cancel", role: .cancel) {}
             }
     }
@@ -186,16 +187,17 @@ struct SendList: View {
         List {
             Section {
                 ShareLink(items: pictures) { Choice(title: pages.count == 1 ? "As a picture" : "As pictures", note: "For a text message", icon: "message") }.disabled(pictures.isEmpty)
-                if let pdf { ShareLink(item: pdf) { Choice(title: "As a PDF", note: "For email, or to keep", icon: "doc.richtext") } }
-                if let parcel { ShareLink(item: parcel) { Choice(title: "For someone with this app", note: "They can make widgets from it too", icon: "square.grid.2x2") } }
+                ShareLink(items: [pdf].compactMap { $0 }) { Choice(title: "As a PDF", note: "For email, or to keep", icon: "doc.richtext") }.disabled(pdf == nil)
+                ShareLink(items: [parcel].compactMap { $0 }) { Choice(title: "For someone with this app", note: "They can make widgets from it too", icon: "square.grid.2x2") }.disabled(parcel == nil)
                 if !prints { NavigationLink(value: UseView.Next.code) { Choice(title: "As a QR code", note: "They scan it, and the card opens on their phone", icon: "qrcode") } }
                 if !prints { NavigationLink(value: UseView.Next.print) { Choice(title: "Print", icon: "printer") } }
                 if prints { Button { if let pdf { printOut(pdf, name) } } label: { Choice(title: "Print", icon: "printer") }.disabled(pdf == nil) }
             } footer: { if ready, pictures.isEmpty, pdf == nil { Text("These couldn't be made. Is the iPhone full?") } else if pack != nil { Text("In a group text, everyone sees each other's number.") } }
+            if !ready { GemWait(words: "Getting it ready").frame(maxWidth: .infinity).listRowBackground(Color.clear) }
         }
+        .animation(.snappy, value: ready)
         .scrollContentBackground(.hidden)
         .background(Theme.paper)
-        .overlay { if !ready { GemWait() } }
         .navigationTitle("Send or print")
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -204,7 +206,9 @@ struct SendList: View {
             // let the sheet arrive before the drawing starts
             try? await Task.sleep(for: .milliseconds(350))
             pictures = Press.pictures(pages, library)
+            await Task.yield()
             pdf = Press.pdf(pages, named: name, library)
+            await Task.yield()
             parcel = Parcel(pages, library, pack: pack).write(named: name)
             ready = true
         }

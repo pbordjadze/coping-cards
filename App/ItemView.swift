@@ -30,7 +30,7 @@ struct ItemView: View {
     private var handout: Handout? { library.handout(id) }
 
     var body: some View {
-        if card == nil, handout == nil { Color.clear.onAppear { dismiss() } } else { page }
+        if card == nil, handout == nil { Theme.paper.ignoresSafeArea().onAppear { dismiss() } } else { page }
     }
 
     private var page: some View {
@@ -63,6 +63,9 @@ struct ItemView: View {
                 ToolbarItemGroup(placement: .primaryAction) {
                     if handout != nil { NavigationLink("Edit", value: Spot.edit(id)) } else { Button("Edit") { reopen(side) } }
                     Menu("More", systemImage: "ellipsis") { more }
+                        .confirmationDialog(card?.key == nil ? "Delete “\(card?.title ?? handout?.name ?? "")”? This can't be undone." : "Delete this card, here and online? Printed codes will stop working.", isPresented: $deleting, titleVisibility: .visible) {
+                            Button("Delete", role: .destructive) { Task { await library.delete(id) } }
+                        }
                 }
             }
             .alert("Rename", isPresented: $renaming) {
@@ -70,15 +73,12 @@ struct ItemView: View {
                 Button("Save") { rename() }
                 Button("Cancel", role: .cancel) {}
             }
-            .confirmationDialog(card?.key == nil ? "Delete “\(card?.title ?? handout?.name ?? "")”? This can't be undone." : "Delete this card, here and online? Printed codes will stop working.", isPresented: $deleting, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) { Task { await library.delete(id) } }
-            }
     }
 
     @ViewBuilder private var picture: some View {
         if let card {
             VStack(spacing: 20) {
-                CardPicture(card: card, side: side, taped: true).padding(.horizontal, 30).padding(.vertical, 24).frame(maxWidth: .infinity, maxHeight: .infinity)
+                CardPicture(card: card, side: side, taped: true, long: 2400).padding(.horizontal, 30).padding(.vertical, 24).frame(maxWidth: .infinity, maxHeight: .infinity)
                 if card.back != nil {
                     Picker("Side", selection: $side) { Text("Front").tag(Side.front); Text("Back").tag(Side.back) }.pickerStyle(.segmented).frame(maxWidth: 240)
                 }
@@ -106,6 +106,7 @@ struct ItemView: View {
     #endif
 
     private func rename() {
+        name = name.trimmingCharacters(in: .whitespaces)
         if var h = handout { h.title = name; library.keep(h); if h.isCard { library.press(id) }; return }
         guard var card, card.name != name else { return }
         card.name = name
@@ -123,18 +124,24 @@ struct HandoutSheet: View {
     @Environment(Library.self) private var library
     var handout: Handout
     @State private var image: UIImage?
-    private struct Look: Equatable { var handout: Handout; var trims: Int; var pictures: Int }
 
     var body: some View {
+        // its tile's picture stands in until the sharp one is drawn
+        let shown = Drawn.now(handout, Drawn.sharp, library) ?? image ?? Drawn.now(handout, Drawn.small, library, old: true)
         ScrollView {
-            if let image {
+            if let image = shown {
                 Image(uiImage: image).resizable().scaledToFit()
                     .clipShape(.rect(cornerRadius: 6)).shadow(color: .black.opacity(0.15), radius: 8, y: 3)
                     .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 24)
                     .accessibilityLabel(([handout.name] + handout.blocks.flatMap { [$0.text] + $0.items }).filter { !$0.isEmpty }.joined(separator: ". "))
             }
         }
-        .task(id: Look(handout: handout, trims: library.trims, pictures: library.pictures)) { image = Press.picture(handout, scale: 3) }
+        .overlay { if shown == nil { GemWait() } }
+        .task(id: Drawn.Look(handout, library)) {
+            // drawing holds up everything else, so it waits for the page to have opened
+            if image == nil, Drawn.now(handout, Drawn.sharp, library) == nil { try? await Task.sleep(for: .milliseconds(450)) }
+            if let made = await Drawn.picture(handout, Drawn.sharp, library) { image = made }
+        }
     }
 }
 

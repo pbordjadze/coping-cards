@@ -57,10 +57,10 @@ struct Tile<Picture: View>: View {
             Color.clear
                 .aspectRatio(1, contentMode: .fit)
                 .overlay { picture }
-                .background(Theme.surface)
                 .clipShape(.rect(cornerRadius: Theme.corner, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).strokeBorder(.primary.opacity(0.08), lineWidth: 0.5) }
-                .shadow(color: .black.opacity(0.08), radius: 14, y: 7)
+                // the shadow of a plain shape: a clipped picture's own is drawn again at every frame that moves it
+                .background { RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Theme.surface).shadow(color: .black.opacity(0.08), radius: 14, y: 7) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.display(.headline, weight: .semibold)).lineLimit(2)
                 if !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(Theme.quiet).lineLimit(1) }
@@ -69,6 +69,7 @@ struct Tile<Picture: View>: View {
             .padding(.horizontal, 4)
         }
         .contentShape(.rect)
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(note.isEmpty ? title : "\(title), \(note)")
         .accessibilityAddTraits(.isButton)
@@ -85,7 +86,7 @@ struct GridHeading: View {
 struct MainLabel: View {
     var words: String
     init(_ words: String) { self.words = words }
-    var body: some View { Text(words).font(.headline).frame(minWidth: 200).padding(.vertical, 4) }
+    var body: some View { Text(words).font(.headline).lineLimit(1).minimumScaleFactor(0.7).frame(minWidth: 200).padding(.vertical, 4) }
 }
 
 extension View {

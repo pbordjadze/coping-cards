@@ -44,12 +44,9 @@ struct Dress {
             if let tape { accent = tape.ink }
             return
         }
-        trim = UIImage(contentsOfFile: Shelf.trim(id).path)
+        trim = Shown.read(Shelf.trim(id), long: 1600)
         // on a card there's no room for a card
-        if !h.isCard { emblem = UIImage(contentsOfFile: Shelf.clean(id, .front).path).flatMap { p in
-            let k = min(1, 700 / max(p.size.width, p.size.height))
-            return p.preparingThumbnail(of: CGSize(width: p.size.width * k, height: p.size.height * k))
-        } }
+        if !h.isCard { emblem = Shown.read(Shelf.clean(id, .front), long: 700) }
         if let data = try? Data(contentsOf: Shelf.accent(id)), let c = try? JSONDecoder().decode(Tint.self, from: data) { accent = c.color }
     }
 
@@ -108,10 +105,12 @@ struct BlockView: View {
     var dress: Dress
     var medium = Medium.phone
     var editing = false
+    /// Just put on the page, so the typing starts in it.
+    var fresh = false
 
     var body: some View {
         let worn = dress.on(block), frame = block.frame ?? .bare, pad = frame == .bare ? 0 : dress.size * 0.9
-        BlockBody(block: $block, dress: worn, medium: medium, editing: editing, inset: pad)
+        BlockBody(block: $block, dress: worn, medium: medium, editing: editing, fresh: fresh, inset: pad)
             .padding(pad)
             .background { if frame == .tint || frame == .tape { RoundedRectangle(cornerRadius: frame == .tape ? 3 : 10).fill(worn.accent.opacity(0.1)) } }
             .overlay { if frame == .line { RoundedRectangle(cornerRadius: 10).strokeBorder(worn.accent, lineWidth: 1.2) } }
@@ -126,9 +125,11 @@ private struct BlockBody: View {
     var dress: Dress
     var medium: Medium
     var editing: Bool
+    var fresh: Bool
     /// What the frame around it takes from each side.
     var inset: CGFloat
     @FocusState private var item: Int?
+    @FocusState private var typing: Bool
 
     // rules are a whole point: thinner ones are rounded away on some lines of a printed page
     private var pale: Color { dress.ink.opacity(0.3) }
@@ -156,7 +157,7 @@ private struct BlockBody: View {
             case .space: Color.clear.frame(height: dress.size * 1.5 * CGFloat(max(1, block.rows)))
                 .overlay { if editing { RoundedRectangle(cornerRadius: 6).strokeBorder(dress.ink.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [4, 4])) } }.accessibilityLabel("Space")
             case .card, .picture, .drawing:
-                if let picture = UIImage(contentsOfFile: (block.kind == .card ? block.card.map { Shelf.clean($0, .front) } : Papers.picture(block.id))?.path ?? "") {
+                if let picture = (block.kind == .card ? block.card.map { Shelf.clean($0, .front) } : Papers.picture(block.id)).flatMap({ Shown.read($0, long: medium == .paper ? 2600 : 1400) }) {
                     // the space it is given is measured by a shape, since a printed page has no screen to measure
                     let shape = picture.size.width / max(1, picture.size.height)
                     let wide = min(self.wide * block.width.rawValue, (medium == .paper ? 420 : 460) * shape)
@@ -168,6 +169,12 @@ private struct BlockBody: View {
         }
         .foregroundStyle(dress.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .task {
+            guard fresh, editing else { return }
+            // once the menu it came from has closed
+            try? await Task.sleep(for: .milliseconds(350))
+            switch block.kind { case .bullets, .numbers, .checks: item = 0; case .heading, .words, .lines: typing = true; default: break }
+        }
     }
 
     /// The width there is to draw in, in points.
@@ -177,6 +184,7 @@ private struct BlockBody: View {
         let side = block.align ?? .left
         return Words(text: $block.text, hint: hint, editing: editing, side: side == .left ? .leading : side == .center ? .center : .trailing)
             .multilineTextAlignment(side == .left ? .leading : side == .center ? .center : .trailing)
+            .focused($typing)
     }
 
     /// Labels, each with a line to write on after it.

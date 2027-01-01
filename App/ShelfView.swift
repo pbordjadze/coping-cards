@@ -34,14 +34,15 @@ struct ShelfView: View {
 
     private func go(_ spots: [Spot]) { path = NavigationPath(spots) }
 
-    private func match(_ words: String) -> Bool { search.isEmpty || words.localizedStandardContains(search) }
+    private var wanted: String { search.trimmingCharacters(in: .whitespaces) }
+    private func match(_ words: String) -> Bool { wanted.isEmpty || words.localizedStandardContains(wanted) }
     private var made: [Made] {
         var all: [Made] = []
         // a search looks at everything; and a page that just stopped being a card is only listed once
-        let kind = search.isEmpty ? kind : .both
+        let kind = wanted.isEmpty ? kind : .both
         if kind != .handouts { all += library.cards.filter { library.handout($0.id)?.isCard != false }.map(Made.card) }
         if kind != .cards { all += library.sheets.map(Made.handout) }
-        all = all.filter { search.isEmpty || $0.words.contains(where: match) }
+        all = all.filter { wanted.isEmpty || $0.words.contains(where: match) }
         return byName ? all.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } : all.sorted { $0.made > $1.made }
     }
     private var packs: [Pack] { library.packs.filter { match($0.name) || match($0.by) } }
@@ -54,13 +55,11 @@ struct ShelfView: View {
             shelf
                 .background(Theme.paper)
                 .navigationTitle("Library")
-                .navigationBarTitleDisplayMode(.large)
+                // the plain large one shrinks away when the search field is always there
+                .toolbarTitleDisplayMode(.inlineLarge)
                 .navigationDestination(for: Spot.self) { place($0) }
                 .opensTools(zoom)
                 .toolbar { if part != .all || !bare { ToolbarItem(placement: .primaryAction) { tool } } }
-                .confirmationDialog(farewell, isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { spot in
-                    Button("Delete", role: .destructive) { delete(spot) }
-                }
         }
         .naming($naming) { kind, name in
             switch kind {
@@ -107,7 +106,7 @@ struct ShelfView: View {
     private var shelf: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                if search.isEmpty {
+                if wanted.isEmpty {
                     Picker("Show", selection: $part) { ForEach(Part.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
                     nothing
                     switch part {
@@ -120,7 +119,7 @@ struct ShelfView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 40)
         }
-        .overlay { if !search.isEmpty, made.isEmpty, packs.isEmpty, starters.isEmpty, clients.isEmpty { ContentUnavailableView.search(text: search) } }
+        .overlay { if !wanted.isEmpty, made.isEmpty, packs.isEmpty, starters.isEmpty, clients.isEmpty { ContentUnavailableView.search(text: wanted) } }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
         .animation(.snappy, value: library.cards.map(\.id))
         .animation(.snappy, value: library.handouts.map(\.id))
@@ -176,8 +175,8 @@ struct ShelfView: View {
     }
 
     private func starterTile(_ s: Starter) -> some View {
-        link(.starter(s.id)) { Tile(title: s.name, note: s.note) { Fan(sheets: s.pages.prefix(3).map(Fan.Sheet.handout), scale: 1.9) } }
-            .contextMenu { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = .starter(s.id) } }
+        asking(.starter(s.id)) { link(.starter(s.id)) { Tile(title: s.name, note: s.note) { Fan(sheets: s.pages.prefix(3).map(Fan.Sheet.handout), scale: 1.9) } }
+            .contextMenu { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = .starter(s.id) } } }
     }
 
     @ViewBuilder private var found: some View {
@@ -195,16 +194,23 @@ struct ShelfView: View {
         NavigationLink(value: spot) { label() }.buttonStyle(Pressable()).matchedTransitionSource(id: spot, in: zoom)
     }
 
+    /// The question before something is deleted hangs from its own tile: on the whole screen it pointed at the middle.
+    private func asking(_ spot: Spot, @ViewBuilder _ tile: () -> some View) -> some View {
+        tile().confirmationDialog(farewell(spot), isPresented: Binding { deleting == spot } set: { if !$0, deleting == spot { deleting = nil } }, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { delete(spot) }
+        }
+    }
+
     private func tile(_ one: Made) -> some View {
         let page = library.page(one.id)
-        return link(.page(page)) {
+        return asking(.page(page)) { link(.page(page)) {
             Group { switch one { case .card(let c): CardTile(card: c, note: one.note); case .handout(let h): HandoutTile(handout: h, note: one.note) } }.favored(page)
         }
         .contextMenu {
             FavoriteButton(page: page)
             if let h = library.handout(one.id) { Button("Duplicate", systemImage: "plus.square.on.square") { library.duplicate(h) } }
             Button("Delete…", systemImage: "trash", role: .destructive) { deleting = .page(page) }
-        }
+        } }
     }
 
     /// A favorite that is still a template.
@@ -216,14 +222,14 @@ struct ShelfView: View {
     private func clientTile(_ c: Client) -> some View { setTile(c.id, c.name, c.pages) }
 
     private func setTile(_ id: UUID, _ name: String, _ pages: [Client.Page], _ by: String = "") -> some View {
-        link(.set(id)) {
+        asking(.set(id)) { link(.set(id)) {
             Tile(title: name, note: !by.isEmpty ? by : pages.isEmpty ? "Empty" : pages.count == 1 ? "1 item" : "\(pages.count) items") { if pages.isEmpty { EmptySheets() } else { Fan(sheets: library.sheets(pages), scale: 1.9) } }
         }
-        .contextMenu { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = .set(id) } }
+        .contextMenu { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = .set(id) } } }
     }
 
-    private var farewell: String {
-        switch deleting {
+    private func farewell(_ spot: Spot) -> String {
+        switch spot {
         case .page(let p): library[p.id]?.key != nil ? "Delete this card, here and online? Printed codes will stop working." : "Delete “\(library[p.id]?.title ?? library.handout(p.id)?.name ?? "")”? This can't be undone."
         case .set(let id): library.client(id).map { Naming.client.farewell($0.name) } ?? Naming.pack.farewell(library.pack(id)?.name ?? "")
         case .starter(let id): "Delete “\(Starter.all.first { $0.id == id }?.name ?? "")”? You can bring it back from the foot of Packs."
@@ -280,13 +286,12 @@ struct HandoutTile: View {
     var handout: Handout
     var note = ""
     @State private var image: UIImage?
-    private struct Look: Equatable { var handout: Handout; var trims: Int; var pictures: Int }
 
     var body: some View {
         Tile(title: handout.name, note: note) {
-            (handout.style?.ground.color ?? .white).overlay(alignment: .top) { if let image { Image(uiImage: image).acrossTheTop() } }
+            (handout.style?.ground.color ?? .white).overlay(alignment: .top) { if let image = Drawn.now(handout, Drawn.small, library) ?? image { Image(uiImage: image).acrossTheTop() } }
         }
-        .task(id: Look(handout: handout, trims: library.trims, pictures: library.pictures)) { image = Press.picture(handout, scale: 1.5) }
+        .task(id: Drawn.Look(handout, library)) { if let made = await Drawn.picture(handout, Drawn.small, library) { image = made } }
     }
 }
 
@@ -302,12 +307,12 @@ struct HandoutPicture: View {
     @State private var image: UIImage?
     var body: some View {
         (handout.style?.ground.color ?? .white)
-            .overlay(alignment: .top) { if let image { Image(uiImage: image).acrossTheTop() } }
+            .overlay(alignment: .top) { if let image = Drawn.now(handout, Drawn.small, library) ?? image { Image(uiImage: image).acrossTheTop() } }
             .aspectRatio(0.77, contentMode: .fit)
             .clipShape(.rect(cornerRadius: 3))
             .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
             .accessibilityHidden(true)
-            .task(id: "\(handout.id) \(handout.changed) \(library.trims) \(library.pictures)") { image = Press.picture(handout, scale: 1) }
+            .task(id: Drawn.Look(handout, library)) { if let made = await Drawn.picture(handout, Drawn.small, library) { image = made } }
     }
 }
 
@@ -316,17 +321,19 @@ struct CardPicture: View {
     var card: SavedCard
     var side: Side
     var taped = false
+    /// How many pixels long it is read at: enough for a tile.
+    var long: CGFloat = 640
     private struct Seen: Equatable { var changed: Date; var side: Side }
     @State private var image: UIImage?
     var body: some View {
         ZStack {
-            if let image {
+            if let image = Shown.now(Shelf.clean(card.id, side), long: long) ?? image {
                 let picture = Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 4)).shadow(color: .black.opacity(0.18), radius: 5, y: 2)
                 if taped { picture.modifier(Taped(id: card.id)) } else { picture }
             } else { Color.clear }
         }
         .accessibilityLabel(side == .front ? card.title : "\(card.title), back")
-        .task(id: Seen(changed: card.changed, side: side)) { let url = Shelf.clean(card.id, side); image = await Studio.off { UIImage(contentsOfFile: url.path)?.preparingForDisplay() } }
+        .task(id: Seen(changed: card.changed, side: side)) { let url = Shelf.clean(card.id, side), long = long; image = await Studio.off { Shown.read(url, long: long) } }
     }
 }
 

@@ -27,9 +27,9 @@ extension PhotosPickerItem {
 struct Pile: Equatable { var done = 0; var of: Int }
 
 struct PileView: View {
-    var pile: Pile
+    var words: String
     var body: some View {
-        GemWait(words: "Card \(min(pile.done + 1, pile.of)) of \(pile.of)")
+        GemWait(words: words)
             .padding(.horizontal, 26).padding(.vertical, 20)
             .glassEffect(.regular, in: .rect(cornerRadius: Theme.corner))
             .padding(.bottom, 20)
