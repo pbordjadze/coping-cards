@@ -19,17 +19,16 @@ jobs:
       - run: tools/meditations/check.sh
   where:
     if: github.event_name == 'push'
-    # Paul's MacBook when it said it was there in the last 15 minutes (nix-config ci-runner.nix, MAC_SEEN),
-    # else GitHub's Mac, only when the commit says [mac]: its minutes count ten times against the account's monthly
-    # allowance, which ran out on Dec 31, 2026. Never make this repository public with Paul's Mac on.
+    # A Mac only when the commit says [mac]: five of them are shared with other apps. Only GitHub's machines, ever:
+    # this repository is public, so a runner of one's own here would run strangers' code.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs: { mac: '${{ steps.pick.outputs.mac }}' }
     steps:
       - id: pick
-        env: { SEEN: '${{ vars.MAC_SEEN }}', SAID: '${{ github.event.head_commit.message }}' }
+        env: { SAID: '${{ github.event.head_commit.message }}' }
         run: |
-          [[ "$SEEN" =~ ^[0-9]+$ ]] && (( $(date +%s) - SEEN < 900 )) && MAC=pauls-mbp || { [[ "$SAID" == *'[mac]'* ]] && MAC=xcode-27 || MAC=; }
+          [[ "$SAID" == *'[mac]'* ]] && MAC=xcode-27 || MAC=
           echo "mac=$MAC" | tee -a "$GITHUB_OUTPUT"
   toys:
     # built on Linux, where minutes are cheap, and kept until something in Toys/ changes
@@ -50,7 +49,7 @@ jobs:
     needs: [where, toys]
     if: github.event_name == 'push' && needs.where.outputs.mac != ''
     runs-on: ${{ needs.where.outputs.mac }}
-    timeout-minutes: ${{ needs.where.outputs.mac == 'xcode-27' && 35 || 80 }}
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v6
@@ -58,8 +57,7 @@ jobs:
       - run: brew install --quiet xcodegen && xcodegen generate
       - name: Test, and picture each screen
         env: { TEST_RUNNER_OUT: '${{ github.workspace }}/out' }
-        # on Paul's Mac, in its queue and on a simulator of its own
-        run: $(command -v ci-turn || true) ci/simulator.sh
+        run: ci/simulator.sh
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: pictures, path: out, if-no-files-found: ignore }
@@ -78,7 +76,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v6
         with: { name: toys, path: Toys/lib }
-      - run: brew install --quiet xcodegen && xcodegen generate
+      - run: command -v xcodegen || brew install --quiet xcodegen; xcodegen generate
       - name: Identifiers
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
