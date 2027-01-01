@@ -153,11 +153,9 @@ final class Library {
         // a drawing under way would bring it back
         pressing[card.id]?.cancel()
         await pressing[card.id]?.value
-        if let key = card.key {
-            do { try await Online.remove(key: key) } catch let e as Online.Failure where e.status == 404 {} catch {
-                problem = "It's still online, so it wasn't deleted. \(error.localizedDescription)"
-                return false
-            }
+        do { try await Online.remove(card) } catch {
+            problem = "It's still online, so it wasn't deleted. \(error.localizedDescription)"
+            return false
         }
         await drawing[card.id]?.value
         if back() { return false }

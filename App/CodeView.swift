@@ -52,11 +52,11 @@ struct CodeView: View {
 
     private func found(_ words: String) {
         guard !busy else { return }
-        guard let id = Online.card(in: words) else { told = "That code isn't one of this app's cards."; return }
+        guard let page = Online.card(in: words) else { told = "That code isn't one of this app's cards."; return }
         busy = true
         Task {
             defer { busy = false }
-            do { parcel = try await Parcel(Online.fetch(id)) } catch { told = error.localizedDescription }
+            do { parcel = try await Parcel(Online.fetch(page)) } catch { told = error.localizedDescription }
         }
     }
 }

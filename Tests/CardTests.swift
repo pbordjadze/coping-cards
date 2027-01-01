@@ -399,8 +399,13 @@ final class CardTests: XCTestCase {
     }
 
     func testACodeOpensOnlyOurCards() {
-        XCTAssertEqual(CopingCards.Online.card(in: "https://paulbordjadze.com/cards/abcde23456"), "abcde23456")
-        for no in ["https://paulbordjadze.com/cards/", "http://paulbordjadze.com/cards/abcde23456", "https://paulbordjadze.com.evil.example/cards/abcde23456", "https://evil.example/?https://paulbordjadze.com/cards/abcde23456", "hello"] {
+        XCTAssertEqual(CopingCards.Online.card(in: "https://cards.beauregardhotel.org/abcde23456"), .init(site: .cards, id: "abcde23456"))
+        XCTAssertEqual(CopingCards.Online.card(in: "https://paulbordjadze.com/cards/abcde23456"), .init(site: .first, id: "abcde23456"))
+        // a card stays where its printed codes say; a new one goes to the new place
+        XCTAssertEqual(CopingCards.Online.Site(of: .init(id: "abcde23456", url: URL(string: "https://paulbordjadze.com/cards/abcde23456")!)), .first)
+        XCTAssertEqual(CopingCards.Online.Site(of: .init(id: "abcde23456", url: URL(string: "https://cards.beauregardhotel.org/abcde23456")!)), .cards)
+        XCTAssertEqual(CopingCards.Online.Site(of: nil), .cards)
+        for no in ["https://paulbordjadze.com/cards/", "https://paulbordjadze.com/abcde23456", "https://cards.beauregardhotel.org/cards/abcde23456", "https://cards.beauregardhotel.org/", "http://paulbordjadze.com/cards/abcde23456", "https://paulbordjadze.com.evil.example/cards/abcde23456", "https://evil.example/?https://paulbordjadze.com/cards/abcde23456", "hello"] {
             XCTAssertNil(CopingCards.Online.card(in: no), no)
         }
         XCTAssertEqual(CopingCards.Online.name(in: "<title>Tea &amp; &quot;quiet&quot;</title>"), "Tea & \"quiet\"")

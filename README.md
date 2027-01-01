@@ -59,8 +59,8 @@ online for its QR code.
   with a toy that is already in, that is all. A new toy also takes its crate in `Toys/Cargo.toml`, its line in `open` in
   `Toys/src/lib.rs`, and a picture in the assets; if its `manifest.json` borrows data (the globe's), copy that into the
   app too. None of it uses the library or the editor, so it could live in an app of its own. To put it in a ready-made pack, name it in `Starter` (`App/Tool.swift`). `tools/meditations/check.sh` checks it all, without a Mac.
-- `App/Online.swift` puts cards at paulbordjadze.com/cards, with the password from that site. `App/CodeView.swift` reads
-  a printed QR code and brings its card in; no password for that.
+- `App/Online.swift` puts cards at cards.beauregardhotel.org; the first ones stay at paulbordjadze.com/cards, where their
+  printed codes point. `App/CodeView.swift` reads a printed QR code from either and brings its card in.
 - `project.yml` makes the Xcode project: `xcodegen generate`, then open `CopingCards.xcodeproj`.
 - `.github/workflows/app.yml`: a push builds, tests and pictures every screen in the simulator when the
   commit message has `[mac]`. Run workflow with

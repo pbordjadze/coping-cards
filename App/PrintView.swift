@@ -92,8 +92,6 @@ struct PagePrint: View {
 struct CodePage: View {
     @Environment(Library.self) private var library
     let id: UUID
-    @State private var asking = false
-    @State private var password = ""
     @State private var busy = false
     @State private var told: String?
     @State private var removing = false
@@ -105,11 +103,6 @@ struct CodePage: View {
                 .background(Theme.paper)
                 .navigationTitle("QR code")
                 .navigationBarTitleDisplayMode(.inline)
-                .alert("Password for putting cards online", isPresented: $asking) {
-                    SecureField("Password", text: $password)
-                    Button("Continue") { put(card, password) }
-                    Button("Cancel", role: .cancel) {}
-                }
         }
     }
 
@@ -132,25 +125,22 @@ struct CodePage: View {
         }
     }
 
-    private func put(_ card: SavedCard, _ password: String? = nil) {
+    private func put(_ card: SavedCard) {
         busy = true
         told = nil
         Task {
             defer { busy = false }
             var card = card
             do {
-                if let password { try await Online.enter(password: password); self.password = "" }
                 // the key is kept here before the card is sent, so a lost answer can't strand it online
                 if card.key == nil { card.key = Online.newKey(); library.keep(card) }
                 let on = try await Online.put(card, key: card.key!)
                 guard var now = library[id] else { return }
                 now.online = on
                 library.keep(now)
-            } catch let e as Online.Failure where e.status == 401 {
-                // never got in, so nothing is online under this key
-                if var now = library[id], now.online == nil { now.key = nil; library.keep(now) }
-                if password != nil { told = e.errorDescription }
-                asking = true
+            } catch let e as Online.Failure where e.status == 403 {  // taken down by whoever runs the site
+                if var now = library[id] { now.online = nil; library.keep(now) }
+                told = e.errorDescription
             } catch let e as Online.Failure where e.status == 404 && card.online != nil {
                 if var now = library[id] { now.online = nil; library.keep(now) }
                 told = "That card was taken offline. You can put it online again, with a new QR code."
@@ -159,12 +149,11 @@ struct CodePage: View {
     }
 
     private func takeDown(_ card: SavedCard) {
-        guard let key = card.key else { return }
         busy = true
         told = nil
         Task {
             defer { busy = false }
-            do { try await Online.remove(key: key) } catch let e as Online.Failure where e.status == 404 {} catch { told = error.localizedDescription; return }
+            do { try await Online.remove(card) } catch { told = error.localizedDescription; return }
             if var now = library[id] { now.online = nil; now.key = nil; library.keep(now) }
         }
     }
