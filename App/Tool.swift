@@ -18,9 +18,9 @@ enum Tool: String, CaseIterable, Identifiable {
         switch self {
         case .box: "Breathe in fours"
         case .senses: "Come back to right now"
-        case .sounds: "White noise, rain, waves"
-        case .bay: "Stir the water and it glows"
-        case .minarets: "Rock one, the other answers"
+        case .sounds: "Noise, rain and waves"
+        case .bay: "Water that glows"
+        case .minarets: "Rock one or both"
         }
     }
     /// A whole toy from Terra Forma. It takes the whole screen, since every touch on it is play.
@@ -48,12 +48,12 @@ struct Starter: Identifiable {
 
     /// The numbers never change; a new pack takes the next one.
     static let all = [
-        Starter(1, "Sleep", "For winding down, and for nights awake", .glow, [.awake, .windDown, .sleepTips, .sleepWeek], [.sounds, .bay, .minarets, .box]),
-        Starter(2, "Grounding", "For coming back to right now", .ink, [.copingCard, .senses, .breathing, .gauge], [.senses, .box]),
-        Starter(3, "Worry", "For sorting out what's on your mind", .cut, [.control, .circles, .thoughts, .loop], [.box]),
-        Starter(4, "Feelings", "For noticing and naming them", .pencil, [.checkIn, .gauge, .both, .copingCard], [.senses]),
-        Starter(5, "Between sessions", "For keeping track from week to week", .poster, [.session, .week, .checkIn], []),
-        Starter(6, Template.pack, "Every page, plain, to make your own", nil, Template.allCases, []),
+        Starter(1, "Sleep", "Wind down, drift off", .glow, [.awake, .windDown, .sleepTips, .sleepWeek], [.sounds, .bay, .minarets, .box]),
+        Starter(2, "Grounding", "Back to right now", .ink, [.copingCard, .senses, .breathing, .gauge], [.senses, .box]),
+        Starter(3, "Worry", "Sort out a busy mind", .cut, [.control, .circles, .thoughts, .loop], [.box]),
+        Starter(4, "Feelings", "Notice and name them", .pencil, [.checkIn, .gauge, .both, .copingCard], [.senses]),
+        Starter(5, "Between sessions", "From week to week", .poster, [.session, .week, .checkIn], []),
+        Starter(6, Template.pack, "Every page, plain", nil, Template.allCases, []),
     ]
 }
 

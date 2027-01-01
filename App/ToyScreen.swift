@@ -34,6 +34,8 @@ struct ToyScreen: View {
     @MainActor @Observable final class Play {
         var words: ToyWords?
         var failed = false
+        /// Until the first touch, it says what to do.
+        var touched = false
         @ObservationIgnored weak var view: ToyUIView?
         func tell(_ what: Any) { view?.tell(what) }
     }
@@ -57,9 +59,10 @@ struct ToyScreen: View {
             .padding(.horizontal, 20).padding(.top, 8)
         }
         .overlay(alignment: .bottom) {
-            if let line = play.words?.caption { Text(line).font(.callout).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 10).glassEffect().padding(28).transition(.opacity) }
+            if let line = play.words?.caption ?? (play.touched || play.failed ? nil : toy == .bay ? "Draw on the dark water" : "Tap a minaret, or hold it and rock it") { Text(line).font(.callout).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 10).glassEffect().padding(28).transition(.opacity).allowsHitTesting(false) }
         }
         .animation(.easeInOut(duration: 0.3), value: play.words?.caption)
+        .animation(.easeInOut(duration: 0.6), value: play.touched)
         .environment(\.colorScheme, toy == .bay ? .dark : .light)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
@@ -195,6 +198,7 @@ final class ToyUIView: UIView {
 
     private func send(_ touches: Set<UITouch>, _ phase: UInt32) {
         guard let shell else { return }
+        if !play.touched { play.touched = true }
         for t in touches {
             let key = ObjectIdentifier(t), p = t.location(in: self)
             let id = fingers[key] ?? { defer { count += 1 }; fingers[key] = count; return count }()

@@ -416,6 +416,13 @@ private struct Columns: Layout {
             let smaller = lay()
             if smaller.tall <= space { laid = smaller } else { dress.size = plain }
         }
+        // a look's art takes room that a diagram can give
+        for k: CGFloat in [0.88, 0.76] where laid.tall > space && dress.look != nil && h.blocks.contains(where: { $0.kind == .diagram }) {
+            dress.size = plain * 0.9
+            dress.wide = wide * k
+            let smaller = lay()
+            if smaller.tall <= space { laid = smaller } else { dress.size = plain; dress.wide = nil }
+        }
         // what is left of a page to write on goes to the writing
         if h.blocks.contains(where: { $0.kind.hasRows || $0.hint != nil }) {
             for r: CGFloat in [3.4, 3.1, 2.8, 2.5, 2.3] where laid.tall <= space && dress.room == 2.1 {
