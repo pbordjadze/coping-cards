@@ -2,17 +2,19 @@ import CardKit
 import Photos
 import SwiftUI
 
-/// Wallpapers and widgets made from one card.
+/// Wallpapers, or widgets, made from one card.
 struct DecorateView: View {
     @Environment(Library.self) private var library
     let id: UUID
+    /// The widgets, or else the wallpapers.
+    var widgets: Bool
     @State private var kit: Kit?
     @State private var failed = false
     @State private var style = Style()
     @State private var leaving: Set<Int> = []
     @State private var lock: UIImage?
     @State private var home: UIImage?
-    @State private var widgets: [(face: WidgetFace, image: UIImage)] = []
+    @State private var faces: [(face: WidgetFace, image: UIImage)] = []
     @State private var told: String?
     @State private var saving = false
 
@@ -22,15 +24,16 @@ struct DecorateView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 if failed { ContentUnavailableView("This card's photo couldn't be opened", systemImage: "photo.badge.exclamationmark") } else {
-                    phones
-                    if let kit { choices(kit); save; widgetPart; if kit.hasPieces || !leaving.isEmpty { pieces(kit) } }
+                    if widgets { widgetPart } else { phones }
+                    if let kit { choices(kit); if !widgets { save }; if kit.hasPieces || !leaving.isEmpty { pieces(kit) } }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
         }
         .background(Theme.paper)
         .toolbar(.hidden, for: .tabBar)
-        .navigationTitle("Decorate your phone")
+        .navigationTitle(widgets ? "Widget" : "Wallpaper")
         .navigationBarTitleDisplayMode(.inline)
         .task { await open() }
         .task(id: Choice(style: style, leaving: leaving, ready: kit != nil)) { await redraw() }
@@ -75,18 +78,27 @@ struct DecorateView: View {
 
     private var widgetPart: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Widgets").font(.display(.title2))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 14) {
-                    ForEach(widgets, id: \.face) { w in
+                    ForEach(faces, id: \.face) { w in
                         Image(uiImage: w.image).resizable().scaledToFit().frame(height: 130).clipShape(.rect(cornerRadius: 20)).shadow(color: .black.opacity(0.12), radius: 4, y: 2)
                             .accessibilityLabel(["card": "The whole card", "words": "Its words", "sticker": "Its pictures", "pattern": "Its pattern"][w.face.rawValue] ?? "")
                     }
                 }
                 .padding(.vertical, 4)
             }
-            Text("Touch and hold an empty spot on your Home Screen, then tap Edit, Add Widget, Coping Cards. Hold the widget and tap Edit Widget to pick the card and style. There's one for the Lock Screen too, and one that shows a whole pack, a card for each tap.").font(.footnote).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 12) {
+                step(1, "Touch and hold an empty spot on your Home Screen, then tap Edit, Add Widget, Coping Cards.")
+                step(2, "Choose **Card** for this card, or **Pack** to turn through several with a tap. Every card in your library can be a widget, scanned or typed.")
+                step(3, "Touch and hold the widget, tap Edit Widget, and pick “\(library[id]?.title ?? "")”.")
+            }
+            .padding(.top, 6)
+            Text("For the Lock Screen, touch and hold it, then tap Customize and Add Widgets.").font(.footnote).foregroundStyle(Theme.quiet)
         }
+    }
+
+    private func step(_ n: Int, _ words: LocalizedStringKey) -> some View {
+        HStack(alignment: .top, spacing: 12) { Text("\(n)").font(.display(.headline)).foregroundStyle(.tint).frame(width: 18); Text(words) }.accessibilityElement(children: .combine)
     }
 
     private func pieces(_ kit: Kit) -> some View {
@@ -135,7 +147,7 @@ struct DecorateView: View {
         if Task.isCancelled { return }
         lock = a
         home = b
-        widgets = c.map { (face: $0.0, image: $0.1) }
+        faces = c.map { (face: $0.0, image: $0.1) }
     }
 
     private func saveWallpapers() async {

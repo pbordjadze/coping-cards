@@ -19,10 +19,11 @@ struct ToolsView: View {
                     }
                     Text("These come as a widget too, called Exercise. Each tap on it shows the next step.").font(.footnote).foregroundStyle(Theme.quiet)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
             }
             .background(Theme.paper)
-            .navigationTitle("Tools")
+            .navigationTitle("Exercises")
             .navigationDestination(for: Exercise.self) { e in
                 Group { switch e { case .box: BreatheView(); case .senses: SensesView() } }
                     .navigationTitle(e.title)

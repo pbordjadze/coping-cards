@@ -23,10 +23,7 @@ struct FavoritesRow: View {
     }
 
     @ViewBuilder private func picture(_ p: Client.Page) -> some View {
-        switch p {
-        case .card(let id): if let card = library[id] { CardTile(card: card) }
-        case .handout(let id): if let h = library.handout(id) ?? template(id) { HandoutTile(handout: h) }
-        }
+        if let card = library[p.id] { CardTile(card: card) } else if let h = library.handout(p.id) ?? template(p.id) { HandoutTile(handout: h) }
     }
 
     private func template(_ id: UUID) -> Handout? { Template.pages.first { $0.id == id } }

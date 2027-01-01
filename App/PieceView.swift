@@ -58,16 +58,21 @@ struct PieceView: View {
             NavigationLink { FaceList(face: $block.face, same: "Same as the page") } label: { LabeledContent("Font", value: block.face.map(Faces.name) ?? "Same as the page") }
             Stepper("Size: \(Int((block.size ?? 1) * 100))%", value: $block.size.or(1), in: 0.6...3, step: 0.1)
             HStack(spacing: 14) {
-                Toggle(isOn: Binding { block.bold ?? (block.kind == .heading) } set: { block.bold = $0 }) { Image(systemName: "bold") }.accessibilityLabel("Bold")
-                Toggle(isOn: $block.italic.or(false)) { Image(systemName: "italic") }.accessibilityLabel("Italic")
+                let bold = block.bold ?? (block.kind == .heading), italic = block.italic == true
+                mark("Bold", "bold", bold) { block.bold = !bold }
+                mark("Italic", "italic", italic) { block.italic = !italic }
                 Spacer()
                 if block.kind.aligns {
                     Picker("Alignment", selection: $block.align.or(.left)) { ForEach(Block.Align.allCases, id: \.self) { a in Image(systemName: a.icon).accessibilityLabel(a.rawValue).tag(a) } }
                         .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 160)
                 }
             }
-            .toggleStyle(.button).buttonStyle(.bordered)
         }
+    }
+
+    private func mark(_ name: String, _ icon: String, _ on: Bool, _ tap: @escaping () -> Void) -> some View {
+        Button(action: tap) { Image(systemName: icon).fontWeight(.semibold).foregroundStyle(on ? Color.white : Color.primary).frame(width: 44, height: 34).background(on ? Theme.signature : Color(.tertiarySystemFill), in: .capsule) }
+            .buttonStyle(.plain).accessibilityLabel(name).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

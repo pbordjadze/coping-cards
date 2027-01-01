@@ -14,14 +14,12 @@ struct CardView: View {
     @State private var choosing = false
     @State private var chosen: PhotosPickerItem?
     @State private var deleting = false
-    @State private var sending = false
+    @State private var using = false
     @State private var renaming = false
-    @State private var next: Next?
     #if DEBUG
     @State private var shown = false
     #endif
 
-    private enum Next: String, Hashable { case decorate, print }
     private struct Editing: Identifiable { let id = UUID(); var side: Side; var photo: UIImage }
 
     var body: some View {
@@ -38,14 +36,12 @@ struct CardView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(.init())
             }
+            Section { UseButton(card: true) { using = true }.frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(.init()) }
             Section {
-                Button { sending = true } label: { Label("Send or print", systemImage: "square.and.arrow.up") }
-                Button { next = .decorate } label: { Label("Decorate your phone", systemImage: "iphone.gen3") }
-                Button { next = .print } label: { Label("QR code and copies", systemImage: "qrcode") }
-            }
-            Section {
-                Button("Change how it looks", systemImage: "slider.horizontal.3") { reopen(side) }
-                if card.back == nil { Menu { backSources } label: { Label("Add the back", systemImage: "rectangle.on.rectangle") } }
+                if card.typed == true { NavigationLink(value: Spot.edit(id)) { Label("Edit", systemImage: "square.and.pencil") } } else {
+                    Button("Change how it looks", systemImage: "slider.horizontal.3") { reopen(side) }
+                    if card.back == nil { Menu { backSources } label: { Label("Add the back", systemImage: "rectangle.on.rectangle") } }
+                }
             }
         }
         .scrollContentBackground(.hidden)
@@ -56,7 +52,7 @@ struct CardView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu("More", systemImage: "ellipsis") {
-                    FavoriteButton(page: .card(id))
+                    FavoriteButton(page: library.page(id))
                     Button("Rename", systemImage: "pencil") { name = card.name; renaming = true }
                     Button("Delete…", systemImage: "trash", role: .destructive) { deleting = true }
                 }
@@ -67,7 +63,6 @@ struct CardView: View {
             Button("Save") { rename() }
             Button("Cancel", role: .cancel) {}
         }
-        .navigationDestination(item: $next) { n in switch n { case .decorate: DecorateView(id: id); case .print: PrintView(id: id) } }
         .confirmationDialog(card.key == nil ? "Delete this card?" : "Delete this card, here and online? Printed codes will stop working.", isPresented: $deleting, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { Task { await library.delete(card) } }
         }
@@ -81,11 +76,18 @@ struct CardView: View {
         }
         .onAppear {
             #if DEBUG
-            if !shown { shown = true; next = UserDefaults.standard.string(forKey: "show").flatMap(Next.init) }
+            if !shown { shown = true; using = ["use", "typedwidget"].contains(show) || UseView.Next(rawValue: show) != nil }
             #endif
         }
-        .sheet(isPresented: $sending) { SendView(pages: [.card(id)], name: card.title) }
+        .sheet(isPresented: $using) { UseView(page: library.page(id), first: first) }
     }
+
+    #if DEBUG
+    private var show: String { UserDefaults.standard.string(forKey: "show") ?? "" }
+    private var first: UseView.Next? { show == "typedwidget" ? .widget : UseView.Next(rawValue: show) }
+    #else
+    private let first: UseView.Next? = nil
+    #endif
 
     @ViewBuilder private var backSources: some View {
         if UIImagePickerController.isSourceTypeAvailable(.camera) { Button("Take a photo", systemImage: "camera") { camera = true } }
@@ -93,6 +95,7 @@ struct CardView: View {
     }
 
     private func rename() {
+        if var h = library.handout(id) { h.title = name; library.keep(h); library.press(id); return }
         guard var card = library[id], card.name != name else { return }
         card.name = name
         library.keep(card)

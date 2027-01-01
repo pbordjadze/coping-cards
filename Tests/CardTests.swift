@@ -234,6 +234,90 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(CopingCards.Online.name(in: "<title>Card</title>"), "")
     }
 
+    /// A card typed in the app is a card to everything else, and the two go together.
+    @MainActor func testATypedCardIsACard() async throws {
+        let library = CopingCards.Library()
+        var h = CopingCards.Template.copingCard.copied()
+        h.title = "Name five things"
+        library.keep(h)
+        let page = CopingCards.Client.Page.handout(h.id)
+        await library.settle([page])
+        let card = try XCTUnwrap(library[h.id])
+        XCTAssertEqual(card.typed, true)
+        XCTAssertNil(card.long)
+        XCTAssertEqual(card.title, "Name five things")
+        XCTAssertTrue(try XCTUnwrap(card.words).contains("Name five things"))
+        XCTAssertFalse(library.scanned.contains { $0.id == h.id })
+        XCTAssertFalse(library.sheets.contains { $0.id == h.id })
+        XCTAssertEqual(library.page(h.id), page)
+        // a widget turning through the favorites has it, and its look survives new words
+        library.favor(page)
+        XCTAssertTrue(try XCTUnwrap(CopingCards.CardSet.all().first { $0.id == CopingCards.CardSet.favorites }).cards.contains(h.id))
+        XCTAssertNotNil(CopingCards.Studio.kit(card))
+        var styled = card
+        styled.style.layout = .scattered
+        library.keep(styled)
+        h.title = "Name four things"
+        library.keep(h)
+        await library.settle([page])
+        XCTAssertEqual(library[h.id]?.title, "Name four things")
+        XCTAssertEqual(library[h.id]?.style.layout, .scattered)
+        // no longer a card, then one again, then gone
+        h.material = nil
+        library.keep(h)
+        for _ in 0..<100 where library[h.id] != nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertNil(library[h.id])
+        XCTAssertNotNil(library.handout(h.id))
+        h.material = .cards
+        library.keep(h)
+        await library.settle([page])
+        await library.delete(try XCTUnwrap(library[h.id]))
+        XCTAssertNil(library[h.id])
+        XCTAssertNil(library.handout(h.id))
+        XCTAssertFalse(library.favorites.contains(page))
+        XCTAssertFalse(CopingCards.Shelf.cards().contains { $0.id == h.id })
+    }
+
+    @MainActor func testOnlyWhatFitsIsCalledACard() throws {
+        var h = CopingCards.Template.copingCard.copied()
+        let short = try XCTUnwrap(CopingCards.Press.card(h))
+        XCTAssertTrue(short.fits)
+        XCTAssertEqual(Double(max(short.image.size.width, short.image.size.height) / min(short.image.size.width, short.image.size.height)), 5.0 / 3, accuracy: 0.02)
+        h.blocks = (0..<60).map { _ in CopingCards.Block(kind: .words, text: "A line that goes on for a while, as a page of reading does, and then a little further.") }
+        XCTAssertFalse(try XCTUnwrap(CopingCards.Press.card(h)).fits)
+    }
+
+    /// What the first TestFlight build wrote still opens, with its typed card becoming a card.
+    @MainActor func testWhatWasKeptBeforeStillOpens() async throws {
+        var h = CopingCards.Template.copingCard.copied()
+        let coded = try JSONEncoder().encode(h)
+        var old = try XCTUnwrap(JSONSerialization.jsonObject(with: coded) as? [String: Any])
+        for later in ["face", "titleFace", "color", "centered"] { old[later] = nil }
+        h = try JSONDecoder().decode(CopingCards.Handout.self, from: JSONSerialization.data(withJSONObject: old))
+        let card = CopingCards.SavedCard(name: "Old", front: .init(quad: CopingCards.Art.whole, size: .threeByFive, upright: true))
+        var was = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(card)) as? [String: Any])
+        for later in ["typed", "long", "words"] { was[later] = nil }
+        XCTAssertEqual(try JSONDecoder().decode(CopingCards.SavedCard.self, from: JSONSerialization.data(withJSONObject: was)).id, card.id)
+        // on the phone as that build left it: a handout in a pack and a client's set, with no card beside it
+        let page = CopingCards.Client.Page.handout(h.id), pack = CopingCards.Pack(name: "Old pack", pages: [page]), client = CopingCards.Client(name: "O.", pages: [page])
+        var all: [CopingCards.Handout] = CopingCards.Papers.read("handouts")
+        let before = (handouts: all, packs: CopingCards.Papers.read("packs") as [CopingCards.Pack], clients: CopingCards.Papers.read("clients") as [CopingCards.Client])
+        all.insert(h, at: 0)
+        try CopingCards.Papers.write(all, "handouts")
+        try CopingCards.Papers.write(before.packs + [pack], "packs")
+        try CopingCards.Papers.write(before.clients + [client], "clients")
+        let library = CopingCards.Library()
+        XCTAssertNil(library[h.id])
+        await library.pressTheRest()
+        XCTAssertEqual(library[h.id]?.typed, true)
+        XCTAssertEqual(library.pack(pack.id)?.pages, [page])
+        XCTAssertEqual(library.cards(in: library.pack(pack.id)?.pages ?? []).map(\.id), [h.id])
+        XCTAssertEqual(library.client(client.id)?.pages, [page])
+        await library.delete(try XCTUnwrap(library[h.id]))
+        library.delete(pack)
+        library.delete(client)
+    }
+
     /// What a therapist sends opens on a client's phone as cards of their own, ready to dress it.
     @MainActor func testAParcelArrivesWhole() async throws {
         let library = CopingCards.Library(), photo = try sample(), s = CopingCards.Studio.find(photo).scan, clean = CopingCards.Studio.clean(CopingCards.Studio.straighten(photo, s), s)

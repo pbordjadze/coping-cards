@@ -10,13 +10,16 @@ struct CardEntity: AppEntity {
     static let defaultQuery = CardQuery()
     let id: UUID
     let name: String
-    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+    var typed = false
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(name)", subtitle: typed ? "Typed" : "Scanned", image: .init(url: Shelf.widget(id, .card, .small)))
+    }
 }
 
 struct CardQuery: EntityQuery {
     func entities(for identifiers: [UUID]) async throws -> [CardEntity] { all().filter { identifiers.contains($0.id) } }
     func suggestedEntities() async throws -> [CardEntity] { all() }
-    private func all() -> [CardEntity] { Shelf.cards().map { CardEntity(id: $0.id, name: $0.title) } }
+    private func all() -> [CardEntity] { Shelf.cards().map { CardEntity(id: $0.id, name: $0.title, typed: $0.typed == true) } }
 }
 
 enum Face: String, AppEnum {
@@ -80,7 +83,7 @@ struct CardWidget: Widget {
             CardWidgetView(entry: entry)
         }
         .configurationDisplayName("Card")
-        .description("One of your cards, or a different one each day.")
+        .description("Any card in your library, scanned or typed, or a different one each day.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }
@@ -97,7 +100,7 @@ struct CardWidgetView: View {
                 .clipped()
                 .accessibilityLabel(entry.name)
             } else {
-                Label("Scan a card to see it here", systemImage: "rectangle.dashed").font(.footnote).foregroundStyle(.secondary).padding()
+                Label("Make a card to see it here", systemImage: "rectangle.dashed").font(.footnote).foregroundStyle(.secondary).padding()
             }
         }
         .containerBackground(.background, for: .widget)

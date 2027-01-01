@@ -37,6 +37,10 @@ struct SavedCard: Codable, Identifiable, Equatable {
     var online: Online?
     /// What is written on it, for search. Nil until it has been read.
     var words: String?
+    /// Typed in the app, as the handout with the same id, rather than scanned.
+    var typed: Bool?
+    /// More on it than reads well at a card's size.
+    var long: Bool?
 
     var title: String { name.isEmpty ? "Untitled card" : name }
 }

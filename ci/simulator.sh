@@ -10,14 +10,14 @@ xcodebuild test -project CopingCards.xcodeproj -scheme CopingCards -destination 
 # the pictures are worth having even when a test fails
 [ -z "$FAILED" ] || xcrun xcresulttool get test-results summary --path tests.xcresult | grep -A3 failureText
 xcrun simctl install "$PHONE" build/Build/Products/Debug-iphonesimulator/CopingCards.app
-for show in empty shelf card decorate print scan templates handout dress piece packs pack clients client tools box senses; do
+for show in empty shelf card typed use widget typedwidget wallpaper add usepage print create scan handout dress piece packs pack emptypack clients client exercises box senses; do
   xcrun simctl launch --terminate-running-process "$PHONE" com.pbordjadze.copingcards -show $show
   # the first one with things in it also makes them
   sleep $([ $show = shelf ] && echo 40 || echo 9)
   xcrun simctl io "$PHONE" screenshot out/app-$show.png
 done
 xcrun simctl ui "$PHONE" appearance dark
-for show in shelf card handout clients; do
+for show in shelf card handout emptypack create; do
   xcrun simctl launch --terminate-running-process "$PHONE" com.pbordjadze.copingcards -show $show
   sleep 9
   xcrun simctl io "$PHONE" screenshot out/night-$show.png

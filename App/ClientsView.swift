@@ -1,62 +1,5 @@
 import SwiftUI
 
-/// The people a therapist puts sets together for.
-struct ClientsView: View {
-    @Environment(Library.self) private var library
-    @State private var path: [UUID] = []
-    @State private var naming = false
-    @State private var name = ""
-
-    var body: some View {
-        NavigationStack(path: $path) {
-            Group {
-                if library.clients.isEmpty {
-                    ContentUnavailableView {
-                        Text("A set for each client").font(.display(.title))
-                    } description: {
-                        Text("Put their cards and handouts together, then send or print them all at once.")
-                    } actions: {
-                        Button { naming = true } label: { Text("New client").font(.headline).frame(minWidth: 180).padding(.vertical, 4) }
-                            .buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large)
-                    }
-                } else {
-                    List(library.clients) { client in
-                        NavigationLink(value: client.id) {
-                            HStack(spacing: 18) {
-                                Fan(sheets: library.sheets(client.pages)).frame(width: 84, height: 72)
-                                Text(client.name).font(.display(.title3, weight: .semibold))
-                            }
-                            .padding(.vertical, 8)
-                            .accessibilityElement(children: .combine)
-                                .accessibilityValue("\(client.pages.count) things")
-                        }
-                        .listRowBackground(Theme.surface)
-                    }
-                    .scrollContentBackground(.hidden)
-                }
-            }
-            .background(Theme.paper)
-            .navigationTitle("Clients")
-            .navigationDestination(for: UUID.self) { ClientView(id: $0) }
-            .toolbar { if !library.clients.isEmpty { ToolbarItem(placement: .primaryAction) { Button("New client", systemImage: "plus") { naming = true } } } }
-        }
-        .alert("New client", isPresented: $naming) {
-            TextField("Nickname or initials", text: $name)
-            Button("Add") {
-                let client = Client(name: name.trimmingCharacters(in: .whitespaces))
-                name = ""
-                guard !client.name.isEmpty else { return }
-                library.keep(client)
-                path = [client.id]
-            }
-            Button("Cancel", role: .cancel) { name = "" }
-        } message: { Text("It stays on this iPhone and is never on what you send.") }
-        #if DEBUG
-        .onChange(of: library.filled, initial: true) { if library.filled, UserDefaults.standard.string(forKey: "show") == "client", let c = library.clients.first { path = [c.id] } }
-        #endif
-    }
-}
-
 /// One client's set, in the order it's read.
 struct ClientView: View {
     @Environment(Library.self) private var library
@@ -75,7 +18,7 @@ struct ClientView: View {
     private func page(_ client: Client) -> some View {
         List {
             ForEach(client.pages, id: \.self) { p in
-                NavigationLink { opened(p) } label: { row(p) }
+                NavigationLink(value: Spot.page(p)) { row(p) }
                     .listRowBackground(Theme.surface)
             }
             .onMove { from, to in var c = client; c.pages.move(fromOffsets: from, toOffset: to); library.keep(c) }
@@ -124,15 +67,8 @@ struct ClientView: View {
         }
     }
 
-    @ViewBuilder private func opened(_ p: Client.Page) -> some View {
-        switch p { case .card(let id): CardView(id: id); case .handout(let id): HandoutView(id: id) }
-    }
-
     @ViewBuilder private func row(_ p: Client.Page) -> some View {
-        switch p {
-        case .card(let id): if let card = library[id] { HStack(spacing: 16) { CardPicture(card: card, side: .front).frame(width: 76, height: 72); Text(card.title).font(.display(.headline, weight: .semibold)) } }
-        case .handout(let id): if let h = library.handout(id) { HStack(spacing: 16) { HandoutPicture(handout: h).frame(width: 76, height: 72); Text(h.name).font(.display(.headline, weight: .semibold)) } }
-        }
+        if let card = library[p.id] { HStack(spacing: 16) { CardPicture(card: card, side: .front).frame(width: 76, height: 72); Text(card.title).font(.display(.headline, weight: .semibold)) } } else if let h = library.handout(p.id) { HStack(spacing: 16) { HandoutPicture(handout: h).frame(width: 76, height: 72); Text(h.name).font(.display(.headline, weight: .semibold)) } }
     }
 }
 
@@ -149,8 +85,8 @@ struct PickView: View {
         NavigationStack {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 18, alignment: .top)], spacing: 24) {
-                    ForEach(library.cards) { card in pick(.card(card.id)) { CardTile(card: card) } }
-                    if !cardsOnly { ForEach(library.handouts) { h in pick(.handout(h.id)) { HandoutTile(handout: h) } } }
+                    ForEach(cardsOnly ? library.scanned : library.cards) { card in pick(library.page(card.id)) { CardTile(card: card) } }
+                    if !cardsOnly { ForEach(library.sheets) { h in pick(.handout(h.id)) { HandoutTile(handout: h) } } }
                 }
                 .padding(20)
             }
@@ -201,6 +137,7 @@ struct SendView: View {
         }
         .presentationDetents([.medium, .large])
         .task {
+            await library.settle(pages)
             // let the sheet arrive before the drawing starts
             try? await Task.sleep(for: .milliseconds(350))
             pictures = Press.pictures(pages, library)

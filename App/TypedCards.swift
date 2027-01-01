@@ -1,0 +1,77 @@
+import CardKit
+import SwiftUI
+
+/// Typed cards. A handout that is a card keeps a card beside it under the same id: its picture, drawn again whenever the
+/// words change. That is all the widgets, wallpapers and codes ever see, so to them a typed card is like any other.
+/// In packs, sets and favorites a typed card goes by its handout, which is what someone else can change too.
+extension Library {
+    var scanned: [SavedCard] { cards.filter { $0.typed != true } }
+    /// The handouts that aren't cards.
+    var sheets: [Handout] { handouts.filter { !$0.isCard } }
+
+    func page(_ id: UUID) -> Client.Page { handout(id) != nil ? .handout(id) : .card(id) }
+
+    /// Draws a typed card now, or a moment after the typing stops.
+    func press(_ id: UUID, after wait: Duration = .zero) {
+        pressing[id]?.cancel()
+        pressing[id] = Task {
+            if wait > .zero { try? await Task.sleep(for: wait) }
+            guard !Task.isCancelled, let h = handout(id), h.isCard, let face = Press.card(h), let clean = Pixels(face.image, long: 3600) else { return }
+            var card = self[id] ?? SavedCard(id: id, front: Self.finished(face.size, face.upright))
+            card.front = Self.finished(face.size, face.upright)
+            card.typed = true
+            card.long = face.fits ? nil : true
+            card.name = h.title
+            card.made = h.made
+            card.words = ([h.title] + h.blocks.flatMap { [$0.text] + $0.items }).filter { !$0.isEmpty }.joined(separator: "\n")
+            // the pieces are counted afresh in a new picture
+            card.leaving = []
+            if await keep(card, .front, photo: face.image, clean: clean) { tellWidgets() }
+        }
+    }
+
+    /// Makes sure what is about to be sent or shown has its latest words.
+    func settle(_ pages: [Client.Page]) async {
+        for p in pages {
+            guard case .handout(let id) = p, let h = handout(id), h.isCard else { continue }
+            if self[id].map({ $0.changed < h.changed }) ?? true { press(id) }
+            await pressing[id]?.value
+        }
+    }
+
+    /// Typed cards from before they had a picture, or whose last words weren't drawn in time.
+    func pressTheRest() async { await settle(handouts.filter(\.isCard).map { .handout($0.id) }) }
+}
+
+extension Handout {
+    /// Whether it is a card, like the scanned ones, rather than a page.
+    var isCard: Bool { material == .cards }
+}
+
+extension Press {
+    struct Face { var image: UIImage; var size: CardSize; var upright: Bool; var fits: Bool }
+
+    /// A handout on an index card: lying down if it is short, else standing, with the largest type that leaves room for it all.
+    static func card(_ h: Handout) -> Face? {
+        func laid(_ wide: CGFloat) -> some View {
+            var dress = Dress(h, on: .phone)
+            dress.wide = wide - 48
+            return VStack(alignment: .leading, spacing: dress.size * 1.2) { ForEach(Array(pieces(h, dress).enumerated()), id: \.offset) { $0.element } }.padding(24).frame(width: wide)
+        }
+        func tall(_ wide: CGFloat) -> CGFloat {
+            var s = CGSize.zero
+            ImageRenderer(content: laid(wide)).render { size, _ in s = size }
+            return s.height
+        }
+        func face(_ wide: CGFloat, _ high: CGFloat, upright: Bool, fits: Bool) -> Face? {
+            let r = ImageRenderer(content: laid(wide).frame(width: wide, height: high).clipped().background(.white))
+            r.scale = 1800 / max(wide, high)
+            r.isOpaque = true
+            return r.uiImage.map { Face(image: $0, size: .threeByFive, upright: upright, fits: fits) }
+        }
+        for wide: CGFloat in [390, 440, 500, 560] where tall(wide) <= wide * 0.6 { return face(wide, wide * 0.6, upright: false, fits: true) }
+        for wide: CGFloat in [390, 430, 480, 540, 610, 680] where tall(wide) <= wide / 0.6 { return face(wide, wide / 0.6, upright: true, fits: true) }
+        for wide: CGFloat in [800, 950, 1100, 1300, 1600] where tall(wide) <= wide / 0.6 { return face(wide, wide / 0.6, upright: true, fits: false) }
+        return face(1600, 1600 / 0.6, upright: true, fits: false)
+    }
+}

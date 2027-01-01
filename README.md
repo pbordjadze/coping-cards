@@ -20,6 +20,10 @@ online for its QR code.
 - `App/Diagram.swift` is the diagrams as plain geometry; `tools/diagrams/look.sh` shows them all without a Mac.
   `App/Faces.swift` is the fonts, `App/PieceView.swift` the tools for one piece of a page.
 - `tools/icon.py` draws the icon.
+- Three tabs: `App/ShelfView.swift` is the library (cards, handouts, packs and clients), `App/CreateView.swift` where
+  new things start, `App/ToolsView.swift` the exercises. `App/UseView.swift` is the one "Use this card" sheet.
+- `App/TypedCards.swift`: a handout whose type is a card keeps a drawn `SavedCard` under the same id, redrawn as its words
+  change, so widgets, wallpapers and codes treat it as any card. Packs, sets and favorites name it by its handout.
 - `App/PacksView.swift`: packs, collections to work from. The app's own templates are the first; people make their own
   from their library and send them as files. `Genre` sorts what is in them by type.
 - `App/Parcel.swift`: a `.copingset` file carries cards and handouts to someone else who has the app, finished

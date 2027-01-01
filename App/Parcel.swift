@@ -119,7 +119,7 @@ extension Library {
     private nonisolated static func picture(_ data: Data) -> Pixels? { UIImage(data: data).flatMap { Pixels($0, long: 3600) } }
 
     /// A card that arrives finished: the whole picture, shown as it is.
-    private nonisolated static func finished(_ size: CardSize, _ upright: Bool) -> Scanned {
+    nonisolated static func finished(_ size: CardSize, _ upright: Bool) -> Scanned {
         var s = Scanned(quad: Art.whole, size: size, upright: upright)
         s.evened = true
         return s

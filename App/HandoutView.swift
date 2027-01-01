@@ -3,61 +3,6 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Starting points from every pack, by type of material, each shown as the page it makes.
-struct TemplatesView: View {
-    @Environment(Library.self) private var library
-    @Environment(\.dismiss) private var dismiss
-    var pick: (Handout) -> Void
-    /// The pack to choose from; nothing means all of them.
-    @State private var from: String?
-
-    private struct Source: Identifiable { var id: String; var name: String; var pages: [Handout] }
-    private var packs: [Source] {
-        var all = [Source(id: Template.pack, name: Template.pack, pages: Template.pages)]
-        for p in library.packs {
-            let pages = library.handouts(in: p.pages)
-            if !pages.isEmpty { all.append(Source(id: p.id.uuidString, name: p.name, pages: pages)) }
-        }
-        return all
-    }
-
-    var body: some View {
-        let packs = packs, shown = packs.filter { from == nil || $0.id == from }.flatMap(\.pages)
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 32) {
-                    if packs.count > 1 {
-                        Picker("Pack", selection: $from) {
-                            Text("All packs").tag(String?.none)
-                            ForEach(packs) { Text($0.name).tag(String?.some($0.id)) }
-                        }
-                        .pickerStyle(.menu).buttonStyle(.glass)
-                    }
-                    if from == nil {
-                        VStack(alignment: .leading, spacing: 16) {
-                            GridHeading(text: "Start with a diagram")
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 14) { ForEach(Diagram.allCases) { d in Button { pick(Handout(title: "", blocks: [.diagram(d)])) } label: { DiagramTile(diagram: d) }.buttonStyle(Pressable()) } }
-                                    .padding(.horizontal, 20).padding(.bottom, 12)
-                            }
-                            .padding(.horizontal, -20).scrollClipDisabled()
-                        }
-                    }
-                    ByMaterial(handouts: shown) { h in Button { pick(h.copied()) } label: { HandoutTile(handout: h) }.buttonStyle(Pressable()) }
-                }
-                .padding(20)
-            }
-            .background(Theme.paper)
-            .navigationTitle("New handout")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) { Button("Blank page") { pick(Handout(blocks: [.blank(.words)])) } }
-            }
-        }
-    }
-}
-
 /// A handout, typed straight onto the page it will be.
 struct HandoutView: View {
     @Environment(Library.self) private var library
@@ -67,7 +12,7 @@ struct HandoutView: View {
     @State private var dress: Dress?
     @State private var dressing = false
     @State private var pickingCard = false
-    @State private var sending = false
+    @State private var using = false
     @State private var choosing = false
     @State private var chosen: PhotosPickerItem?
     @State private var browsing = false
@@ -117,13 +62,13 @@ struct HandoutView: View {
                 #if DEBUG
                 let show = UserDefaults.standard.string(forKey: "show")
                 dressing = show == "dress"
+                using = show == "usepage"
                 if show == "piece" { touched = page?.blocks.first { $0.kind == .diagram }?.id; styling = touched != nil }
                 #endif
             }
             .onChange(of: Look(page, library.trims), initial: true) { dress = page.map { Dress($0, on: .phone) } }
             // kept a moment after the typing stops, and before anything is sent
             .task(id: page) { try? await Task.sleep(for: .milliseconds(400)); if !Task.isCancelled { remember(); save() } }
-            .onChange(of: sending) { save() }
             .onDisappear { save() }
     }
 
@@ -133,7 +78,7 @@ struct HandoutView: View {
             .sheet(isPresented: $styling) {
                 if let block = piece, let dress { PieceView(block: block, dress: dress, duplicate: { duplicate(block.wrappedValue) }, remove: { remove(block.wrappedValue) }) }
             }
-            .sheet(isPresented: $sending) { if let page { SendView(pages: [.handout(page.id)], name: page.name) } }
+            .sheet(isPresented: $using, onDismiss: { page?.material = library.handout(id)?.material }) { UseView(page: .handout(id)) }
             .sheet(isPresented: $pickingCard) {
                 PickView(title: "Add a card", taken: [], cardsOnly: true) { picked in
                     if case .card(let card) = picked { insert(Block(kind: .card, card: card)) }
@@ -146,12 +91,13 @@ struct HandoutView: View {
         Group {
             if let binding = Binding($page), let dress { sheetOfPaper(binding, dress) } else { Color.white }
         }
+        // under the keyboard's round corners too
+        .background { Color.white.ignoresSafeArea() }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("Undo", systemImage: "arrow.uturn.backward") { remember(); step(&past, &undone) }.disabled(past.isEmpty)
                 Button("Page style", systemImage: "paintbrush") { dressing = true }
-                Button("Share", systemImage: "square.and.arrow.up") { sending = true }
                 Menu("More", systemImage: "ellipsis") {
                     Button("Redo", systemImage: "arrow.uturn.forward") { remember(); step(&undone, &past) }.disabled(undone.isEmpty)
                     FavoriteButton(page: .handout(id))
@@ -166,7 +112,7 @@ struct HandoutView: View {
                     }
                     Section { ForEach([Block.Kind.divider, .space], id: \.self, content: adder) }
                     Section {
-                        adder(.card).disabled(library.cards.isEmpty)
+                        adder(.card).disabled(library.scanned.isEmpty)
                         adder(.drawing)
                         Menu("Picture", systemImage: "photo") {
                             Button("From Photos", systemImage: "photo.on.rectangle") { choosing = true }
@@ -176,6 +122,8 @@ struct HandoutView: View {
                 }
                 .menuOrder(.fixed)
             }
+            ToolbarSpacer(.flexible, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) { Button(page?.isCard == true ? "Use this card" : "Use this handout") { save(); using = true } }
             ToolbarSpacer(.flexible, placement: .bottomBar)
             ToolbarItem(placement: .bottomBar) { format }
             ToolbarItemGroup(placement: .keyboard) {
@@ -202,7 +150,7 @@ struct HandoutView: View {
                     .id(block.wrappedValue.kind.isPicture ? "\(block.wrappedValue.id) \(library.pictures)" : "\(block.wrappedValue.id)")
                     .overlay { if block.wrappedValue.kind == .drawing { Color.clear.contentShape(.rect).onTapGesture { drawing = block.wrappedValue }.accessibilityLabel("Draw on it again").accessibilityAddTraits(.isButton) } }
                     .plain()
-                    .background { if touched == block.wrappedValue.id { RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.accent.opacity(0.35), lineWidth: 1).padding(.horizontal, 14).padding(.vertical, 2) } }
+                    .background { if touched == block.wrappedValue.id { RoundedRectangle(cornerRadius: 10).strokeBorder(Craft.blue.opacity(0.35), lineWidth: 1).padding(.horizontal, -9).padding(.vertical, -5) } }
                     .overlay(alignment: .bottomTrailing) { if block.wrappedValue.kind.hasRows, touched == block.wrappedValue.id { rows(block).transition(.opacity) } }
                     .contentShape(.rect)
                     .simultaneousGesture(TapGesture().onEnded { withAnimation(.snappy) { touched = block.wrappedValue.id } })
@@ -385,16 +333,17 @@ struct DressView: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var handout: Handout
     @AppStorage(Press.footKey) private var foot = ""
+    private var online: Bool { library[handout.id]?.key != nil }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section(library.cards.isEmpty ? "Tape" : "Tape, or match a card") {
+                Section(library.scanned.isEmpty ? "Tape" : "Tape, or match a card") {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 14) {
                                 choice(nil) { Image(systemName: "circle.slash").font(.title2).foregroundStyle(.secondary) }.accessibilityLabel("Plain")
                                 ForEach(Tape.Pattern.allCases, id: \.self) { t in choice(nil, t) { Tape(t, seed: 3).frame(width: 66, height: 18).rotationEffect(.degrees(-4)) }.accessibilityLabel(t.name) }
-                                ForEach(library.cards) { card in choice(card.id) { CardPicture(card: card, side: .front).padding(8) }.accessibilityLabel(card.title) }
+                                ForEach(library.scanned) { card in choice(card.id) { CardPicture(card: card, side: .front).padding(8) }.accessibilityLabel(card.title) }
                             }
                             .padding(.vertical, 4)
                         }
@@ -406,6 +355,7 @@ struct DressView: View {
                     Toggle("Center the title", isOn: $handout.centered.or(false))
                 } header: { Text("Fonts") }
                 Section("Color") { Swatches(color: $handout.color, own: handout.dress == nil ? handout.tape?.ink ?? Craft.blue : Craft.blue) }
+                Section { Toggle("This is a card", isOn: Binding { handout.isCard } set: { handout.material = $0 ? .cards : nil }).disabled(online) } footer: { Text(online ? "Its printed QR code opens it as a card. Take it offline first to change this." : "A card can be a widget and a wallpaper, and has copies to print at the size of an index card.") }
                 Section { TextField("Your name or practice", text: $foot) } footer: { Text("Printed small at the foot of every handout.") }
             }
             .navigationTitle("Page style")

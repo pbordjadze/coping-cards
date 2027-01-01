@@ -19,6 +19,8 @@ struct Dress {
     /// How tall a line to write on is, in letters; a printed page gives it what room it has.
     var room: CGFloat = 2.1
     var emblem: UIImage?
+    /// The width of the page's words, in points, where it isn't the usual one.
+    var wide: CGFloat?
 
     @MainActor init(_ h: Handout, on page: Medium) {
         face = h.text ?? face
@@ -64,7 +66,7 @@ struct Words: View {
     var side = Alignment.leading
     var body: some View {
         if editing {
-            TextField(hint, text: $text, prompt: Text(hint).foregroundStyle(.black.opacity(0.35)), axis: .vertical)
+            TextField(hint, text: $text, prompt: Text(hint).foregroundStyle(.black.opacity(0.35)), axis: .vertical).fixedSize(horizontal: false, vertical: true)
         } else { Text(text).frame(maxWidth: .infinity, alignment: side).fixedSize(horizontal: false, vertical: true) }
     }
 }
@@ -134,7 +136,7 @@ private struct BlockBody: View {
             case .blanks: blanks
             case .diagram:
                 VStack(alignment: .leading, spacing: dress.size) {
-                    question
+                    if editing || !block.text.isEmpty { words("Title, if it needs one").font(dress.font(1, .semibold)) }
                     DiagramView(block: $block, dress: dress, wide: wide, editing: editing).frame(maxWidth: .infinity)
                 }
             case .divider: divider
@@ -156,7 +158,7 @@ private struct BlockBody: View {
     }
 
     /// The width there is to draw in, in points.
-    private var wide: CGFloat { (medium == .paper ? Press.paper.width - 108 : editing ? min(342, UIScreen.main.bounds.width - 48) : 342) - 2 * inset }
+    private var wide: CGFloat { (dress.wide ?? (medium == .paper ? Press.paper.width - 108 : editing ? min(342, UIScreen.main.bounds.width - 48) : 342)) - 2 * inset }
 
     private func words(_ hint: String) -> some View {
         let side = block.align ?? .left
@@ -166,9 +168,9 @@ private struct BlockBody: View {
 
     /// Labels, each with a line to write on after it.
     private var blanks: some View {
-        HStack(alignment: .lastTextBaseline, spacing: dress.size) {
+        HStack(alignment: .bottom, spacing: dress.size) {
             ForEach(block.items.indices, id: \.self) { i in
-                HStack(alignment: .lastTextBaseline, spacing: dress.size * 0.5) {
+                HStack(alignment: .bottom, spacing: dress.size * 0.5) {
                     Words(text: at(i), hint: "Label", editing: editing).font(dress.font(1, .semibold)).fixedSize(horizontal: true, vertical: false)
                     rule.frame(maxWidth: .infinity).layoutPriority(-1)
                 }
@@ -198,15 +200,16 @@ private struct BlockBody: View {
         VStack(alignment: .leading, spacing: dress.size * 0.6) {
             ForEach(block.items.indices, id: \.self) { i in
                 if editing || block.kind == .checks || !block.items[i].isEmpty {
-                    HStack(alignment: .firstTextBaseline, spacing: dress.size * 0.7) {
+                    HStack(alignment: .top, spacing: dress.size * 0.7) {
+                        // each mark is centred on a line of its own: an empty field has no baseline to sit on
                         if block.kind == .checks {
-                            RoundedRectangle(cornerRadius: 3).stroke(dress.accent, lineWidth: 1.2).frame(width: dress.size, height: dress.size).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+                            line(RoundedRectangle(cornerRadius: 3).stroke(dress.accent, lineWidth: 1.2).frame(width: dress.size, height: dress.size))
                         } else if block.kind == .numbers {
                             Text("\(i + 1).").font(dress.font(1, .semibold)).foregroundStyle(dress.accent).monospacedDigit()
                         } else {
-                            Circle().fill(dress.accent).frame(width: dress.size * 0.38, height: dress.size * 0.38).alignmentGuide(.firstTextBaseline) { $0[.bottom] + dress.size * 0.14 }
+                            line(Circle().fill(dress.accent).frame(width: dress.size * 0.38, height: dress.size * 0.38))
                         }
-                        if !editing, block.items[i].isEmpty { rule } else {
+                        if !editing, block.items[i].isEmpty { Text(" ").font(dress.font()).frame(maxWidth: .infinity).overlay(alignment: .bottom) { rule } } else {
                             Words(text: at(i), hint: "Item", editing: editing).font(dress.font()).focused($item, equals: i)
                                 .onChange(of: at(i).wrappedValue) { _, new in split(i, new) }
                         }
@@ -219,6 +222,9 @@ private struct BlockBody: View {
             if now == nil, block.kind != .checks, block.items.contains(where: { !$0.isEmpty }) { block.items.removeAll { $0.isEmpty } }
         }
     }
+
+    /// A mark in the middle of one line of the words beside it.
+    private func line(_ mark: some View) -> some View { Text(" ").font(dress.font()).frame(width: dress.size).overlay { mark }.accessibilityHidden(true) }
 
     /// Return makes the next item, and a pasted list becomes one.
     private func split(_ i: Int, _ new: String) {
@@ -343,6 +349,9 @@ private struct Columns: Layout {
         }
         return out
     }
+
+    /// A handout's parts, top to bottom, as a phone or a card shows them.
+    static func pieces(_ h: Handout, _ dress: Dress) -> [AnyView] { parts(h, dress, .phone).map(\.view) }
 
     /// Draws a handout's pages into a PDF.
     static func print(_ h: Handout, into c: CGContext) {
@@ -469,6 +478,8 @@ private struct Columns: Layout {
                 guard let card = library[id] else { return [] }
                 return card.back == nil ? [Shelf.clean(id, .front)] : [Shelf.clean(id, .front), Shelf.clean(id, .back)]
             case .handout(let id):
+                // a typed card goes as the card it is
+                if library[id] != nil { return [Shelf.clean(id, .front)] }
                 guard let h = library.handout(id), let png = picture(h)?.pngData() else { return [] }
                 let at = file("\(i + 1) \(h.name)", "png")
                 return (try? png.write(to: at, options: .atomic)) == nil ? [] : [at]

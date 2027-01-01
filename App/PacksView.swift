@@ -1,60 +1,5 @@
 import SwiftUI
 
-/// Collections to work from: the app's own templates first, then the ones made or received here.
-struct PacksView: View {
-    @Environment(Library.self) private var library
-    @State private var path: [Place] = []
-    @State private var naming = false
-    @State private var name = ""
-
-    enum Place: Hashable { case templates, pack(UUID), page(Client.Page) }
-
-    var body: some View {
-        NavigationStack(path: $path) {
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18, alignment: .top)], spacing: 26) {
-                    NavigationLink(value: Place.templates) {
-                        Tile(title: Template.pack, note: "\(Template.pages.count) to start from") { Fan(sheets: Template.pages.map(Fan.Sheet.handout), scale: 1.9) }
-                    }
-                    .buttonStyle(Pressable())
-                    ForEach(library.packs) { pack in
-                        NavigationLink(value: Place.pack(pack.id)) {
-                            Tile(title: pack.name, note: pack.by) { Fan(sheets: library.sheets(pack.pages), scale: 1.9) }
-                        }
-                        .buttonStyle(Pressable())
-                    }
-                }
-                .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 40)
-            }
-            .background(Theme.paper)
-            .navigationTitle("Packs")
-            .navigationDestination(for: Place.self) { place in
-                switch place {
-                case .templates: TemplatePackView { h in library.keep(h); path.append(.page(.handout(h.id))) }
-                case .pack(let id): PackView(id: id) { path.append(.page($0)) }
-                case .page(.card(let id)): CardView(id: id)
-                case .page(.handout(let id)): HandoutView(id: id)
-                }
-            }
-            .toolbar { ToolbarItem(placement: .primaryAction) { Button("New pack", systemImage: "plus") { naming = true } } }
-        }
-        .alert("New pack", isPresented: $naming) {
-            TextField("Name", text: $name)
-            Button("Add") {
-                let pack = Pack(name: name.trimmingCharacters(in: .whitespaces))
-                name = ""
-                guard !pack.name.isEmpty else { return }
-                library.keep(pack)
-                path = [.pack(pack.id)]
-            }
-            Button("Cancel", role: .cancel) { name = "" }
-        }
-        #if DEBUG
-        .onChange(of: library.filled, initial: true) { if library.filled, UserDefaults.standard.string(forKey: "show") == "pack", let p = library.packs.first { path = [.pack(p.id)] } }
-        #endif
-    }
-}
-
 /// Handouts under the type of material each one is.
 struct ByMaterial<Item: View>: View {
     var handouts: [Handout]
@@ -80,7 +25,7 @@ struct ByMaterial<Item: View>: View {
 }
 
 /// The app's own templates. A tap makes one yours.
-private struct TemplatePackView: View {
+struct TemplatePackView: View {
     var use: (Handout) -> Void
     var body: some View {
         ScrollView {
@@ -89,6 +34,7 @@ private struct TemplatePackView: View {
                     Button { use(h.copied()) } label: { HandoutTile(handout: h).favored(.handout(h.id)) }.buttonStyle(Pressable()).contextMenu { FavoriteButton(page: .handout(h.id)) }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
         }
         .background(Theme.paper)
@@ -98,7 +44,7 @@ private struct TemplatePackView: View {
 }
 
 /// A pack made or received here.
-private struct PackView: View {
+struct PackView: View {
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
     let id: UUID
@@ -115,7 +61,7 @@ private struct PackView: View {
 
     private func page(_ pack: Pack) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 32) { shelves(pack) }.padding(20)
+            VStack(alignment: .leading, spacing: 32) { shelves(pack) }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
         }
         .overlay {
             if pack.pages.isEmpty {
@@ -160,7 +106,7 @@ private struct PackView: View {
     }
 
     private func shelves(_ pack: Pack) -> some View {
-        ByMaterial(handouts: library.handouts(in: pack.pages), cards: library.cards(in: pack.pages), card: { c in AnyView(tile(pack, .card(c.id)) { CardTile(card: c) }) }) { h in
+        ByMaterial(handouts: library.handouts(in: pack.pages), cards: library.cards(in: pack.pages), card: { c in AnyView(tile(pack, library.page(c.id)) { CardTile(card: c) }) }) { h in
             tile(pack, .handout(h.id)) { HandoutTile(handout: h) }
         }
     }
@@ -182,25 +128,21 @@ private struct PackView: View {
 extension Library {
     func handouts(in pages: [Client.Page]) -> [Handout] {
         pages.compactMap { p -> Handout? in
-            guard case .handout(let id) = p else { return nil }
+            guard case .handout(let id) = p, self[id] == nil else { return nil }
             return handout(id)
         }
     }
 
     func cards(in pages: [Client.Page]) -> [SavedCard] {
         pages.compactMap { p -> SavedCard? in
-            guard case .card(let id) = p else { return nil }
-            return self[id]
+            self[p.id]
         }
     }
 
     /// The things named, for a fan of them.
     func sheets(_ pages: [Client.Page]) -> [Fan.Sheet] {
         pages.compactMap { p -> Fan.Sheet? in
-            switch p {
-            case .card(let id): self[id].map(Fan.Sheet.card)
-            case .handout(let id): handout(id).map(Fan.Sheet.handout)
-            }
+            self[p.id].map(Fan.Sheet.card) ?? handout(p.id).map(Fan.Sheet.handout)
         }
     }
 }

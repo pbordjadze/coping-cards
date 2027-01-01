@@ -74,21 +74,26 @@ final class Library {
     /// Goes up when a card's trim has been drawn again, for the handouts that wear it.
     private(set) var trims = 0
     var problem: String?
-    /// The card a widget was tapped for.
-    var asked: UUID?
+    /// The tab in front.
+    var place = HomeView.Place.first
+    /// Where the library should open next: what was just made, or what a widget was tapped for.
+    var asked: Spot?
+    func show(_ spot: Spot) { place = .library; asked = spot }
+    /// Typed cards being drawn; see TypedCards.
+    @ObservationIgnored var pressing: [UUID: Task<Void, Never>] = [:]
     /// The latest drawing asked for each card, so an older one can't land on top of it.
     private var drawing: [UUID: Task<Void, Never>] = [:]
 
     subscript(id: UUID) -> SavedCard? { cards.first { $0.id == id } }
 
     /// Keeps a change to a card; its widgets follow when what they show changed.
-    @discardableResult func keep(_ card: SavedCard) -> Bool {
+    @discardableResult func keep(_ card: SavedCard, redraw: Bool = false) -> Bool {
         var card = card
         let old = self[card.id]
         card.changed = .now
         do { try Shelf.write(card) } catch { problem = "This card couldn't be saved. \(error.localizedDescription)"; return false }
         if let i = cards.firstIndex(where: { $0.id == card.id }) { cards[i] = card } else { cards.insert(card, at: 0) }
-        if old?.front != card.front || old?.style != card.style || old?.leaving != card.leaving { dress(card) } else if old?.name != card.name { WidgetCenter.shared.reloadAllTimelines() }
+        if redraw || old?.front != card.front || old?.style != card.style || old?.leaving != card.leaving { dress(card) } else if old?.name != card.name { WidgetCenter.shared.reloadAllTimelines() }
         return true
     }
 
@@ -104,8 +109,8 @@ final class Library {
                 return true
             } catch { return false }
         }
-        guard done, keep(card) else { return false }
-        Task { await readWords(id) }
+        guard done, keep(card, redraw: true) else { return false }
+        if card.typed != true { Task { await readWords(id) } }
         return true
     }
 
@@ -121,11 +126,21 @@ final class Library {
         }
     }
 
+    /// Deletes a card, and the handout it was typed as.
     func delete(_ card: SavedCard) async {
+        guard await forget(card) else { return }
+        if card.typed == true, let h = handout(card.id) { drop(h) }
+    }
+
+    /// Lets go of a card and its web page. False when it is still online, and so was kept.
+    @discardableResult private func forget(_ card: SavedCard) async -> Bool {
+        // a drawing under way would bring it back
+        pressing[card.id]?.cancel()
+        await pressing[card.id]?.value
         if let key = card.key {
             do { try await Online.remove(key: key) } catch let e as Online.Failure where e.status == 404 {} catch {
                 problem = "It's still online, so it wasn't deleted. \(error.localizedDescription)"
-                return
+                return false
             }
         }
         await drawing[card.id]?.value
@@ -141,6 +156,7 @@ final class Library {
         favorites.removeAll { $0 == .card(card.id) }
         write()
         WidgetCenter.shared.reloadAllTimelines()
+        return true
     }
 
     // MARK: Handouts, clients and packs
@@ -154,8 +170,11 @@ final class Library {
     func keep(_ handout: Handout) {
         var handout = handout
         handout.changed = .now
+        // a printed code opens it, so it stays a card until it is taken offline
+        if self[handout.id]?.key != nil { handout.material = .cards }
         if let i = handouts.firstIndex(where: { $0.id == handout.id }) { handouts[i] = handout } else { handouts.insert(handout, at: 0) }
         write()
+        if handout.isCard { press(handout.id, after: self[handout.id] == nil ? .zero : .milliseconds(900)) } else if let card = self[handout.id] { Task { await forget(card) } }
     }
 
     func keep(_ client: Client) {
@@ -164,7 +183,9 @@ final class Library {
         write()
     }
 
-    func delete(_ handout: Handout) {
+    func delete(_ handout: Handout) { if let card = self[handout.id] { Task { await delete(card) } } else { drop(handout) } }
+
+    private func drop(_ handout: Handout) {
         handouts.removeAll { $0.id == handout.id }
         for i in clients.indices { clients[i].pages.removeAll { $0 == .handout(handout.id) } }
         for i in packs.indices { packs[i].pages.removeAll { $0 == .handout(handout.id) } }
@@ -197,7 +218,7 @@ final class Library {
 
     /// The packs that hold cards, and the favorites, for the widget that turns through them.
     func tellWidgets() {
-        func cards(_ pages: [Client.Page]) -> [UUID] { pages.compactMap { if case .card(let id) = $0 { id } else { nil } } }
+        func cards(_ pages: [Client.Page]) -> [UUID] { pages.map(\.id).filter { self[$0] != nil } }
         let sets = ([CardSet(id: CardSet.favorites, name: "Favorites", cards: cards(favorites))] + packs.map { CardSet(id: $0.id, name: $0.name, cards: cards($0.pages)) }).filter { !$0.cards.isEmpty }
         guard sets != CardSet.all() else { return }
         CardSet.write(sets)
@@ -233,7 +254,9 @@ final class Library {
             favor(.card(card.id))
             favor(.handout(Template.pages[4].id))
             keep(Pack(name: "Calm down kit", pages: [.card(card.id)] + handouts.suffix(2).map { .handout($0.id) }))
+            keep(Pack(name: "Mine"))
             await drawing[card.id]?.value
+            await pressTheRest()
         }
         filled = true
     }

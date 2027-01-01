@@ -13,32 +13,29 @@ struct CopingCardsApp: App {
     }
 }
 
-/// The app's places: what you've made, packs to work from, who it's for, and tools for the moment.
+/// The app's places: what you have, making something new, and exercises for the moment.
 struct HomeView: View {
     @Environment(Library.self) private var library
-    @State private var place = Place.first
-
     @State private var parcel: Parcel?
 
-    private enum Place: Hashable {
-        case library, packs, clients, tools
+    enum Place: Hashable {
+        case library, create, exercises
         static var first: Place {
             let show = UserDefaults.standard.string(forKey: "show") ?? ""
-            return show.hasPrefix("client") ? .clients : show.hasPrefix("pack") ? .packs : show == "tools" || Exercise(rawValue: show) != nil ? .tools : .library
+            return ["create", "scan"].contains(show) ? .create : show == "exercises" || Exercise(rawValue: show) != nil ? .exercises : .library
         }
     }
 
     var body: some View {
         @Bindable var library = library
-        TabView(selection: $place) {
+        TabView(selection: $library.place) {
             Tab("Library", systemImage: "square.grid.2x2", value: Place.library) { ShelfView() }
-            Tab("Packs", systemImage: "shippingbox", value: Place.packs) { PacksView() }
-            Tab("Clients", systemImage: "person.2", value: Place.clients) { ClientsView() }
-            Tab("Tools", systemImage: "wind", value: Place.tools) { ToolsView() }
+            Tab("Create", systemImage: "plus.square.on.square", value: Place.create) { CreateView() }
+            Tab("Exercises", systemImage: "wind", value: Place.exercises) { ToolsView() }
         }
         .onOpenURL { url in
-            place = .library
-            guard url.isFileURL else { library.asked = UUID(uuidString: url.lastPathComponent); return }
+            library.place = .library
+            guard url.isFileURL else { if let id = UUID(uuidString: url.lastPathComponent), library[id] != nil { library.show(.page(library.page(id))) }; return }
             if let p = Parcel.read(url) { parcel = p } else { library.problem = "That file couldn't be opened." }
         }
         .sheet(item: $parcel) { ParcelView(parcel: $0) }
@@ -48,6 +45,7 @@ struct HomeView: View {
             await library.fillForPictures()
             #endif
             library.tellWidgets()
+            await library.pressTheRest()
             await library.readTheRest()
         }
     }
