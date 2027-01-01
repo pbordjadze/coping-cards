@@ -42,6 +42,7 @@ struct ShelfView: View {
         return byName ? all.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } : all.sorted { $0.made > $1.made }
     }
     private var packs: [Pack] { library.packs.filter { match($0.name) || match($0.by) } }
+    private var starters: [Starter] { library.starters.filter { match($0.name) || match($0.note) } }
     private var clients: [Client] { library.clients.filter { match($0.name) } }
     private var bare: Bool { library.cards.isEmpty && library.handouts.isEmpty }
 
@@ -51,6 +52,7 @@ struct ShelfView: View {
                 .background(Theme.paper)
                 .navigationTitle("Library")
                 .navigationDestination(for: Spot.self) { place($0) }
+                .opensTools(zoom)
                 .toolbar { if part != .all || !bare { ToolbarItem(placement: .primaryAction) { tool } } }
                 .confirmationDialog(farewell, isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { spot in
                     Button("Delete", role: .destructive) { delete(spot) }
@@ -78,6 +80,8 @@ struct ShelfView: View {
         case .page(let p): ItemView(id: p.id) { path[path.count - 1] = $0 }.navigationTransition(.zoom(sourceID: spot, in: zoom))
         case .set(let id): SetView(id: id).navigationTransition(.zoom(sourceID: spot, in: zoom))
         case .edit(let id): HandoutView(id: id)
+        case .starter(let id): StarterView(id: id, zoom: zoom).navigationTransition(.zoom(sourceID: spot, in: zoom))
+        case .sample(let id): SampleView(id: id) { path[path.count - 1] = $0 }.navigationTransition(.zoom(sourceID: spot, in: zoom))
         }
     }
 
@@ -104,7 +108,7 @@ struct ShelfView: View {
                     nothing
                     switch part {
                     case .all: if !bare { everything }
-                    case .packs: packGrid
+                    case .packs: packShelves
                     case .clients: grid { ForEach(clients) { clientTile($0) } }
                     }
                 } else { found }
@@ -112,7 +116,7 @@ struct ShelfView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 40)
         }
-        .overlay { if !search.isEmpty, made.isEmpty, packs.isEmpty, clients.isEmpty { ContentUnavailableView.search(text: search) } }
+        .overlay { if !search.isEmpty, made.isEmpty, packs.isEmpty, starters.isEmpty, clients.isEmpty { ContentUnavailableView.search(text: search) } }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
         .animation(.snappy, value: library.cards.map(\.id))
         .animation(.snappy, value: library.handouts.map(\.id))
@@ -125,7 +129,7 @@ struct ShelfView: View {
         switch part {
         case .all where bare:
             lone("Start with something you made", "Photograph a card you drew, or type one. Everything you make is kept here.", "Make the first one") { library.place = .create }
-        case .packs where library.packs.isEmpty:
+        case .packs where library.packs.isEmpty && library.starters.isEmpty && !library.someHidden:
             lone("No packs yet", "Keep what goes together in a pack, to send at once or turn through in a widget.", "New pack") { naming = .pack }
         case .clients where library.clients.isEmpty:
             lone("No clients yet", "Put together a set for each one. Use a nickname; it stays on this iPhone and is never on what you send.", "New client") { naming = .client }
@@ -139,25 +143,43 @@ struct ShelfView: View {
 
     /// The favorites first, then everything else; nothing is shown twice.
     @ViewBuilder private var everything: some View {
+        let samples = kind == .both ? library.favorites.compactMap { Template.find($0.id) } : []
         let all = made, close = all.filter { library.favorites.contains(library.page($0.id)) }, rest = all.filter { !library.favorites.contains(library.page($0.id)) }
-        if !close.isEmpty {
-            VStack(alignment: .leading, spacing: 16) { GridHeading(text: "Favorites"); grid { ForEach(close) { tile($0) } } }
+        if !close.isEmpty || !samples.isEmpty {
+            VStack(alignment: .leading, spacing: 16) { GridHeading(text: "Favorites"); grid { ForEach(close) { tile($0) }; ForEach(samples) { sampleTile($0) } } }
         }
         if !rest.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
-                if !close.isEmpty { GridHeading(text: "Everything else") }
+                if !close.isEmpty || !samples.isEmpty { GridHeading(text: "Everything else") }
                 grid { ForEach(rest) { tile($0) } }
             }
         }
         if all.isEmpty { Text("No \(kind.rawValue.lowercased()) yet.").foregroundStyle(Theme.quiet) }
     }
 
-    private var packGrid: some View { grid { ForEach(packs) { packTile($0) } } }
+    private var packGrid: some View { grid { ForEach(packs) { packTile($0) }; ForEach(starters) { starterTile($0) } } }
+
+    /// Someone's own packs, then the ones that come with the app.
+    @ViewBuilder private var packShelves: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            GridHeading(text: "Yours")
+            if packs.isEmpty { Text("Keep what goes together in a pack, to send at once or turn through in a widget.").foregroundStyle(Theme.quiet) } else { grid { ForEach(packs) { packTile($0) } } }
+        }
+        VStack(alignment: .leading, spacing: 16) {
+            if !starters.isEmpty { GridHeading(text: "Ready-made"); grid { ForEach(starters) { starterTile($0) } } }
+            if library.someHidden { Button("Bring back deleted ready-made packs") { withAnimation(.snappy) { library.restoreStarters() } }.font(.subheadline.weight(.semibold)) }
+        }
+    }
+
+    private func starterTile(_ s: Starter) -> some View {
+        link(.starter(s.id)) { Tile(title: s.name, note: s.note) { Fan(sheets: s.pages.prefix(3).map(Fan.Sheet.handout), scale: 1.9) } }
+            .contextMenu { Button("Delete…", systemImage: "trash", role: .destructive) { deleting = .starter(s.id) } }
+    }
 
     @ViewBuilder private var found: some View {
         let all = made
         if !all.isEmpty { grid { ForEach(all) { tile($0) } } }
-        if !packs.isEmpty { VStack(alignment: .leading, spacing: 16) { GridHeading(text: "Packs"); packGrid } }
+        if !packs.isEmpty || !starters.isEmpty { VStack(alignment: .leading, spacing: 16) { GridHeading(text: "Packs"); packGrid } }
         if !clients.isEmpty { VStack(alignment: .leading, spacing: 16) { GridHeading(text: "Clients"); grid { ForEach(clients) { clientTile($0) } } } }
     }
 
@@ -181,6 +203,11 @@ struct ShelfView: View {
         }
     }
 
+    /// A favorite that is still a template.
+    private func sampleTile(_ h: Handout) -> some View {
+        link(.sample(h.id)) { HandoutTile(handout: h, note: "Template").favored(.handout(h.id)) }.contextMenu { FavoriteButton(page: .handout(h.id)) }
+    }
+
     private func packTile(_ p: Pack) -> some View { setTile(p.id, p.name, p.pages, p.by) }
     private func clientTile(_ c: Client) -> some View { setTile(c.id, c.name, c.pages) }
 
@@ -195,6 +222,7 @@ struct ShelfView: View {
         switch deleting {
         case .page(let p): library[p.id]?.key != nil ? "Delete this card, here and online? Printed codes will stop working." : "Delete “\(library[p.id]?.title ?? library.handout(p.id)?.name ?? "")”? This can't be undone."
         case .set(let id): library.client(id).map { Naming.client.farewell($0.name) } ?? Naming.pack.farewell(library.pack(id)?.name ?? "")
+        case .starter(let id): "Delete “\(Starter.all.first { $0.id == id }?.name ?? "")”? You can bring it back from the foot of Packs."
         default: ""
         }
     }
@@ -203,7 +231,8 @@ struct ShelfView: View {
         switch spot {
         case .page(let p): Task { await library.delete(p.id) }
         case .set(let id): if let p = library.pack(id) { library.delete(p) } else if let c = library.client(id) { library.delete(c) }
-        case .edit: break
+        case .starter(let id): if let s = Starter.all.first(where: { $0.id == id }) { withAnimation(.snappy) { library.hide(s) } }
+        case .edit, .sample: break
         }
     }
 
@@ -215,6 +244,12 @@ struct ShelfView: View {
         case "handout", "dress": if let h = library.sheets.first { library.show(.edit(h.id)) }
         case "read", "usepage": if let h = library.sheets.first { path = [.page(.handout(h.id))] }
         case "card", "use", "widget", "wallpaper", "print", "code", "send", "add": if let c = library.scanned.first { path = [.page(.card(c.id))] }
+        case "looked", "lookcard":
+            let edits = UserDefaults.standard.string(forKey: "show") == "looked", h = edits ? Template.pages(in: .glow)[4].copied() : Template.pages(in: .cut)[0].copied()
+            library.keep(h)
+            Task { await library.settle([.handout(h.id)]); library.show(edits ? .edit(h.id) : .page(.handout(h.id))) }
+        case "starter": path = [.starter(Starter.all[0].id)]
+        case "sample": path = [.starter(Starter.all[0].id), .sample(Starter.all[0].pages[2].id)]
         case "typed", "typedwidget": if let c = library.cards.first(where: { $0.typed == true }) { path = [.page(.handout(c.id))] }
         case "pack": if let p = library.packs.first { path = [.set(p.id)] }
         case "emptypack": if let p = library.packs.last { path = [.set(p.id)] }
@@ -225,8 +260,9 @@ struct ShelfView: View {
     #endif
 }
 
-/// Somewhere in the library: a card or handout, its editor, or a pack or client's set.
-enum Spot: Hashable { case page(Client.Page), edit(UUID), set(UUID) }
+/// Somewhere in the library: a card or handout, its editor, a pack or client's set, or a pack
+/// that comes with the app and a page in it.
+enum Spot: Hashable { case page(Client.Page), edit(UUID), set(UUID), starter(UUID), sample(UUID) }
 
 struct CardTile: View {
     var card: SavedCard
@@ -244,7 +280,7 @@ struct HandoutTile: View {
 
     var body: some View {
         Tile(title: handout.name, note: note) {
-            Color.white.overlay(alignment: .top) { if let image { Image(uiImage: image).resizable().scaledToFill() } }
+            (handout.style?.ground.color ?? .white).overlay(alignment: .top) { if let image { Image(uiImage: image).resizable().scaledToFill() } }
         }
         .task(id: Look(handout: handout, trims: library.trims, pictures: library.pictures)) { image = Press.picture(handout, scale: 1.5) }
     }
@@ -256,7 +292,7 @@ struct HandoutPicture: View {
     var handout: Handout
     @State private var image: UIImage?
     var body: some View {
-        Color.white
+        (handout.style?.ground.color ?? .white)
             .overlay(alignment: .top) { if let image { Image(uiImage: image).resizable().scaledToFill() } }
             .aspectRatio(0.77, contentMode: .fit)
             .clipShape(.rect(cornerRadius: 3))

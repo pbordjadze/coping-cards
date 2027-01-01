@@ -64,3 +64,63 @@ struct Fan: View {
         return min(60, 66 / c.front.size.ratio) * scale
     }
 }
+
+/// A pack that comes with the app: its tools, then its pages, to read or to make one's own.
+struct StarterView: View {
+    let id: UUID
+    var zoom: Namespace.ID
+
+    var body: some View {
+        if let s = Starter.all.first(where: { $0.id == id }) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 28) {
+                    Text(s.note).foregroundStyle(Theme.quiet)
+                    if !s.tools.isEmpty { part("Tools") { ForEach(s.tools) { ToolTile(tool: $0, zoom: zoom) } } }
+                    part("Cards and handouts") {
+                        ForEach(s.pages) { h in
+                            NavigationLink(value: Spot.sample(h.id)) { HandoutTile(handout: h, note: h.isCard ? "Card" : "Handout").favored(.handout(h.id)) }
+                                .buttonStyle(Pressable())
+                                .matchedTransitionSource(id: Spot.sample(h.id), in: zoom)
+                                .contextMenu { FavoriteButton(page: .handout(h.id)) }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 40)
+            }
+            .background(Theme.paper)
+            .navigationTitle(s.name)
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar(.hidden, for: .tabBar)
+        }
+    }
+
+    private func part(_ title: String, @ViewBuilder _ tiles: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            GridHeading(text: title)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18, alignment: .top)], spacing: 26) { tiles() }
+        }
+    }
+}
+
+/// A page of a ready-made pack, to read. Making it one's own puts a copy in the library, in this one's place.
+struct SampleView: View {
+    @Environment(Library.self) private var library
+    let id: UUID
+    var open: (Spot) -> Void
+
+    var body: some View {
+        if let h = Template.find(id) {
+            HandoutSheet(handout: h)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.paper)
+                .safeAreaInset(edge: .bottom) {
+                    Button { let mine = h.copied(); library.keep(mine); open(.page(.handout(mine.id))) } label: { MainLabel("Add to my library") }.mainButton().padding(.bottom, 8)
+                }
+                .navigationTitle(h.name)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar(.hidden, for: .tabBar)
+                .toolbar { ToolbarItem(placement: .primaryAction) { Menu("More", systemImage: "ellipsis") { FavoriteButton(page: .handout(id)) } } }
+        }
+    }
+}

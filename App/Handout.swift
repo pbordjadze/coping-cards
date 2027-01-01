@@ -19,6 +19,8 @@ struct Handout: Codable, Identifiable, Equatable {
     var large = false
     /// The card it borrows its trim, picture and colour from.
     var dress: UUID?
+    /// The look it wears, by name; see `PageLook`.
+    var look: String?
     /// The tape along its top, when it doesn't match a card. Nothing leaves it plain.
     var tape: Tape.Pattern? = .waves
     /// Where it is found, when someone has said; see `sort`.

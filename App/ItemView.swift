@@ -119,7 +119,7 @@ struct ItemView: View {
 }
 
 /// A handout to read: the whole page, as it is sent.
-private struct HandoutSheet: View {
+struct HandoutSheet: View {
     @Environment(Library.self) private var library
     var handout: Handout
     @State private var image: UIImage?

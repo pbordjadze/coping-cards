@@ -117,40 +117,37 @@ struct CreateView: View {
     }
 }
 
-/// Starting points from every pack, by type of material, each shown as the page it makes.
+/// Starting points: the app's own, in any look, or a pack of someone's.
 struct TemplateShelves: View {
     @Environment(Library.self) private var library
     var pick: (Handout) -> Void
-    /// The pack to choose from; nothing means all of them.
-    @State private var from: String?
+    @State private var look: PageLook?
+    /// One of their packs, when that is what's chosen.
+    @State private var pack: UUID?
 
-    private struct Source: Identifiable { var id: String; var name: String; var pages: [Handout] }
-    private var packs: [Source] {
-        var all = [Source(id: Template.pack, name: Template.pack, pages: Template.pages)]
-        for p in library.packs {
-            let pages = p.pages.compactMap { page in library.handout(page.id) }
-            if !pages.isEmpty { all.append(Source(id: p.id.uuidString, name: p.name, pages: pages)) }
-        }
-        return all
-    }
+    private func pages(_ p: Pack) -> [Handout] { p.pages.compactMap { library.handout($0.id) } }
 
     var body: some View {
-        let packs = packs, shown = packs.filter { from == nil || $0.id == from }.flatMap(\.pages)
-        VStack(alignment: .leading, spacing: 32) {
-            HStack {
-                Text("Templates").font(.display(.title)).accessibilityAddTraits(.isHeader)
-                Spacer()
-                if packs.count > 1 {
-                    Picker("Pack", selection: $from) {
-                        Text("All packs").tag(String?.none)
-                        ForEach(packs) { Text($0.name).tag(String?.some($0.id)) }
+        let own = pack.flatMap { library.pack($0) }, shown = own.map(pages) ?? Template.pages(in: look)
+        VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 12) {
+                GridHeading(text: "Templates")
+                LookRow(look: Binding { look } set: { look = $0; pack = nil }, elsewhere: own != nil) {
+                    ForEach(library.packs.filter { !pages($0).isEmpty }) { p in
+                        LookTile(name: p.name, on: pack == p.id, tap: { pack = p.id }) { Theme.surface.overlay { Fan(sheets: library.sheets(p.pages), scale: 0.95) } }
                     }
-                    .pickerStyle(.menu).buttonStyle(.glass)
                 }
+                .contentMargins(.horizontal, 20, for: .scrollContent)
+                .padding(.horizontal, -20)
             }
-            ByMaterial(handouts: shown) { h in Button { pick(h.copied()) } label: { HandoutTile(handout: h) }.buttonStyle(Pressable()) }
+            ByMaterial(handouts: shown) { h in Button { pick(h.copied()) } label: { HandoutTile(handout: h).favored(.handout(h.id)) }.buttonStyle(Pressable()).contextMenu { FavoriteButton(page: .handout(h.id)) } }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(.snappy, value: look)
+        .animation(.snappy, value: pack)
+        #if DEBUG
+        .onAppear { if UserDefaults.standard.string(forKey: "show") == "looks" { look = .poster } }
+        #endif
     }
 }
 

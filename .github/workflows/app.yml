@@ -30,13 +30,30 @@ jobs:
         run: |
           [[ "$SEEN" =~ ^[0-9]+$ ]] && (( $(date +%s) - SEEN < 900 )) && MAC=pauls-mbp || { [[ "$SAID" == *'[mac]'* ]] && MAC=xcode-27 || MAC=; }
           echo "mac=$MAC" | tee -a "$GITHUB_OUTPUT"
-  simulator:
+  toys:
+    # built on Linux, where minutes are cheap, and kept until something in Toys/ changes
     needs: where
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.where.outputs.mac != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - id: kept
+        uses: actions/cache@v4
+        with: { path: Toys/lib, key: "toys-${{ hashFiles('Toys/**', 'ci/toys.sh') }}" }
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: ci/toys.sh
+      - uses: actions/upload-artifact@v5
+        with: { name: toys, path: Toys/lib, retention-days: 3 }
+  simulator:
+    needs: [where, toys]
     if: github.event_name == 'push' && needs.where.outputs.mac != ''
     runs-on: ${{ needs.where.outputs.mac }}
     timeout-minutes: ${{ needs.where.outputs.mac == 'xcode-27' && 20 || 80 }}
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with: { name: toys, path: Toys/lib }
       - run: brew install --quiet xcodegen && xcodegen generate
       - name: Test, and picture each screen
         env: { TEST_RUNNER_OUT: '${{ github.workspace }}/out' }
@@ -46,6 +63,7 @@ jobs:
         if: always()
         with: { name: pictures, path: out, if-no-files-found: ignore }
   testflight:
+    needs: toys
     if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
     timeout-minutes: 30
@@ -56,6 +74,8 @@ jobs:
       TEAM: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with: { name: toys, path: Toys/lib }
       - run: brew install --quiet xcodegen && xcodegen generate
       - name: Identifiers
         run: |

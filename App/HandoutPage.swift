@@ -16,6 +16,9 @@ struct Dress {
     var accent = Craft.blue
     var trim: UIImage?
     var tape: Tape.Pattern?
+    var look: PageLook?
+    /// The paper it is on.
+    var ground = Color.white
     /// How tall a line to write on is, in letters; a printed page gives it what room it has.
     var room: CGFloat = 2.1
     var emblem: UIImage?
@@ -26,6 +29,14 @@ struct Dress {
         face = h.text ?? face
         titleFace = h.titleFace ?? face
         centered = h.centered == true
+        look = h.style
+        if let look {
+            // a page is printed on white, whatever the look's own paper, to spare the ink
+            let print = page == .paper
+            accent = (print ? look.printed : look.accent).color
+            ink = print && look.dark ? .black : look.words.color
+            ground = print ? .white : look.ground.color
+        }
         defer { if let own = h.color { accent = own.color } }
         size = (page == .paper ? 13 : 17) * (h.large ? 1.35 : 1)
         guard let id = h.dress else {
@@ -65,9 +76,10 @@ struct Words: View {
     var hint: String
     var editing: Bool
     var side = Alignment.leading
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         if editing {
-            TextField(hint, text: $text, prompt: Text(hint).foregroundStyle(.black.opacity(0.35)), axis: .vertical).fixedSize(horizontal: false, vertical: true)
+            TextField(hint, text: $text, prompt: Text(hint).foregroundStyle((scheme == .dark ? Color.white : .black).opacity(0.4)), axis: .vertical).fixedSize(horizontal: false, vertical: true)
         } else { Text(text).frame(maxWidth: .infinity, alignment: side).fixedSize(horizontal: false, vertical: true) }
     }
 }
@@ -86,7 +98,7 @@ struct PageTop: View {
                 if let emblem = dress.emblem { Image(uiImage: emblem).resizable().scaledToFit().clipShape(.rect(cornerRadius: 3)).frame(width: dress.size * 7, height: dress.size * 6).rotationEffect(.degrees(2)).accessibilityHidden(true) }
             }
         }
-        .foregroundStyle(.black)
+        .foregroundStyle(dress.ink)
     }
 }
 
@@ -119,7 +131,7 @@ private struct BlockBody: View {
     @FocusState private var item: Int?
 
     // rules are a whole point: thinner ones are rounded away on some lines of a printed page
-    private let pale = Color.black.opacity(0.3)
+    private var pale: Color { dress.ink.opacity(0.3) }
 
     var body: some View {
         Group {
@@ -142,7 +154,7 @@ private struct BlockBody: View {
                 }
             case .divider: divider
             case .space: Color.clear.frame(height: dress.size * 1.5 * CGFloat(max(1, block.rows)))
-                .overlay { if editing { RoundedRectangle(cornerRadius: 6).strokeBorder(.black.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [4, 4])) } }.accessibilityLabel("Space")
+                .overlay { if editing { RoundedRectangle(cornerRadius: 6).strokeBorder(dress.ink.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [4, 4])) } }.accessibilityLabel("Space")
             case .card, .picture, .drawing:
                 if let picture = UIImage(contentsOfFile: (block.kind == .card ? block.card.map { Shelf.clean($0, .front) } : Papers.picture(block.id))?.path ?? "") {
                     // the space it is given is measured by a shape, since a printed page has no screen to measure
@@ -208,7 +220,7 @@ private struct BlockBody: View {
                         } else if block.kind == .numbers {
                             Text("\(i + 1).").font(dress.font(1, .semibold)).foregroundStyle(dress.accent).monospacedDigit()
                         } else {
-                            line(Circle().fill(dress.accent).frame(width: dress.size * 0.38, height: dress.size * 0.38))
+                            line(bullet)
                         }
                         if !editing, block.items[i].isEmpty { Text(" ").font(dress.font()).frame(maxWidth: .infinity).overlay(alignment: .bottom) { rule } } else {
                             Words(text: at(i), hint: "Item", editing: editing).font(dress.font()).focused($item, equals: i)
@@ -221,6 +233,13 @@ private struct BlockBody: View {
         .onChange(of: item) { _, now in
             // items left empty go when the list is left, but a checklist may keep blanks to fill in
             if now == nil, block.kind != .checks, block.items.contains(where: { !$0.isEmpty }) { block.items.removeAll { $0.isEmpty } }
+        }
+    }
+
+    @ViewBuilder private var bullet: some View {
+        let s = dress.size
+        if let look = dress.look { Path { p in p.addLines(look.bullet.map { CGPoint(x: $0.x * s * 0.8, y: $0.y * s * 0.8) }); p.closeSubpath() }.fill(dress.accent).frame(width: s * 0.8, height: s * 0.8) } else {
+            Circle().fill(dress.accent).frame(width: s * 0.38, height: s * 0.38)
         }
     }
 
@@ -253,7 +272,7 @@ private struct BlockBody: View {
                 Words(text: at(0), hint: "Low end", editing: editing)
                 Words(text: at(1), hint: "High end", editing: editing, side: .trailing).multilineTextAlignment(.trailing)
             }
-            .font(dress.font(0.85)).foregroundStyle(.black.opacity(0.65))
+            .font(dress.font(0.85)).foregroundStyle(dress.ink.opacity(0.65))
         }
     }
 
@@ -360,51 +379,61 @@ private struct Columns: Layout {
         let page = paper, wide = page.width - 2 * margin
         let foot = UserDefaults.standard.string(forKey: footKey) ?? ""
         let bottom = page.height - margin - 18
+        // a look's art lies across the top of the first page, lower where the page is full
+        var about: CGFloat = 0.24
+        var top: CGFloat { dress.look.map { LookArt.tall($0, page.width, about) + 22 } ?? margin }
         var y = margin, number = 0
         func open() {
             c.beginPDFPage(nil)
             number += 1
             y = margin
+            if number == 1, let look = dress.look {
+                y = top
+                draw(LookArt(look: look, wide: page.width, about: about, paper: look.dark ? nil : Tint(1, 1, 1)), at: 0, c, left: 0)
+            }
             let line = [foot, number > 1 ? "\(h.name), page \(number)" : ""].filter { !$0.isEmpty }.joined(separator: "   ")
             if !line.isEmpty { draw(Text(line).font(dress.font(0.75)).foregroundStyle(.black.opacity(0.6)).frame(width: wide, alignment: .leading), at: page.height - margin + 4, c) }
         }
-        open()
         func lay() -> (all: [(block: Block?, drawn: ImageRenderer<AnyView>)], sizes: [CGSize], tall: CGFloat) {
             let all = parts(h, dress, .paper).map { p in (block: p.block, drawn: ImageRenderer(content: AnyView(p.view.frame(width: wide)))) }
             let sizes = all.map { size($0.drawn) }
             return (all, sizes, sizes.indices.reduce(0) { $0 + sizes[$1].height + ($1 == 0 ? 0 : gap(all[$1].block)) })
         }
         func gap(_ b: Block?) -> CGFloat { b?.kind == .heading ? dress.size * 1.6 : dress.size }
-        // a short page is set larger, so it doesn't huddle at the top of the paper
         let plain = dress.size
         var laid = lay()
-        for k: CGFloat in [1.6, 1.4, 1.2] where laid.tall < (bottom - margin) * 0.62 && dress.size == plain {
+        if dress.look != nil { for a: CGFloat in [0.19, 0.13] where laid.tall * 0.88 > bottom - top { about = a } }
+        let space = bottom - top
+        // a short page is set larger, so it doesn't huddle at the top of the paper
+        for k: CGFloat in [1.6, 1.4, 1.2] where laid.tall < space * 0.62 && dress.size == plain {
             dress.size = plain * k
             let larger = lay()
-            if larger.tall <= (bottom - margin) * 0.92 { laid = larger } else { dress.size = plain }
+            if larger.tall <= space * 0.92 { laid = larger } else { dress.size = plain }
         }
         // and one that would spill a few lines onto a second page is set a little smaller
-        for k: CGFloat in [0.94, 0.88, 0.82] where laid.tall > bottom - margin && laid.tall < (bottom - margin) * 1.2 {
+        for k: CGFloat in [0.94, 0.88, 0.82] where laid.tall > space && laid.tall < space * 1.2 {
             dress.size = plain * k
             let smaller = lay()
-            if smaller.tall <= bottom - margin { laid = smaller } else { dress.size = plain }
+            if smaller.tall <= space { laid = smaller } else { dress.size = plain }
         }
         // what is left of a page to write on goes to the writing
         if h.blocks.contains(where: { $0.kind.hasRows || $0.hint != nil }) {
-            for r: CGFloat in [3.4, 3.1, 2.8, 2.5, 2.3] where laid.tall <= bottom - margin && dress.room == 2.1 {
+            for r: CGFloat in [3.4, 3.1, 2.8, 2.5, 2.3] where laid.tall <= space && dress.room == 2.1 {
                 dress.room = r
                 let roomier = lay()
-                if roomier.tall <= bottom - margin { laid = roomier } else { dress.room = 2.1 }
+                if roomier.tall <= space { laid = roomier } else { dress.room = 2.1 }
             }
         }
         let (all, sizes, _) = laid
+        open()
+        let first = y
         for i in all.indices {
             let block = all[i].block, s = sizes[i]
             let gap = i == 0 ? 0 : gap(block)
             // a heading never stands alone at the foot of a page
             let need = s.height + (block?.kind == .heading && i + 1 < all.count ? min(sizes[i + 1].height, 120) + dress.size : 0)
-            if y > margin, y + gap + need > bottom { c.endPDFPage(); open() } else { y += gap }
-            let k = min(1, (bottom - margin) / s.height)
+            if y > (number == 1 ? first : margin), y + gap + need > bottom { c.endPDFPage(); open() } else { y += gap }
+            let k = min(1, (bottom - y) / s.height)
             all[i].drawn.render { _, paint in
                 c.saveGState()
                 c.translateBy(x: margin, y: page.height - y - s.height * k)
@@ -416,10 +445,10 @@ private struct Columns: Layout {
         }
         c.endPDFPage()
 
-        func draw(_ v: some View, at top: CGFloat, _ c: CGContext) {
+        func draw(_ v: some View, at top: CGFloat, _ c: CGContext, left: CGFloat? = nil) {
             ImageRenderer(content: v).render { s, paint in
                 c.saveGState()
-                c.translateBy(x: margin, y: page.height - top - s.height)
+                c.translateBy(x: left ?? margin, y: page.height - top - s.height)
                 paint(c)
                 c.restoreGState()
             }
@@ -460,12 +489,19 @@ private struct Columns: Layout {
         return at
     }
 
+    /// A handout in one piece, its art across its top, for a phone or a card.
+    static func sheet(_ h: Handout, _ dress: Dress, _ wide: CGFloat, across: CGFloat? = nil, art: CGFloat = 0.34) -> some View {
+        VStack(spacing: 0) {
+            if let look = dress.look { LookArt(look: look, wide: across ?? wide, about: art) }
+            VStack(alignment: .leading, spacing: dress.size * 1.2) { ForEach(Array(pieces(h, dress).enumerated()), id: \.offset) { $0.element } }
+                .padding(24).padding(.top, dress.look == nil ? 0 : -6).frame(width: wide)
+        }
+    }
+
     /// One tall picture, as wide as a phone.
     static func picture(_ h: Handout, scale: CGFloat = 3) -> UIImage? {
         let dress = Dress(h, on: .phone)
-        let r = ImageRenderer(content: VStack(alignment: .leading, spacing: dress.size * 1.2) {
-            ForEach(Array(parts(h, dress, .phone).enumerated()), id: \.offset) { $0.element.view }
-        }.padding(24).frame(width: 390).background(.white))
+        let r = ImageRenderer(content: sheet(h, dress, 390).background(dress.ground))
         r.scale = scale
         r.isOpaque = true
         return r.uiImage

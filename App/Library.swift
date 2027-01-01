@@ -36,6 +36,8 @@ enum Studio {
     /// The card as the decorations need it: clean, on white, whatever look the person chose for the picture.
     static func kit(_ card: SavedCard) -> Kit? {
         guard let photo = UIImage(contentsOfFile: Shelf.photo(card.id, .front).path).flatMap({ Pixels($0, long: 3000) }) else { return nil }
+        // drawn by the app, so there is no light to even out, and its paper may be any colour
+        if card.typed == true { return Kit(card: photo, leaving: card.leaving) }
         var s = card.front
         s.look = .clean
         s.paper = .white
@@ -71,6 +73,7 @@ final class Library {
     private(set) var packs: [Pack] = Papers.read("packs")
     /// Cards, handouts and templates kept close, the latest first.
     private(set) var favorites: [Client.Page] = Papers.read("favorites")
+    private var hidden: [UUID] = Papers.read("hidden") { didSet { try? Papers.write(hidden, "hidden") } }
     /// Goes up when a card's trim has been drawn again, for the handouts that wear it.
     private(set) var trims = 0
     var problem: String?
@@ -212,6 +215,12 @@ final class Library {
         if let i = packs.firstIndex(where: { $0.id == pack.id }) { packs[i] = pack } else { packs.append(pack) }
         write()
     }
+
+    /// The packs that come with the app, without the ones deleted here.
+    var starters: [Starter] { Starter.all.filter { !hidden.contains($0.id) } }
+    var someHidden: Bool { !hidden.isEmpty }
+    func hide(_ s: Starter) { hidden.append(s.id) }
+    func restoreStarters() { hidden = [] }
 
     /// Lets go of the pack; what is in it stays in the library.
     func delete(_ pack: Pack) {
