@@ -146,7 +146,7 @@ struct PickView: View {
                 }
                 .padding(20)
             }
-            .overlay { if library.cards.isEmpty, cardsOnly || library.handouts.isEmpty { Nothing("Your library is empty", "square.grid.2x2", "Scan a card or make a handout first.") } }
+            .overlay { if library.cards.isEmpty, cardsOnly || library.handouts.isEmpty { EmptyPlace("Your library is empty", "square.grid.2x2", "Scan a card or make a handout first.") } }
             .background(Theme.paper)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)

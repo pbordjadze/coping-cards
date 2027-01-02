@@ -93,7 +93,7 @@ struct MainLabel: View {
 }
 
 /// Where there is nothing to show, and why. The system's own, in the app's letters.
-struct Nothing: View {
+struct EmptyPlace: View {
     var title: String, icon: String, words: String
     init(_ title: String, _ icon: String, _ words: String = "") { self.title = title; self.icon = icon; self.words = words }
     var body: some View {
