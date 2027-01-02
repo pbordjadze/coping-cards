@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the two toys (Toys/) as libraries for the iPhone and its simulator, into Toys/lib/. Needs only Rust, so it
+# Builds the toys (Toys/) as libraries for the iPhone and its simulator, into Toys/lib/. Needs only Rust, so it
 # runs on Linux too, where CI's minutes are cheap. `ci/toys.sh device` or `ci/toys.sh simulator` builds just one.
 set -e
 cd "$(dirname "$0")/../Toys"

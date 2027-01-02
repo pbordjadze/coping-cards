@@ -23,6 +23,7 @@ fn open(name: &str, ctx: &mut Ctx) -> anyhow::Result<Box<dyn Calls>> {
     Ok(match name {
         "minarets" => Box::new(minarets::Minarets::new(ctx)?),
         "bay" => Box::new(biobay::MosquitoBay::new(ctx)?),
+        "jellyfish" => Box::new(Hushed(jellylake::JellyfishLake::new(ctx)?)),
         _ => anyhow::bail!("no toy called {name}"),
     })
 }
@@ -31,10 +32,15 @@ fn open(name: &str, ctx: &mut Ctx) -> anyhow::Result<Box<dyn Calls>> {
 pub struct Held(Box<dyn Calls>);
 
 macro_rules! calls {
+    (@hush synth $made:expr) => { $made.map(|s| Box::new(Soft(s, [0.0; 2])) as Box<dyn Synth>) };
+    (@hush $other:ident $made:expr) => { $made };
     ($( fn $name:ident(&$($mu:ident)? $(, $a:ident: $t:ty)*) $(-> $r:ty)?; )*) => {
         /// `Toy`, as a trait an object can have.
         trait Calls: 'static { $( fn $name(&$($mu)? self $(, $a: $t)*) $(-> $r)?; )* }
         impl<T: Toy> Calls for T { $( fn $name(&$($mu)? self $(, $a: $t)*) $(-> $r)? { Toy::$name(self $(, $a)*) } )* }
+        impl<T: Toy> Calls for Hushed<T> {
+            $( fn $name(&$($mu)? self $(, $a: $t)*) $(-> $r)? { calls!(@hush $name self.0.$name($($a),*)) } )*
+        }
         impl Toy for Held {
             fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
                 let name = CHOSEN.lock().map(|n| n.clone()).unwrap_or_default();
@@ -44,6 +50,29 @@ macro_rules! calls {
         }
     };
 }
+/// A toy whose sound is brought down to a quiet room's: softer, and without its edge. Its picture is as it was.
+struct Hushed<T>(T);
+struct Soft(Box<dyn Synth>, [f32; 2]);
+impl Synth for Soft {
+    fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
+        self.0.render(out, channels, rate);
+        // one gentle slope down from 1400 Hz
+        let k = 1.0 - (-std::f32::consts::TAU * 1400.0 / rate as f32).exp();
+        for frame in out.chunks_mut(channels) {
+            for (x, low) in frame.iter_mut().zip(&mut self.1) {
+                *low += k * (*x * 0.8 - *low);
+                if low.abs() < 1e-9 {
+                    *low = 0.0;
+                }
+                *x = *low;
+            }
+        }
+    }
+    fn prepare(&mut self, rate: f64) {
+        self.0.prepare(rate);
+    }
+}
+
 calls! {
     fn resize(&mut, ctx: &mut Ctx);
     fn pointer(&mut, ctx: &mut Ctx, e: PointerEvent);

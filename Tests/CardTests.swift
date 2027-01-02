@@ -140,11 +140,11 @@ final class CardTests: XCTestCase {
 
     /// The files are in the app, and every pack's tools are found by name.
     func testMeditationsAreInTheApp() {
-        XCTAssertTrue(Set(CopingCards.Meditation.all.map(\.id)).isSuperset(of: ["bay", "minarets", "lake"]))
-        XCTAssertEqual(CopingCards.Starter.all.map(\.tools.count), [4, 4, 3, 2, 0, 0], "a pack names a tool that isn't there")
+        XCTAssertTrue(Set(CopingCards.Meditation.all.map(\.id)).isSuperset(of: ["bay", "minarets", "jellyfish", "lake"]))
+        XCTAssertEqual(CopingCards.Starter.all.map(\.tools.count), [4, 5, 3, 2, 0, 0], "a pack names a tool that isn't there")
     }
 
-    /// The guide's hand really moves each toy: the water lights up, and the tower leaves its place.
+    /// The guide's hand really moves each toy: the water lights up, the tower leaves its place, and the sun goes across.
     @MainActor func testTheGuideMovesTheToys() async throws {
         for m in CopingCards.Meditation.all where !m.toy.isPainting {
             let play = CopingCards.ToyScreen.Play(), guide = CopingCards.Guide(), view = CopingCards.ToyUIView(m.toy, play)

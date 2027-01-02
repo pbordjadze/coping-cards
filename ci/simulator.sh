@@ -20,7 +20,7 @@ xcodebuild test -project CopingCards.xcodeproj -scheme CopingCards -destination 
 # the pictures are worth having even when a test fails
 [ -z "$FAILED" ] || xcrun xcresulttool get test-results summary --path tests.xcresult | grep -A3 failureText
 xcrun simctl install "$PHONE" build/Build/Products/Debug-iphonesimulator/CopingCards.app
-for show in empty shelf card typed reader through fill filled read widget typedwidget wallpaper add pageprint print code send create scan handout dress piece looked lookcard packs starter startersend sample pack emptypack clients client exercises box senses affirmations sounds bay minarets bayguide minaretsguide lake lakeguide lakefree lakedone fillin; do
+for show in empty shelf card typed reader through fill filled read widget typedwidget wallpaper add pageprint print code send create scan handout dress piece looked lookcard packs starter startersend sample pack emptypack clients client exercises box senses affirmations sounds bay minarets bayguide minaretsguide jellyfish jellyfishguide lake lakeguide lakefree lakedone fillin; do
   xcrun simctl launch --terminate-running-process "$PHONE" com.pbordjadze.copingcards -show $show
   # the first one with things in it also makes them
   sleep $([ $show = shelf ] && echo 40 || { [[ $show = lake* ]] && echo 20; } || { [[ $show = *guide ]] && echo 13 || echo 9; })

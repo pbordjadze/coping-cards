@@ -29,6 +29,11 @@ struct Meditation: Decodable, Identifiable, Hashable {
         /// Not a toy but a picture to paint by number (Moonlight/).
         var painting: Bool?
         var isPainting: Bool { painting == true }
+        /// What the finger moves stays where it is held, and goes on by itself once let go. So the guide's finger stays down,
+        /// goes on from wherever it or the person left off, and a `draw` names only the places to go to.
+        var keeps: Bool?
+        /// Drawn without its flicker, whatever the phone's Reduce Motion says.
+        var steady: Bool?
     }
 
     /// Words shown, and the quiet after them.
@@ -95,13 +100,16 @@ struct Meditation: Decodable, Identifiable, Hashable {
         var over: Double?
         /// Hold a finger here until the next line with a hand.
         var hold: [Double]?
+        /// Let go of what was held, and leave the toy to itself.
+        var go: Bool?
         /// Seconds into the line before any of it.
         var after: Double?
 
         struct Move: Equatable { var at: Double; var phase: UInt32; var point: CGPoint }
 
-        /// Each touch: when, whether it is put down (0), moved (1) or lifted (2), and where.
-        func moves(in size: CGSize) -> [Move] {
+        /// Each touch: when, whether it is put down (0), moved (1) or lifted (2), and where. `from` is where the finger already
+        /// is, with a toy that `keeps`: it sets off and arrives gently, and stays down.
+        func moves(in size: CGSize, from: CGPoint? = nil) -> [Move] {
             let start = after ?? 0
             func place(_ p: [Double]) -> CGPoint { CGPoint(x: p[0] * size.width, y: p[1] * size.height) }
             var out: [Move] = []
@@ -112,17 +120,24 @@ struct Meditation: Decodable, Identifiable, Hashable {
             if let round, round.count == 5 {
                 let m = place(round), r = round[2] * size.width
                 path = (0...60).map { i in let a = (round[3] + round[4] * Double(i) / 60) * 2 * .pi; return CGPoint(x: m.x + cos(a) * r, y: m.y + sin(a) * r) }
-            } else if let draw, draw.count > 1, draw.allSatisfy({ $0.count == 2 }) {
-                let p = draw.map(place)
+            } else if let draw, draw.count > (from == nil ? 1 : 0), draw.allSatisfy({ $0.count == 2 }) {
+                let p = (from.map { [$0] } ?? []) + draw.map(place)
+                // a toy that keeps up with the finger shows every step of a slow one
+                let steps = from == nil ? 20 : max(20, Int((over ?? 3) * 30) / (p.count - 1))
                 for i in 0..<(p.count - 1) {
                     // through each place, without corners
                     let a = p[max(0, i - 1)], b = p[i], c = p[i + 1], d = p[min(p.count - 1, i + 2)]
                     func mix(_ a: CGFloat, _ b: CGFloat, _ c: CGFloat, _ d: CGFloat, _ u: CGFloat) -> CGFloat { 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u) }
-                    for k in (i == 0 ? 0 : 1)...20 { let u = CGFloat(k) / 20; path.append(CGPoint(x: mix(a.x, b.x, c.x, d.x, u), y: mix(a.y, b.y, c.y, d.y, u))) }
+                    for k in (i == 0 ? 0 : 1)...steps { let u = CGFloat(k) / CGFloat(steps); path.append(CGPoint(x: mix(a.x, b.x, c.x, d.x, u), y: mix(a.y, b.y, c.y, d.y, u))) }
                 }
             }
-            for (i, p) in path.enumerated() { out.append(Move(at: start + (over ?? 3) * Double(i) / Double(path.count - 1), phase: i == 0 ? 0 : 1, point: p)) }
-            if let p = path.last { out.append(Move(at: start + (over ?? 3) + 0.02, phase: 2, point: p)) }
+            for (i, p) in path.enumerated() {
+                let u = Double(i) / Double(path.count - 1)
+                // the time at which a gentle start and stop (3s² - 2s³) has come this far
+                let t = from == nil ? u : 0.5 - sin(asin(1 - 2 * u) / 3)
+                out.append(Move(at: start + (over ?? 3) * t, phase: i == 0 ? 0 : 1, point: p))
+            }
+            if from == nil, let p = path.last { out.append(Move(at: start + (over ?? 3) + 0.02, phase: 2, point: p)) }
             if let hold, hold.count == 2 { out.append(Move(at: start, phase: 0, point: place(hold))) }
             return out
         }

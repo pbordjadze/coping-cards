@@ -57,7 +57,7 @@ struct Starter: Identifiable {
     /// The numbers never change; a new pack takes the next one.
     static let all = [
         Starter(1, "Sleep", "Wind down, drift off", .glow, [.awake, .windDown, .sleepTips, .sleepWeek], ["sounds", "bay", "minarets", "box"]),
-        Starter(2, "Grounding", "Back to right now", .ink, [.copingCard, .senses, .breathing, .gauge], ["senses", "box", "affirmations", "minarets"]),
+        Starter(2, "Grounding", "Back to right now", .ink, [.copingCard, .senses, .breathing, .gauge], ["senses", "box", "affirmations", "minarets", "jellyfish"]),
         Starter(3, "Worry", "Sort out a busy mind", .cut, [.control, .circles, .thoughts, .loop], ["box", "bay", "lake"]),
         Starter(4, "Feelings", "Notice and name them", .pencil, [.checkIn, .gauge, .both, .copingCard], ["affirmations", "senses"]),
         Starter(5, "Between sessions", "From week to week", .poster, [.session, .week, .checkIn], []),

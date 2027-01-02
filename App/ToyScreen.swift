@@ -43,6 +43,8 @@ struct ToyScreen: View {
         @ObservationIgnored weak var view: ToyUIView?
         var painting: MoonlightPainting?
         var broken: Bool { failed || painting?.failed == true }
+        /// What the guide's finger holds before the meditation begins.
+        @ObservationIgnored var opening: Meditation.Hand?
         func tell(_ what: Any) { view?.tell(what) }
     }
 
@@ -50,7 +52,7 @@ struct ToyScreen: View {
         ZStack(alignment: .top) {
             Color.black
             if !toy.isPainting {
-                ToyView(toy: toy, play: play).accessibilityLabel(toy.shows)
+                ToyView(toy: toy, play: play, opening: meditation.lines.first?.hand).accessibilityLabel(toy.shows)
             } else if let p = play.painting {
                 MoonlightCanvas(p, top: safe.top + 59, bottom: safe.bottom + words + 38).allowsHitTesting(guide.state != .ready).accessibilityHidden(guide.state == .ready).transition(.opacity)
             }
@@ -130,7 +132,7 @@ struct ToyScreen: View {
                 Text(meditation.about).fixedSize(horizontal: false, vertical: true)
                 Text("About \(meditation.minutes) minutes").font(.subheadline).opacity(0.8)
                 Button { begin() } label: { MainLabel("Begin") }.mainButton()
-                Button(toy.isPainting ? "Just paint" : "Just play") { play.painting?.begin(led: false); guide.state = .free }.padding(.vertical, 6)
+                Button(toy.isPainting ? "Just paint" : "Just play") { play.painting?.begin(led: false); play.view?.letGo(); guide.state = .free }.padding(.vertical, 6)
             }
             .multilineTextAlignment(.center)
             .padding(22)
@@ -172,7 +174,7 @@ struct ToyScreen: View {
                         ForEach(Array(s.switches.enumerated()), id: \.offset) { i, w in Toggle(w.label, isOn: Binding { w.on } set: { play.tell(["switch": ["i": i, "on": $0] as [String: Any]]) }) }
                     }
                     Section {
-                        if s.demo { Button("Show me", systemImage: "play") { play.tell(["demo": ["t": CACurrentMediaTime()]]) } }
+                        if s.demo { Button("Show me", systemImage: "play") { play.view?.lift(); play.tell(["demo": ["t": CACurrentMediaTime()]]) } }
                         if !s.wings.isEmpty { Button("Where this comes from", systemImage: "globe") { play.tell("origins") } }
                     } footer: { if let c = s.style?.credit { Text(c) } }
                 } else {
@@ -262,7 +264,8 @@ private struct PaintedFoot: View {
 private struct ToyView: UIViewRepresentable {
     var toy: Meditation.Toy
     var play: ToyScreen.Play
-    func makeUIView(context: Context) -> ToyUIView { let v = ToyUIView(toy, play); play.view = v; return v }
+    var opening: Meditation.Hand?
+    func makeUIView(context: Context) -> ToyUIView { play.opening = opening; let v = ToyUIView(toy, play); play.view = v; return v }
     func updateUIView(_ v: ToyUIView, context: Context) {}
     static func dismantleUIView(_ v: ToyUIView, coordinator: ()) { v.end() }
 }
@@ -283,6 +286,8 @@ final class ToyUIView: UIView {
     private var planned = 0.0
     private var hold: (at: Double, point: CGPoint)?
     private var down: CGPoint?
+    /// Where a finger, the guide's or a person's, last was.
+    private var last: CGPoint?
     /// When the guide was paused, and when a person's finger last left the toy.
     private var waiting: Double?
     private var left = 0.0
@@ -328,6 +333,8 @@ final class ToyUIView: UIView {
         l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 120, preferred: 60)
         l.add(to: .main, forMode: .common)
         link = l
+        // what it keeps is kept from the start, so the meditation begins where it means to
+        if toy.keeps == true, let h = play.opening { guide(h) }
         becomeFirstResponder()
     }
 
@@ -358,6 +365,16 @@ final class ToyUIView: UIView {
 
     /// The guide's finger does this next, instead of whatever it was doing. A person's own finger always comes first.
     func guide(_ hand: Meditation.Hand) {
+        if toy.keeps == true {
+            plan = []
+            waiting = nil
+            planned = CACurrentMediaTime()
+            if hand.go == true { return letGo() }
+            let moves = hand.moves(in: bounds.size, from: last ?? CGPoint(x: bounds.midX, y: bounds.midY))
+            if fingers.isEmpty { plan = moves }
+            hold = moves.last.map { ($0.at, $0.point) }
+            return
+        }
         letGo()
         planned = CACurrentMediaTime()
         var moving = hand
@@ -370,23 +387,25 @@ final class ToyUIView: UIView {
         while let m = plan.first, planned + m.at <= now {
             plan.removeFirst()
             // a stroke that was broken off goes on from here
-            toy_pointer(shell, Self.guide, m.phase == 1 && down == nil ? 0 : m.phase, m.point.x, m.point.y, planned + m.at)
+            toy_pointer(shell, Self.guide, m.phase == 2 ? 2 : down == nil ? 0 : 1, m.point.x, m.point.y, planned + m.at)
             down = m.phase == 2 ? nil : m.point
+            last = m.point
             #if DEBUG
             touches += 1
             #endif
         }
         // after a person's own touch, what they did has time to play out
-        if plan.isEmpty, down == nil, let h = hold, now >= planned + h.at, now > left + 5 {
+        if plan.isEmpty, down == nil, let h = hold, now >= planned + h.at, toy.keeps == true || now > left + 5 {
             toy_pointer(shell, Self.guide, 0, h.point.x, h.point.y, now)
             down = h.point
+            last = h.point
         }
     }
 
     /// The guide stops where it is, and goes on from there.
     func wait(_ on: Bool) {
         let now = CACurrentMediaTime()
-        if on, waiting == nil { waiting = now; lift() } else if !on, let w = waiting { planned += now - w; waiting = nil }
+        if on, waiting == nil { waiting = now; if toy.keeps != true { lift() } } else if !on, let w = waiting { planned += now - w; waiting = nil }
     }
 
     /// The guide's finger leaves the toy to itself.
@@ -397,7 +416,7 @@ final class ToyUIView: UIView {
         lift()
     }
 
-    private func lift() {
+    func lift() {
         if let p = down, let shell { toy_pointer(shell, Self.guide, 3, p.x, p.y, CACurrentMediaTime()) }
         down = nil
     }
@@ -426,7 +445,7 @@ final class ToyUIView: UIView {
 
     @objc private func away() { link?.isPaused = true; if let shell { toy_pause(shell) }; voice?.stop() }
     @objc private func back() { link?.isPaused = false; voice?.start() }
-    @objc private func stiller() { if let shell { toy_set_reduce_motion(shell, UIAccessibility.isReduceMotionEnabled) } }
+    @objc private func stiller() { if let shell { toy_set_reduce_motion(shell, toy.steady == true || UIAccessibility.isReduceMotionEnabled) } }
 
     private func send(_ touches: Set<UITouch>, _ phase: UInt32) {
         guard let shell else { return }
@@ -438,7 +457,10 @@ final class ToyUIView: UIView {
             let id = fingers[key] ?? { defer { count += 1 }; fingers[key] = count; return count }()
             toy_pointer(shell, id, phase, p.x, p.y, t.timestamp)
             if phase >= 2 { fingers[key] = nil }
+            last = p
         }
+        // it stays where they left it
+        if toy.keeps == true, phase >= 2, fingers.isEmpty, let p = last { hold = hold.map { _ in (0, p) } }
     }
     override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) { send(t, 0) }
     override func touchesMoved(_ t: Set<UITouch>, with e: UIEvent?) { send(t, 1) }
