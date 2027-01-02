@@ -70,7 +70,7 @@ def sky(p, left, wave):
         cx += drift * left
         p.blob(name, [(cx - r, cy), (cx - r * 0.55, cy - h * 0.55), (cx - r * 0.1, cy - h * 0.35), (cx + r * 0.3, cy - h * 0.8), (cx + r * 0.72, cy - h * 0.3), (cx + r, cy), (cx + r * 0.5, cy + h * 0.28), (cx, cy + h * 0.2), (cx - r * 0.5, cy + h * 0.32)])
 
-    cloud("near sky", 150, 905, 360, 100, -110)
+    cloud("near sky", 110, 905, 350, 100, -110)
     cloud("near sky", 1120, 700, 290, 80, -80)
     cloud("near sky", 1080, 1275, 360, 94, -130)
     # the moon: a crescent, and the rest of it waiting
