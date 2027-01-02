@@ -166,7 +166,30 @@ final class CardTests: XCTestCase {
             let told = "\(view.frames - frames) frames in 4 s, stood still \(view.stood) s at most, \(view.touches) touches"
             if let out = ProcessInfo.processInfo.environment["OUT"] { try told.write(toFile: out + "/toy-\(m.id).txt", atomically: true, encoding: .utf8) }
             XCTAssertGreaterThan(view.touches, 1, "the hand never touched \(m.id)")
+            guard m.id == "jellyfish" else { continue }
+            // the sun goes where the guide takes it, and still does after a while in another app
+            guide.stop()
+            for (to, n) in [(0.16, 1), (0.85, 2)] {
+                view.guide(try JSONDecoder().decode(CopingCards.Meditation.Hand.self, from: Data("{\"draw\": [[\(to), 0.07]], \"over\": 1}".utf8)))
+                try await Task.sleep(for: .seconds(2.5))
+                let now = try XCTUnwrap(view.picture())
+                try write(UIImage(cgImage: now), "toy-jellyfish-sun-\(n)")
+                XCTAssertEqual(try sun(now), to, accuracy: 0.12, "the sun isn't where it was taken")
+                if n == 1 {
+                    for name in [UIApplication.didEnterBackgroundNotification, UIApplication.didBecomeActiveNotification] { NotificationCenter.default.post(name: name, object: nil) }
+                }
+            }
         }
+    }
+
+    /// How far across the lake's sun is: the middle of the brightest part of the sky.
+    private func sun(_ picture: CGImage) throws -> Double {
+        let w = 60, h = 130
+        var dots = [UInt8](repeating: 0, count: w * h)
+        let c = try XCTUnwrap(CGContext(data: &dots, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        c.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let sky = (w * 6..<w * 11).map { (Int(dots[$0]), $0 % w) }, top = (sky.map(\.0).max() ?? 0) - 12, bright = sky.filter { $0.0 >= top }
+        return Double(bright.map(\.1).reduce(0, +)) / Double(max(1, bright.count)) / Double(w)
     }
 
     /// A painting opens on Paint by Moonlight's canvas, the guide fills it a breath at a time, in time to finish every

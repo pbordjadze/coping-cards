@@ -73,7 +73,7 @@ extension Meditation {
     }
 
     private func turned() {
-        play?.view?.wait(paused)
+        play?.view?.wait(paused, leading: state == .leading)
         UIApplication.shared.isIdleTimerDisabled = state == .leading && !paused
     }
 

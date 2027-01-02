@@ -10,10 +10,10 @@ crate-type = ["staticlib"]
 
 [dependencies]
 # `hosted`: each toy's own C functions are left out, and this library exports one set for all
-toy-kit = { git = "https://github.com/pbordjadze/terra-incognita", rev = "78babdd8f9501c279740ac144b3cfcd7f3e412f8", features = ["hosted"] }
-minarets = { git = "https://github.com/pbordjadze/terra-incognita", rev = "78babdd8f9501c279740ac144b3cfcd7f3e412f8" }
-biobay = { git = "https://github.com/pbordjadze/terra-incognita", rev = "78babdd8f9501c279740ac144b3cfcd7f3e412f8" }
-jellylake = { git = "https://github.com/pbordjadze/terra-incognita", rev = "78babdd8f9501c279740ac144b3cfcd7f3e412f8" }
+toy-kit = { git = "https://github.com/pbordjadze/terra-incognita", rev = "0112ee51c5a838e3d10cd44393a289b4528807dd", features = ["hosted"] }
+minarets = { git = "https://github.com/pbordjadze/terra-incognita", rev = "0112ee51c5a838e3d10cd44393a289b4528807dd" }
+biobay = { git = "https://github.com/pbordjadze/terra-incognita", rev = "0112ee51c5a838e3d10cd44393a289b4528807dd" }
+jellylake = { git = "https://github.com/pbordjadze/terra-incognita", rev = "0112ee51c5a838e3d10cd44393a289b4528807dd" }
 wgpu = { version = "30", default-features = false, features = ["wgsl", "std"] }
 anyhow = "1"
 

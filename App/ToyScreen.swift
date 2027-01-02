@@ -174,7 +174,7 @@ struct ToyScreen: View {
                         ForEach(Array(s.switches.enumerated()), id: \.offset) { i, w in Toggle(w.label, isOn: Binding { w.on } set: { play.tell(["switch": ["i": i, "on": $0] as [String: Any]]) }) }
                     }
                     Section {
-                        if s.demo { Button("Show me", systemImage: "play") { play.view?.lift(); play.tell(["demo": ["t": CACurrentMediaTime()]]) } }
+                        if s.demo { Button("Show me", systemImage: "play") { play.view?.show() } }
                         if !s.wings.isEmpty { Button("Where this comes from", systemImage: "globe") { play.tell("origins") } }
                     } footer: { if let c = s.style?.credit { Text(c) } }
                 } else {
@@ -288,6 +288,14 @@ final class ToyUIView: UIView {
     private var down: CGPoint?
     /// Where a finger, the guide's or a person's, last was.
     private var last: CGPoint?
+    /// The finger a toy that keeps to one follows: the first down.
+    private var owner: ObjectIdentifier?
+    /// Paused, a toy that goes on by itself stands still, and its clock is this far behind.
+    private var still = false
+    private var behind = 0.0
+    private var drawn = 0.0
+    /// When it began to show what to do.
+    private var showing: Double?
     /// When the guide was paused, and when a person's finger last left the toy.
     private var waiting: Double?
     private var left = 0.0
@@ -354,8 +362,12 @@ final class ToyUIView: UIView {
         #if DEBUG
         ticked()
         #endif
-        if waiting == nil, fingers.isEmpty { lead(shell, l.targetTimestamp) }
-        toy_frame(shell, l.targetTimestamp)
+        let now = l.targetTimestamp
+        if let s = showing, now > s + 1, play.words?.caption == nil { showing = nil; stiller() }
+        if still, fingers.isEmpty, showing == nil, drawn > 0 { behind += max(0, now - drawn) }
+        drawn = now
+        if waiting == nil, fingers.isEmpty { lead(shell, now) }
+        toy_frame(shell, now - behind)
         if let p = toy_events(shell), let all = try? JSONSerialization.jsonObject(with: Data(String(cString: p).utf8)) as? [[String: Any]] {
             // the phone taps back at the person's own fingers only
             for e in all where e["event"] as? String == "haptic" && !fingers.isEmpty { feels[e["haptic"] as? String ?? "tick"]?.impactOccurred() }
@@ -368,11 +380,11 @@ final class ToyUIView: UIView {
         if toy.keeps == true {
             plan = []
             waiting = nil
+            still = false
             planned = CACurrentMediaTime()
-            if hand.go == true { return letGo() }
             let moves = hand.moves(in: bounds.size, from: last ?? CGPoint(x: bounds.midX, y: bounds.midY))
             if fingers.isEmpty { plan = moves }
-            hold = moves.last.map { ($0.at, $0.point) }
+            hold = hand.go == true ? nil : moves.last.map { ($0.at, $0.point) }
             return
         }
         letGo()
@@ -387,7 +399,7 @@ final class ToyUIView: UIView {
         while let m = plan.first, planned + m.at <= now {
             plan.removeFirst()
             // a stroke that was broken off goes on from here
-            toy_pointer(shell, Self.guide, m.phase == 2 ? 2 : down == nil ? 0 : 1, m.point.x, m.point.y, planned + m.at)
+            toy_pointer(shell, Self.guide, m.phase == 2 ? 2 : down == nil ? 0 : 1, m.point.x, m.point.y, planned + m.at - behind)
             down = m.phase == 2 ? nil : m.point
             last = m.point
             #if DEBUG
@@ -396,14 +408,15 @@ final class ToyUIView: UIView {
         }
         // after a person's own touch, what they did has time to play out
         if plan.isEmpty, down == nil, let h = hold, now >= planned + h.at, toy.keeps == true || now > left + 5 {
-            toy_pointer(shell, Self.guide, 0, h.point.x, h.point.y, now)
+            toy_pointer(shell, Self.guide, 0, h.point.x, h.point.y, now - behind)
             down = h.point
             last = h.point
         }
     }
 
     /// The guide stops where it is, and goes on from there.
-    func wait(_ on: Bool) {
+    func wait(_ on: Bool, leading: Bool) {
+        still = on && leading && toy.keeps == true
         let now = CACurrentMediaTime()
         if on, waiting == nil { waiting = now; if toy.keeps != true { lift() } } else if !on, let w = waiting { planned += now - w; waiting = nil }
     }
@@ -413,11 +426,21 @@ final class ToyUIView: UIView {
         plan = []
         hold = nil
         waiting = nil
+        still = false
         lift()
     }
 
-    func lift() {
-        if let p = down, let shell { toy_pointer(shell, Self.guide, 3, p.x, p.y, CACurrentMediaTime()) }
+    /// Its own ghost finger shows what to do, which it wouldn't while it is kept steady.
+    func show() {
+        guard let shell else { return }
+        lift()
+        showing = CACurrentMediaTime()
+        toy_set_reduce_motion(shell, UIAccessibility.isReduceMotionEnabled)
+        tell(["demo": ["t": CACurrentMediaTime() - behind]])
+    }
+
+    private func lift() {
+        if let p = down, let shell { toy_pointer(shell, Self.guide, 3, p.x, p.y, CACurrentMediaTime() - behind) }
         down = nil
     }
 
@@ -443,9 +466,9 @@ final class ToyUIView: UIView {
         toy_send(shell, String(decoding: data, as: UTF8.self))
     }
 
-    @objc private func away() { link?.isPaused = true; if let shell { toy_pause(shell) }; voice?.stop() }
+    @objc private func away() { link?.isPaused = true; lift(); drawn = 0; if let shell { toy_pause(shell) }; voice?.stop() }
     @objc private func back() { link?.isPaused = false; voice?.start() }
-    @objc private func stiller() { if let shell { toy_set_reduce_motion(shell, toy.steady == true || UIAccessibility.isReduceMotionEnabled) } }
+    @objc private func stiller() { if let shell { toy_set_reduce_motion(shell, (toy.steady == true && showing == nil) || UIAccessibility.isReduceMotionEnabled) } }
 
     private func send(_ touches: Set<UITouch>, _ phase: UInt32) {
         guard let shell else { return }
@@ -455,12 +478,13 @@ final class ToyUIView: UIView {
         for t in touches {
             let key = ObjectIdentifier(t), p = t.location(in: self)
             let id = fingers[key] ?? { defer { count += 1 }; fingers[key] = count; return count }()
-            toy_pointer(shell, id, phase, p.x, p.y, t.timestamp)
+            toy_pointer(shell, id, phase, p.x, p.y, t.timestamp - behind)
             if phase >= 2 { fingers[key] = nil }
+            if phase == 0, owner == nil { owner = key }
+            guard owner == key else { continue }
             last = p
+            if phase >= 2 { owner = nil; if toy.keeps == true { hold = hold.map { _ in (0, p) } } }  // it stays where they left it
         }
-        // it stays where they left it
-        if toy.keeps == true, phase >= 2, fingers.isEmpty, let p = last { hold = hold.map { _ in (0, p) } }
     }
     override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) { send(t, 0) }
     override func touchesMoved(_ t: Set<UITouch>, with e: UIEvent?) { send(t, 1) }
@@ -468,7 +492,7 @@ final class ToyUIView: UIView {
     override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) { send(t, 3) }
 
     override var canBecomeFirstResponder: Bool { true }
-    override func motionEnded(_ motion: UIEvent.EventSubtype, with e: UIEvent?) { if motion == .motionShake, let shell { toy_shaken(shell, e?.timestamp ?? CACurrentMediaTime()) } }
+    override func motionEnded(_ motion: UIEvent.EventSubtype, with e: UIEvent?) { if motion == .motionShake, let shell { toy_shaken(shell, (e?.timestamp ?? CACurrentMediaTime()) - behind) } }
 }
 
 /// A toy's sound, made as it is played. The silent switch silences it.

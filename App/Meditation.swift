@@ -100,7 +100,7 @@ struct Meditation: Decodable, Identifiable, Hashable {
         var over: Double?
         /// Hold a finger here until the next line with a hand.
         var hold: [Double]?
-        /// Let go of what was held, and leave the toy to itself.
+        /// Then let go, and leave the toy to itself.
         var go: Bool?
         /// Seconds into the line before any of it.
         var after: Double?
@@ -137,7 +137,7 @@ struct Meditation: Decodable, Identifiable, Hashable {
                 let t = from == nil ? u : 0.5 - sin(asin(1 - 2 * u) / 3)
                 out.append(Move(at: start + (over ?? 3) * t, phase: i == 0 ? 0 : 1, point: p))
             }
-            if from == nil, let p = path.last { out.append(Move(at: start + (over ?? 3) + 0.02, phase: 2, point: p)) }
+            if from == nil || go == true, let p = path.last { out.append(Move(at: start + (over ?? 3) + 0.02, phase: 2, point: p)) }
             if let hold, hold.count == 2 { out.append(Move(at: start, phase: 0, point: place(hold))) }
             return out
         }

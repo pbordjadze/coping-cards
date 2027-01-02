@@ -7,6 +7,7 @@ set -e
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$3"
 out=$(cd "$3" && pwd)
+rm -rf "$out/play" "$out/small"
 swiftc -parse-as-library "$here/../../App/Meditation.swift" "$here/check.swift" -o "$out/check"
 "$out/check" "$here/../.." "$1" > "$out/plan.json"
 "$2" play "$out/plan.json" "$out/play" | grep -vi "^shot"
