@@ -79,7 +79,7 @@ online for its QR code.
   printed codes point. `App/CodeView.swift` reads a printed QR code from either and brings its card in.
 - `project.yml` makes the Xcode project: `xcodegen generate`, then open `CopingCards.xcodeproj`.
 - `.github/workflows/app.yml`: a push builds, tests and pictures every screen in the simulator when the
-  commit message has `[mac]`. Run workflow with
+  commit message has `[mac]`, or with `[mac: lake create]` pictures just those. Run workflow with
   "Upload" ticked sends a build to TestFlight.
 
 What iOS decides: no app can set a wallpaper or place a widget, so the last taps are the person's.

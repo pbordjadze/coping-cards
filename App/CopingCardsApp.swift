@@ -22,7 +22,7 @@ struct HomeView: View {
         case library, create, exercises
         static var first: Place {
             let show = UserDefaults.standard.string(forKey: "show") ?? ""
-            return ["create", "scan"].contains(show) ? .create : show == "exercises" || Tool.named(show) != nil || show.hasSuffix("guide") ? .exercises : .library
+            return ["create", "scan"].contains(show) ? .create : show == "exercises" || Tool.named(show) != nil || show.hasSuffix("guide") || show.hasPrefix("lake") ? .exercises : .library
         }
     }
 

@@ -23,12 +23,14 @@ jobs:
     # this repository is public, so a runner of one's own here would run strangers' code.
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    outputs: { mac: '${{ steps.pick.outputs.mac }}' }
+    outputs: { mac: '${{ steps.pick.outputs.mac }}', only: '${{ steps.pick.outputs.only }}' }
     steps:
       - id: pick
         env: { SAID: '${{ github.event.head_commit.message }}' }
         run: |
           [[ "$SAID" == *'[mac]'* ]] && MAC=xcode-27 || MAC=
+          # [mac: lake lakedone] only pictures those screens, without the tests
+          if [[ "$SAID" =~ \[mac:([a-z\ ]+)\] ]]; then MAC=xcode-27; echo "only=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"; fi
           echo "mac=$MAC" | tee -a "$GITHUB_OUTPUT"
   toys:
     # built on Linux, where minutes are cheap, and kept until something in Toys/ changes
@@ -57,7 +59,7 @@ jobs:
       - run: ci/moonlight.sh
       - run: brew install --quiet xcodegen && xcodegen generate
       - name: Test, and picture each screen
-        env: { TEST_RUNNER_OUT: '${{ github.workspace }}/out' }
+        env: { TEST_RUNNER_OUT: '${{ github.workspace }}/out', ONLY: '${{ needs.where.outputs.only }}' }
         run: ci/simulator.sh
       - uses: actions/upload-artifact@v5
         if: always()
