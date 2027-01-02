@@ -186,7 +186,9 @@ extension PageLook {
         p.box(0, 0, 1, h, Tint(0.045, 0.085, 0.215))
         for k in 1...8 { p.box(0, h * (1 - 0.06 * CGFloat(k)), 1, h * 0.06 * CGFloat(k), ground, 0.2) }
         for _ in 0..<46 { p.dot(r.next(), r.next() * h * 0.42, 0.0009 + 0.0014 * r.next(), pale, 0.25 + 0.5 * Double(r.next())) }
-        for k: CGFloat in [2.1, 1.7, 1.35] { p.dot(0.79, h * 0.25, h * 0.11 * k, Self.pale, 0.05) }
+        // no star shows through its dark side, and its light fades out by small steps
+        p.shape(Painter.circle(0.79, h * 0.25, h * 0.11), Tint(0.045, 0.085, 0.215))
+        for k in 0..<12 { p.dot(0.79, h * 0.25, h * 0.11 * (1.1 + 0.11 * CGFloat(k)), Self.pale, 0.013) }
         p.shape(Painter.crescent(0.79, h * 0.25, h * 0.11), Self.pale)
         for (x, y, s) in [(CGFloat(0.66), CGFloat(0.13), CGFloat(0.015)), (0.56, 0.24, 0.009), (0.91, 0.13, 0.010)] { p.dot(x, y * h, s * 0.8, Self.pale, 0.10); p.shape(Painter.star(x, y * h, s), Self.pale, 0.95) }
         // a finger drawn round through the water

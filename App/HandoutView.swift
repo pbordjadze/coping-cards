@@ -477,6 +477,8 @@ struct DressView: View {
         .tint(Theme.accent)
         .presentationDetents([.medium, .large])
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        // the page's colours would come through the system's glass
+        .presentationBackground(Theme.paper)
     }
 
     private func choice(_ id: UUID?, _ tape: Tape.Pattern? = nil, @ViewBuilder _ picture: () -> some View) -> some View {

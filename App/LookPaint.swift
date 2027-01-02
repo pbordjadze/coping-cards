@@ -47,12 +47,16 @@ struct LookFoot: View {
     var body: some View {
         let art = Self.art(Key(look: look, white: printed)), k = twice ? wide / 2 : wide
         Canvas { c, size in
-            c.clip(to: Path(CGRect(origin: .zero, size: size)))
-            c.paint(art, k)
+            // each half keeps to its own side: what runs past the middle would lie over the other
+            let half = Path(CGRect(x: 0, y: 0, width: k, height: size.height))
+            var left = c
+            left.clip(to: half)
+            left.paint(art, k)
             guard twice else { return }
             // the other half is its mirror, so the two meet
             c.translateBy(x: wide, y: 0)
             c.scaleBy(x: -1, y: 1)
+            c.clip(to: half)
             c.paint(art, k)
         }
         .frame(width: wide, height: (look.footing * k).rounded(.down))

@@ -52,7 +52,7 @@ struct LookTile<Picture: View>: View {
                 picture.frame(width: 104, height: 74).clipShape(.rect(cornerRadius: 12))
                     .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5) }
                     .padding(3).overlay { if on { RoundedRectangle(cornerRadius: 15).strokeBorder(.tint, lineWidth: 2.5) } }
-                Text(name).font(.caption.weight(on ? .semibold : .regular)).foregroundStyle(Color.primary).lineLimit(1).frame(width: 110)
+                Text(name).font(.caption.weight(on ? .semibold : .regular)).foregroundStyle(Color.primary).lineLimit(2).multilineTextAlignment(.center).dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(width: 110)
             }
         }
         .buttonStyle(Pressable())
