@@ -25,7 +25,7 @@ struct PrintView: View {
                     } else if let preview {
                         Image(uiImage: preview).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 400).border(.quaternary).accessibilityLabel("The page to print")
                     } else { MoonWait().frame(maxWidth: .infinity).frame(height: 400) }
-                } footer: { if preview != nil { Text("\(Page.count(sheet, card)) to a page, to cut apart.") } }
+                } footer: { if preview != nil { Text("\(Page.count(sheet, card)) to a page, to cut apart.").font(.app(.footnote)) } }
             }
             .scrollContentBackground(.hidden)
             .background(Theme.paper)
@@ -119,7 +119,7 @@ struct CodePage: View {
                 Button("Put it online and make its code", systemImage: "icloud.and.arrow.up") { put(card) }.disabled(busy)
             }
             if busy { MoonWait().frame(maxWidth: .infinity) }
-            if let told { Text(told).font(.callout) }
+            if let told { Text(told).font(.app(.callout)) }
         } footer: {
             Text("A QR code opens the card from a page online. Anyone with the code can see it, so leave out names and anything private.")
         }
@@ -226,6 +226,6 @@ private enum Page {
     private static func words(_ s: String, _ r: CGRect, _ size: CGFloat) {
         let style = NSMutableParagraphStyle()
         style.alignment = .center
-        s.draw(with: r, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: [.font: UIFont.systemFont(ofSize: size, weight: .semibold), .foregroundColor: UIColor.black, .paragraphStyle: style], context: nil)
+        s.draw(with: r, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: [.font: UIFont(name: Lettering.name(.semibold), size: size) ?? .systemFont(ofSize: size, weight: .semibold), .foregroundColor: UIColor.black, .paragraphStyle: style], context: nil)
     }
 }

@@ -101,7 +101,7 @@ struct CreateView: View {
         Button(action: tap) {
             VStack(spacing: 10) {
                 Image(systemName: icon).font(.title2).foregroundStyle(.tint).frame(height: 30)
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+                Text(title).font(.app(.subheadline, .semibold)).foregroundStyle(Color.primary).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 18).padding(.horizontal, 6)
             .background { RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Theme.surface).strokeBorder(.primary.opacity(0.08), lineWidth: 0.5) }

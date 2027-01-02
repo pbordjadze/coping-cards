@@ -24,7 +24,7 @@ struct CodeView: View {
                 case false?:
                     ContentUnavailableView {
                         Text("The camera is off").font(.display(.title2))
-                    } description: { Text("Turn it on for this app to read a card's code.") } actions: {
+                    } description: { Text("Turn it on for this app to read a card's code.").font(.app(.subheadline)) } actions: {
                         Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }.buttonStyle(.glass)
                     }
                 case nil: Color.clear
@@ -34,7 +34,7 @@ struct CodeView: View {
             .background(Theme.paper)
             .overlay(alignment: .bottom) {
                 if ready == true {
-                    Group { if busy { MoonWait(words: "Getting the card") } else { Text(told ?? "Point at the QR code printed with a card").font(.callout).multilineTextAlignment(.center) } }
+                    Group { if busy { MoonWait(words: "Getting the card") } else { Text(told ?? "Point at the QR code printed with a card").font(.app(.callout)).multilineTextAlignment(.center) } }
                         .padding(.horizontal, 22).padding(.vertical, 14)
                         .glassEffect(.regular, in: .rect(cornerRadius: Theme.corner))
                         .padding(24)

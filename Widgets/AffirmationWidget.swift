@@ -79,7 +79,7 @@ struct AffirmationWidgetView: View {
                 .accessibilityLabel(words)
                 .accessibilityHint("Shows the next one")
             } else {
-                Text("Write one, or turn some on, in the app under Tools.").font(.footnote).foregroundStyle(entry.look?.words.color ?? .secondary).multilineTextAlignment(.center).padding()
+                Text("Write one, or turn some on, in the app under Tools.").font(.app(.footnote)).foregroundStyle(entry.look?.words.color ?? .secondary).multilineTextAlignment(.center).padding()
             }
         }
         .containerBackground(entry.look?.ground.color ?? Theme.surface, for: .widget)

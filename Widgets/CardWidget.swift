@@ -100,7 +100,7 @@ struct CardWidgetView: View {
                 .clipped()
                 .accessibilityLabel(entry.name)
             } else {
-                Label("Make a card to see it here", systemImage: "rectangle.dashed").font(.footnote).foregroundStyle(.secondary).padding()
+                Label("Make a card to see it here", systemImage: "rectangle.dashed").font(.app(.footnote)).foregroundStyle(.secondary).padding()
             }
         }
         .containerBackground(.background, for: .widget)
@@ -126,12 +126,12 @@ struct LockCardView: View {
             if let picture = entry.picture {
                 HStack(spacing: 8) {
                     Image(uiImage: picture).resizable().renderingMode(.template).scaledToFit()
-                    if !entry.name.isEmpty { Text(entry.name).font(.system(.headline, design: .serif)).minimumScaleFactor(0.7).lineLimit(3) }
+                    if !entry.name.isEmpty { Text(entry.name).font(.app(.headline)).minimumScaleFactor(0.7).lineLimit(3) }
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(entry.name.isEmpty ? "A card" : entry.name)
             } else {
-                Text(entry.name.isEmpty ? Brand.name : entry.name).font(.headline).minimumScaleFactor(0.6)
+                Text(entry.name.isEmpty ? Brand.name : entry.name).font(.app(.headline)).minimumScaleFactor(0.6)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

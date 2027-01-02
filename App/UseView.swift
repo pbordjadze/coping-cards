@@ -40,7 +40,7 @@ struct Choice: View {
     var icon: String
     var body: some View {
         Label {
-            VStack(alignment: .leading, spacing: 2) { Text(title).foregroundStyle(Color.primary); if !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(Theme.quiet) } }
+            VStack(alignment: .leading, spacing: 2) { Text(title).foregroundStyle(Color.primary); if !note.isEmpty { Text(note).font(.app(.subheadline)).foregroundStyle(Theme.quiet) } }
         } icon: { Image(systemName: icon).foregroundStyle(.tint) }
             .padding(.vertical, 4)
     }
@@ -93,13 +93,13 @@ struct AddToView: View {
 
     var body: some View {
         List {
-            Section("Packs") {
+            Section(named: "Packs") {
                 ForEach(library.packs) { p in
                     row(p.name, p.pages.contains(page)) { var now = p; flip(&now.pages); library.keep(now) }
                 }
                 Button("New pack", systemImage: "plus") { naming = .pack }
             }
-            Section("Clients") {
+            Section(named: "Clients") {
                 ForEach(library.clients) { c in
                     row(c.name, c.pages.contains(page)) { var now = c; flip(&now.pages); library.keep(now) }
                 }

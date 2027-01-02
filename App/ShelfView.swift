@@ -169,7 +169,7 @@ struct ShelfView: View {
         }
         VStack(alignment: .leading, spacing: 16) {
             if !starters.isEmpty { GridHeading(text: "Ready-made"); grid { ForEach(starters) { starterTile($0) } } }
-            if library.someHidden { Button("Bring back deleted ready-made packs") { withAnimation(.settle) { library.restoreStarters() } }.font(.subheadline.weight(.semibold)) }
+            if library.someHidden { Button("Bring back deleted ready-made packs") { withAnimation(.settle) { library.restoreStarters() } }.font(.app(.subheadline, .semibold)) }
         }
     }
 

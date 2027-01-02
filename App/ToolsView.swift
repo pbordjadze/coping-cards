@@ -56,7 +56,7 @@ struct BreatheView: View {
             VStack(spacing: 18) {
                 Picker("Seconds a side", selection: $side) { ForEach(3...6, id: \.self) { Text("\($0) seconds").tag($0) } }
                     .pickerStyle(.segmented).opacity(began == nil ? 1 : 0).disabled(began != nil)
-                Text("If you feel dizzy, stop and breathe as you normally do.").font(.footnote).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
+                Text("If you feel dizzy, stop and breathe as you normally do.").font(.app(.footnote)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
                 Button { began = began == nil ? .now : nil } label: { MainLabel(began == nil ? "Start" : "Stop") }.mainButton()
             }
             .padding(.horizontal, 24).padding(.bottom, 8)
@@ -78,7 +78,7 @@ struct BreatheView: View {
             BreathBox(tape: 26)
             VStack(spacing: 4) {
                 Text(b.map { Exercise.box.steps[$0.side].words } ?? "Ready when you are").font(.display(.title2))
-                if let b { Text("\(b.left)").font(.system(size: 64, weight: .bold, design: .serif)).monospacedDigit() }
+                if let b { Text("\(b.left)").font(.avenir(64, .bold)).monospacedDigit() }
             }
             .multilineTextAlignment(.center)
             .padding(50)
@@ -111,7 +111,7 @@ struct SensesView: View {
             } else {
                 let step = steps[place]
                 VStack(spacing: 6) {
-                    Text("\(step.count)").font(.system(size: 130, weight: .bold, design: .serif)).foregroundStyle(Theme.accent).contentTransition(.numericText(countsDown: true))
+                    Text("\(step.count)").font(.avenir(130, .bold)).foregroundStyle(Theme.accent).contentTransition(.numericText(countsDown: true))
                     Text(step.words).font(.display(.title)).id(place).transition(.push(from: .trailing))
                 }
                 .accessibilityElement(children: .combine)

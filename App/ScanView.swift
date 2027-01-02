@@ -74,10 +74,10 @@ struct ScanView: View {
             .padding()
             .accessibilityLabel("The cleaned card")
             Form {
-                Section("Look") {
+                Section(named: "Look") {
                     Picker("Look", selection: s.look) { Text("Natural").tag(Look.photo); Text("Crisp").tag(Look.clean); Text("Flat").tag(Look.graphic); Text("Ink").tag(Look.ink) }.pickerStyle(.segmented)
                 }
-                Section("Paper") {
+                Section(named: "Paper") {
                     Picker("Paper", selection: s.paper) { Text("White").tag(Paper.white); Text("Cream").tag(Paper.cream); Text("Original").tag(Paper.own) }.pickerStyle(.segmented).disabled(s.wrappedValue.unruled)
                     DisclosureGroup("Adjust") {
                         LabeledContent("Brightness") { Slider(value: s.bright, in: -1...1).accessibilityLabel("Brightness") }
@@ -89,7 +89,7 @@ struct ScanView: View {
                     artButton(.shine, art.shots.count < 2 ? "Take out shine" : "Take out more shine", "sparkles")
                     // once put together and saved, the blank sheet's place is no longer known
                     if !(art.shots.isEmpty && s.wrappedValue.quad == Art.whole) { artButton(.blank, s.wrappedValue.evened ? "Even the light again" : "Even the light", "sun.max") }
-                } header: { Text("For paintings, foil and gems") } footer: {
+                } header: { Text("For paintings, foil and gems").font(.sectionName) } footer: {
                     Text("Shine: take the card again from a little to one side. Light: put a blank white sheet where the card is and take that, from the same place.")
                 }
                 .disabled(art.busy || clean == nil)

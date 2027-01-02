@@ -1,5 +1,5 @@
-"""Draws the app's icon: Paint by Moonlight's night, with a taped index card standing in it. python3 tools/icon.py [out.png]
-Needs Chromium ($CHROME, or /opt/pw-browsers/chromium). The tape's pattern is our own, in the spirit of the first cards' tapes."""
+"""Draws the app's icon: a moonlit night over leaf-green hills, with a taped index card standing in it. python3 tools/icon.py [out.png]
+Its colours are App/Theme.swift's. Needs Chromium ($CHROME, or /opt/pw-browsers/chromium). The tape's pattern is our own, in the spirit of the first cards' tapes."""
 import math, os, pathlib, subprocess, sys, tempfile
 out = sys.argv[1] if len(sys.argv) > 1 else 'App/Assets.xcassets/AppIcon.appiconset/icon.png'
 def lattice(w, h, s):
@@ -8,7 +8,7 @@ def lattice(w, h, s):
         for c in range(int(w / s) + 2):
             for dx, dy in ((.27, 0), (-.27, 0), (0, .27), (0, -.27)):
                 o += f'<circle cx="{(c + dx) * s:.1f}" cy="{(r + dy) * s:.1f}" r="{s * .23:.1f}"/>'
-    return f'<g fill="none" stroke="#eebd5c" stroke-width="{s * .075:.1f}">{o}</g>'
+    return f'<g fill="none" stroke="#f4ce8e" stroke-width="{s * .075:.1f}">{o}</g>'
 def tape(x, y, w, h, angle, colour, art, seed):
     n = 8; bite = lambda i: (seed * 37 + i * 53) % 17
     pts = [(bite(0), 0)] + [(w - bite(i + 9), h * i / n) for i in range(n + 1)] + [(bite(i), h * i / n) for i in range(n, -1, -1)]
@@ -25,16 +25,16 @@ def gem(x, y, r):
 def star(x, y, r, o=1):
     k = r * .133
     return f'<path d="M{x} {y - r}Q{x + k} {y - k} {x + r} {y}Q{x + k} {y + k} {x} {y + r}Q{x - k} {y + k} {x - r} {y}Q{x - k} {y - k} {x} {y - r}z" fill="url(#au)" opacity="{o}"/>'
-sky = star(266, 185, 44) + star(143, 369, 20, .7) + star(450, 338, 23, .8) + star(921, 123, 21, .75) + ''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#edd089" opacity=".75"/>' for x, y, r in ((82, 225, 6), (368, 123, 7), (573, 225, 6)))
+sky = star(266, 185, 44) + star(143, 369, 20, .7) + star(450, 338, 23, .8) + star(921, 123, 21, .75) + ''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#f4ce8e" opacity=".75"/>' for x, y, r in ((82, 225, 6), (368, 123, 7), (573, 225, 6)))
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">
 <defs><filter id="s" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="5" stdDeviation="6" flood-opacity=".28"/></filter>
 <filter id="c" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="18" stdDeviation="24" flood-opacity=".42"/></filter>
-<linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2448"/><stop offset=".52" stop-color="#3a5290"/></linearGradient>
-<linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#48396e"/><stop offset="1" stop-color="#3a2d5c"/></linearGradient>
-<linearGradient id="h" x1="0" y1="0" x2="1" y2=".7"><stop offset="0" stop-color="#9a55a0"/><stop offset=".8" stop-color="#5a2b5e"/></linearGradient>
-<linearGradient id="au" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#edd089"/><stop offset="1" stop-color="#b98f32"/></linearGradient>
-<radialGradient id="l"><stop offset="0" stop-color="#edd089" stop-opacity=".42"/><stop offset="1" stop-color="#edd089" stop-opacity="0"/></radialGradient>
-<linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf7ee"/><stop offset="1" stop-color="#eae0cf"/></linearGradient>
+<linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0d10"/><stop offset=".52" stop-color="#37363f"/></linearGradient>
+<linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#384e13"/><stop offset="1" stop-color="#1d2c08"/></linearGradient>
+<linearGradient id="h" x1="0" y1="0" x2="1" y2=".7"><stop offset="0" stop-color="#679922"/><stop offset=".8" stop-color="#2a3d0f"/></linearGradient>
+<linearGradient id="au" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4ce8e"/><stop offset="1" stop-color="#cca567"/></linearGradient>
+<radialGradient id="l"><stop offset="0" stop-color="#f4ce8e" stop-opacity=".42"/><stop offset="1" stop-color="#f4ce8e" stop-opacity="0"/></radialGradient>
+<linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8f8f8"/><stop offset="1" stop-color="#ebe8e1"/></linearGradient>
 <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6ba6ff"/><stop offset="1" stop-color="#1246cf"/></linearGradient></defs>
 <rect width="1024" height="1024" fill="url(#n)"/>
 <circle cx="735" cy="305" r="265" fill="url(#l)"/>{sky}
@@ -43,8 +43,8 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">
 <path d="M0 634C190 490 400 490 610 590S850 660 1024 572V1024H0z" fill="url(#h)"/>
 <g transform="translate(512 742) rotate(-6) translate(-345 -215)">
 <rect width="690" height="430" rx="14" fill="url(#p)" filter="url(#c)"/>
-<path d="M345 352c-52-50-136-78-136-146 0-66 92-82 136-20 44-62 136-46 136 20 0 68-84 96-136 146z" fill="none" stroke="#1e1a22" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
-{tape(205, -44, 280, 92, 3, '#a3154a', lattice(290, 100, 46), 5)}
+<path d="M345 352c-52-50-136-78-136-146 0-66 92-82 136-20 44-62 136-46 136 20 0 68-84 96-136 146z" fill="none" stroke="#1b1b1d" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+{tape(205, -44, 280, 92, 3, '#6d3f23', lattice(290, 100, 46), 5)}
 {gem(600, 348, 40)}
 </g></svg>'''
 with tempfile.TemporaryDirectory() as d:

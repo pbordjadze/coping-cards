@@ -3,9 +3,9 @@ import SwiftUI
 
 /// What a handout wears: its lettering, and what it borrowed from a card.
 struct Dress {
-    var face = Handout.Letters.serif.rawValue
+    var face = "Avenir"
     /// The font of its title and headings.
-    var titleFace = Handout.Letters.serif.rawValue
+    var titleFace = "Avenir"
     var bold: Bool?
     var italic = false
     var centered = false
@@ -13,7 +13,7 @@ struct Dress {
     var ink = Color.black
     /// The size of its plain text, in points.
     var size: CGFloat = 13
-    var accent = Craft.plum
+    var accent = Craft.leaf
     var trim: UIImage?
     var tape: Tape.Pattern?
     var look: PageLook?

@@ -9,8 +9,9 @@ struct Handout: Codable, Identifiable, Equatable {
     var title = ""
     var blocks: [Block] = []
     var letters = Letters.serif
-    /// The font of its words, when it isn't one of those three, and of its title and headings, when that differs.
-    var face: String?
+    /// The font of its words, when it isn't one of those three, and of its title and headings, when that differs. A new page
+    /// starts in Avenir; one kept from before that says nothing here, and stays in the letters it was made with.
+    var face: String? = "Avenir"
     var titleFace: String?
     /// Its main colour, when it isn't the tape's or the card's.
     var color: Tint?

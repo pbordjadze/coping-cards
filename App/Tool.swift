@@ -119,7 +119,7 @@ struct ToolPicture: View {
                 .overlay { GeometryReader { g in Moon(full: 1).frame(width: 30, height: 30).position(BreathBox.corner(1, in: g.size, inset: 34)) } }
         case .senses:
             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                ForEach([5, 4, 3, 2, 1], id: \.self) { n in Text("\(n)").font(.system(size: 20 + CGFloat(n) * 6, weight: .bold, design: .serif)).foregroundStyle(Theme.accent) }
+                ForEach([5, 4, 3, 2, 1], id: \.self) { n in Text("\(n)").font(.avenir(20 + CGFloat(n) * 6, .bold)).foregroundStyle(Theme.accent) }
             }
         case .affirmations:
             AffirmationFace(words: "Small steps count.", look: .cut, art: 0.36, size: 19).background(PageLook.cut.ground.color)

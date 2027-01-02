@@ -60,9 +60,9 @@ struct ToyScreen: View {
                 // what it will be, where the page will lie, until the page opens, as bright as day
                 Image(toy.id + "-whole").resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(16).padding(.top, safe.top + 59).padding(.bottom, safe.bottom + words + 38)
-                    .background(Color(red: 0.078, green: 0.067, blue: 0.09)).accessibilityLabel(toy.shows).transition(.opacity)
+                    .background(Color(red: 0.051, green: 0.051, blue: 0.063)).accessibilityLabel(toy.shows).transition(.opacity)
             }
-            if play.broken { ContentUnavailableView("This couldn't start", systemImage: "exclamationmark.triangle", description: Text("Close it and try again.")).foregroundStyle(.white) }
+            if play.broken { ContentUnavailableView("This couldn't start", systemImage: "exclamationmark.triangle", description: Text("Close it and try again.").font(.app(.subheadline))).foregroundStyle(.white) }
         }
         .ignoresSafeArea()
         .overlay(alignment: .top) {
@@ -77,7 +77,7 @@ struct ToyScreen: View {
                     }
                     if !toy.isPainting { Button("About this", systemImage: "info") { guide.paused = true; play.tell("rules") } }
                 }
-                .labelStyle(RoundIcon(dark: toy.dark)).font(.headline).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
+                .labelStyle(RoundIcon(dark: toy.dark)).font(.app(.headline)).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
             }
             .padding(.horizontal, 20).padding(.top, 8)
         }
@@ -130,7 +130,7 @@ struct ToyScreen: View {
             VStack(spacing: 14) {
                 Text(meditation.title).font(.display(.title)).accessibilityAddTraits(.isHeader)
                 Text(meditation.about).fixedSize(horizontal: false, vertical: true)
-                Text("About \(meditation.minutes) minutes").font(.subheadline).opacity(0.9)
+                Text("About \(meditation.minutes) minutes").font(.app(.subheadline)).opacity(0.9)
                 Button { begin() } label: { MainLabel("Begin") }.mainButton()
                 Button(toy.isPainting ? "Just paint" : "Just play") { play.painting?.begin(led: false); play.view?.letGo(); guide.state = .free }.padding(.vertical, 6).foregroundStyle(toy.dark ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
             }
@@ -153,11 +153,11 @@ struct ToyScreen: View {
             if let number, let p = play.painting?.paints.first(where: { $0.id == number }) {
                 HStack(spacing: 10) {
                     PaintDot(paint: p, wide: 34)
-                    if let breath { Text(breath).font(.callout).opacity(0.85).id(breath).transition(.opacity) }
+                    if let breath { Text(breath).font(.app(.callout)).opacity(0.85).id(breath).transition(.opacity) }
                 }
                 .animation(.easeInOut(duration: 0.8), value: breath).accessibilityHidden(true)
             }
-            Text(line).font(large ? .display(.title3, weight: .medium) : .callout).multilineTextAlignment(.center)
+            Text(line).font(large ? .display(.title3, weight: .medium) : .app(.callout)).multilineTextAlignment(.center)
         }
             .padding(.horizontal, large ? 22 : 16).padding(.vertical, large ? 16 : 10)
             .glassEffect(in: .rect(cornerRadius: large ? 26 : 20))
@@ -170,19 +170,19 @@ struct ToyScreen: View {
             List {
                 if s.page == "rules" {
                     Section { ForEach(s.lines.filter { !$0.hasPrefix("The rules are above") }, id: \.self) { Text($0.replacingOccurrences(of: " The rules are above.", with: "")) } }
-                    Section("Change the rules") {
+                    Section(named: "Change the rules") {
                         ForEach(Array(s.switches.enumerated()), id: \.offset) { i, w in Toggle(w.label, isOn: Binding { w.on } set: { play.tell(["switch": ["i": i, "on": $0] as [String: Any]]) }) }
                     }
                     Section {
                         if s.demo { Button("Show me", systemImage: "play") { play.view?.show() } }
                         if !s.wings.isEmpty { Button("Where this comes from", systemImage: "globe") { play.tell("origins") } }
-                    } footer: { if let c = s.style?.credit { Text(c) } }
+                    } footer: { if let c = s.style?.credit { Text(c).font(.app(.footnote)) } }
                 } else {
                     Picker("About", selection: Binding { s.wing ?? "" } set: { play.tell(["wing": ["kind": $0]]) }) { ForEach(s.wings, id: \.kind) { Text($0.name).tag($0.kind) } }
                         .pickerStyle(.segmented).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                     ForEach(s.exhibits, id: \.title) { e in
                         Section {
-                            VStack(alignment: .leading, spacing: 4) { Text(e.title).font(.display(.headline)); Text(e.by).font(.subheadline).foregroundStyle(.secondary); Text(e.how).padding(.top, 4) }
+                            VStack(alignment: .leading, spacing: 4) { Text(e.title).font(.display(.headline)); Text(e.by).font(.app(.subheadline)).foregroundStyle(.secondary); Text(e.how).padding(.top, 4) }
                             if let see = e.see, let url = URL(string: see.url) { Link(see.label, destination: url) }
                         }
                     }
@@ -216,7 +216,7 @@ private struct PaintDot: View {
     var body: some View {
         Circle().fill(paint.color).frame(width: wide, height: wide)
             .overlay { Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1) }
-            .overlay { Text("\(paint.id)").font(.system(size: wide * 0.42, weight: .semibold, design: .rounded)).foregroundStyle(paint.dark ? .white : .black) }
+            .overlay { Text("\(paint.id)").font(.avenir(wide * 0.42, .semibold)).foregroundStyle(paint.dark ? .white : .black) }
     }
 }
 
@@ -226,7 +226,7 @@ private struct PaintRow: View {
     var hint: String
     var body: some View {
         VStack(spacing: 8) {
-            Text(painting.isStarted ? painting.paints.first { $0.id == painting.number }?.name ?? " " : hint).font(.callout).contentTransition(.opacity)
+            Text(painting.isStarted ? painting.paints.first { $0.id == painting.number }?.name ?? " " : hint).font(.app(.callout)).contentTransition(.opacity)
             // all of them in sight, in two rows
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(50), spacing: 10), count: 5), spacing: 4) {
                 ForEach(painting.paints) { p in
@@ -261,7 +261,7 @@ private struct PaintedFoot: View {
                 Spacer(minLength: 12)
                 Link("Painted with Paint by Moonlight", destination: Self.app).foregroundStyle(.white.opacity(0.75)).padding(.vertical, 8).accessibilityHint("Opens the App Store")
             }
-            .font(.footnote)
+            .font(.app(.footnote))
         }
     }
 }

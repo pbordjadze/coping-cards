@@ -3,11 +3,12 @@ import SwiftUI
 @main
 struct CopingCardsApp: App {
     @State private var library = Library()
-    init() { Theme.styleTitles() }
+    init() { Lettering.dress() }
     var body: some Scene {
         WindowGroup {
             HomeView()
                 .environment(library)
+                .font(.app(.body))
                 .tint(Theme.accent)
         }
     }

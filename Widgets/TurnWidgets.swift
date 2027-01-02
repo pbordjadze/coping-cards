@@ -106,7 +106,7 @@ struct SetWidgetView: View {
                 .accessibilityHint("Shows the next card")
                 .overlay(alignment: .bottom) { if (2...8).contains(entry.count) { Dots(at: entry.place, of: entry.count).padding(.bottom, 9).allowsHitTesting(false) } }
             } else {
-                Label("Put cards in a pack to turn them here", systemImage: "rectangle.stack").font(.footnote).foregroundStyle(.secondary).padding()
+                Label("Put cards in a pack to turn them here", systemImage: "rectangle.stack").font(.app(.footnote)).foregroundStyle(.secondary).padding()
             }
         }
         .containerBackground(.background, for: .widget)
@@ -225,7 +225,7 @@ struct StepWidgetView: View {
 
     private func senses(_ step: Exercise.Step) -> some View {
         VStack(spacing: 4) {
-            Text("\(step.count)").font(.system(size: 58, weight: .bold, design: .serif)).foregroundStyle(Theme.accent).contentTransition(.numericText(countsDown: true))
+            Text("\(step.count)").font(.avenir(58, .bold)).foregroundStyle(Theme.accent).contentTransition(.numericText(countsDown: true))
             Text(step.words).font(.display(.subheadline, weight: .semibold)).multilineTextAlignment(.center).minimumScaleFactor(0.7).id(entry.place).transition(.push(from: .trailing))
             HStack(spacing: 4) { ForEach(0..<5, id: \.self) { i in Star(lit: i < step.count).frame(width: 14, height: 14) } }.padding(.top, 4)
         }

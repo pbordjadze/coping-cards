@@ -89,7 +89,7 @@ struct SetView: View {
                         }
                 }
                 .onMove { from, to in var now = pages; now.move(fromOffsets: from, toOffset: to); keep(now) }
-            } footer: { if !pages.isEmpty { Text("Drag to reorder. Swipe to remove; it stays in your library.") } }
+            } footer: { if !pages.isEmpty { Text("Drag to reorder. Swipe to remove; it stays in your library.").font(.app(.footnote)) } }
         }
         .scrollContentBackground(.hidden)
     }
@@ -101,7 +101,7 @@ struct SetView: View {
             Group { if let card = library[p.id] { CardPicture(card: card, side: .front) } else if let h = library.handout(p.id) { HandoutPicture(handout: h) } }.frame(width: 84, height: 72)
             VStack(alignment: .leading, spacing: 2) {
                 Text(library[p.id]?.title ?? library.handout(p.id)?.name ?? "").font(.display(.headline, weight: .semibold))
-                Text(library.handout(p.id)?.filling == true ? "Filled in" : library[p.id] != nil ? "Card" : "Handout").font(.subheadline).foregroundStyle(Theme.quiet)
+                Text(library.handout(p.id)?.filling == true ? "Filled in" : library[p.id] != nil ? "Card" : "Handout").font(.app(.subheadline)).foregroundStyle(Theme.quiet)
             }
         }
         .padding(.vertical, 4)
@@ -122,7 +122,7 @@ struct Nothing: View {
                 if !type.isAccessibilitySize { NightCard().frame(width: 190) }
                 Text(title).font(.display(.title2))
             }
-        } description: { Text(words) } actions: {
+        } description: { Text(words).font(.app(.subheadline)) } actions: {
             Button(action: tap) { MainLabel(button) }.mainButton()
         }
     }
@@ -146,7 +146,7 @@ struct PickView: View {
                 }
                 .padding(20)
             }
-            .overlay { if library.cards.isEmpty, cardsOnly || library.handouts.isEmpty { ContentUnavailableView("Your library is empty", systemImage: "square.grid.2x2", description: Text("Scan a card or make a handout first.")) } }
+            .overlay { if library.cards.isEmpty, cardsOnly || library.handouts.isEmpty { ContentUnavailableView("Your library is empty", systemImage: "square.grid.2x2", description: Text("Scan a card or make a handout first.").font(.app(.subheadline))) } }
             .background(Theme.paper)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)

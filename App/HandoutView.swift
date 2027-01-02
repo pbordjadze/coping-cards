@@ -181,7 +181,7 @@ struct HandoutView: View {
             Spacer()
             format.buttonBorderShape(.circle).labelStyle(.iconOnly)
         }
-        .font(.headline)
+        .font(.app(.headline))
         .buttonStyle(.glass).controlSize(.large)
         .padding(.horizontal, 20)
         .environment(\.colorScheme, dark ? .dark : .light)
@@ -205,7 +205,7 @@ struct HandoutView: View {
                     .id(place(of: block.wrappedValue))
                     .overlay { if block.wrappedValue.kind == .drawing { Color.clear.contentShape(.rect).onTapGesture { drawing = block.wrappedValue }.accessibilityLabel("Draw on it again").accessibilityAddTraits(.isButton) } }
                     .plain(dress)
-                    .background { if touched == block.wrappedValue.id { RoundedRectangle(cornerRadius: 10).strokeBorder((dress.look == nil ? Craft.plum : dress.accent).opacity(0.35), lineWidth: 1).padding(.horizontal, -9).padding(.vertical, -5) } }
+                    .background { if touched == block.wrappedValue.id { RoundedRectangle(cornerRadius: 10).strokeBorder((dress.look == nil ? Craft.leaf : dress.accent).opacity(0.35), lineWidth: 1).padding(.horizontal, -9).padding(.vertical, -5) } }
                     .overlay(alignment: .bottomTrailing) { if block.wrappedValue.kind.hasRows, touched == block.wrappedValue.id, !typing { rows(block).transition(.opacity) } }
                     .contentShape(.rect)
                     .simultaneousGesture(TapGesture().onEnded { withAnimation(.settle) { touched = block.wrappedValue.id } })
@@ -446,7 +446,7 @@ struct DressView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Look") {
+                Section(named: "Look") {
                     LookRow(look: Binding { handout.style } set: { if $0 != handout.style { handout = handout.wearing($0) } }) {}
                         .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 0))
                 }
@@ -465,10 +465,10 @@ struct DressView: View {
                     NavigationLink { FaceList(face: $handout.text) } label: { LabeledContent("Words", value: handout.text.map(Faces.name) ?? "") }
                     Toggle("Large print", isOn: $handout.large)
                     Toggle("Center the title", isOn: $handout.centered.or(false))
-                } header: { Text("Fonts") }
-                Section("Color") { Swatches(color: $handout.color, own: handout.dress == nil ? handout.style?.accent.color ?? handout.tape?.ink ?? Craft.plum : Craft.plum) }
-                Section { Toggle("This is a card", isOn: Binding { handout.isCard } set: { handout.material = $0 ? .cards : nil }).disabled(online) } footer: { Text(online ? "Its printed QR code opens it as a card. Take it offline first to change this." : "A card can be a widget and a wallpaper, and has copies to print at the size of an index card.") }
-                Section { TextField("Your name or practice", text: $foot) } footer: { Text("Printed small at the foot of every handout.") }
+                } header: { Text("Fonts").font(.sectionName) }
+                Section(named: "Color") { Swatches(color: $handout.color, own: handout.dress == nil ? handout.style?.accent.color ?? handout.tape?.ink ?? Craft.leaf : Craft.leaf) }
+                Section { Toggle("This is a card", isOn: Binding { handout.isCard } set: { handout.material = $0 ? .cards : nil }).disabled(online) } footer: { Text(online ? "Its printed QR code opens it as a card. Take it offline first to change this." : "A card can be a widget and a wallpaper, and has copies to print at the size of an index card.").font(.app(.footnote)) }
+                Section { TextField("Your name or practice", text: $foot) } footer: { Text("Printed small at the foot of every handout.").font(.app(.footnote)) }
             }
             .navigationTitle("Page style")
             .navigationBarTitleDisplayMode(.inline)

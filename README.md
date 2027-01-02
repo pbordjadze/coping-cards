@@ -10,8 +10,9 @@ online for its QR code.
   look, `Ruled` takes printed lines off, `Art` joins several photos (shine moves, paint doesn't; a blank sheet shows
   the light), `Pieces` lifts tape, gems, stickers and lettering, `Decorate` lays them out.
   `cardtool scan|art|lift|dress` and `sheet.py` show the results as pictures; `arttest.py` measures `Art` against the truth.
-- `App/`: the screens. `Theme`, `Moonlight` and `Craft` are the look, which
-  is Paint by Moonlight's (iOS's own controls, New York titles, plum, and gold for the moon and stars alone) with this app's tape;
+- `App/`: the screens. `Theme`, `Lettering`, `Moonlight` and `Craft` are the look: iOS's own
+  controls, every word in Avenir (`.font(.app(.body))`, never a plain text style), colours measured from a lamplit corner of house
+  plants (leaf green for what matters, lamp gold for the moon and stars alone, wall white and mantel black), and this app's tape;
   the blue gem marks favorites and nothing else. The name is written once, in `project.yml`;
   `Handout` is what a page holds, `Templates` the starting points, `HandoutPage` the one view that is typed into,
   printed and sent.

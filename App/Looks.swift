@@ -79,7 +79,7 @@ extension PageLook {
         return p.out
     }
 
-    /// What every look has from Paint by Moonlight: its gold, its moonlight on dark water, its plum and its midnight.
+    /// What the looks share: a moon's gold, moonlight on dark water, plum and midnight. The app's own colours are `Theme`'s.
     static let gold = Tint(0.788, 0.635, 0.290), pale = Tint(0.965, 0.875, 0.620), plum = Tint(0.482, 0.247, 0.494), midnight = Tint(0.184, 0.247, 0.439)
 
     /// The height it is drawn at when about this much is wanted: the tiles come in whole rows.

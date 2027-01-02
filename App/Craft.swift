@@ -5,7 +5,7 @@ import SwiftUI
 enum Craft {
     static let blue = Color(red: 0.07, green: 0.22, blue: 0.58)
     /// The app's own colour, on a page: paper is white by night too, so it never changes.
-    static let plum = Color(red: 0.482, green: 0.247, blue: 0.494)
+    static let leaf = Color(red: 0.302, green: 0.431, blue: 0.122)
     static let berry = Color(red: 0.64, green: 0.08, blue: 0.29)
     static let gold = Color(red: 0.93, green: 0.74, blue: 0.36)
     static let lime = Color(red: 0.68, green: 0.75, blue: 0.20)
@@ -22,7 +22,7 @@ struct Tape: View {
         /// A tape from a newer app than this is shown as the usual one, and its page still opens.
         init(from decoder: Decoder) throws { self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .moonlight }
         /// The colour of words beside it.
-        var ink: Color { switch self { case .waves: Craft.blue; case .lattice: Craft.berry; case .suns: Craft.teal; case .moonlight: Craft.plum } }
+        var ink: Color { switch self { case .waves: Craft.blue; case .lattice: Craft.berry; case .suns: Craft.teal; case .moonlight: Craft.leaf } }
         var name: String { switch self { case .waves: "Blue tape"; case .lattice: "Berry tape"; case .suns: "Green tape"; case .moonlight: "Moonlit tape" } }
     }
     var pattern: Pattern
@@ -66,7 +66,7 @@ struct Tape: View {
                     for k in 0..<12 { let a = CGFloat(k) * .pi / 6; dot(CGPoint(x: at.x + cos(a) * h * 0.37, y: at.y + sin(a) * h * 0.37), h * 0.035, Craft.teal) }
                 }
             case .moonlight:
-                c.fill(Path(all), with: .color(Theme.midnight))
+                c.fill(Path(all), with: .color(Theme.deep))
                 // a moon, then two stars, and again
                 let step = h * 2.1
                 func star(_ x: CGFloat, _ y: CGFloat, _ d: CGFloat) { c.fill(Sparkle().path(in: CGRect(x: x - d / 2, y: y - d / 2, width: d, height: d)), with: .color(Theme.goldLight)) }

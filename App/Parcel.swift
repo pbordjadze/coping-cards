@@ -143,7 +143,7 @@ struct ParcelView: View {
                         }
                         ForEach(parcel.handouts) { h in Tile(title: h.name) { Image(systemName: "doc.text").font(.largeTitle).foregroundStyle(.tint) } }
                     }
-                    Text("Once they're in your library, you can make wallpapers and widgets from the cards.").font(.footnote).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
+                    Text("Once they're in your library, you can make wallpapers and widgets from the cards.").font(.app(.footnote)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
                 }
                 .padding(20)
             }
@@ -157,7 +157,7 @@ struct ParcelView: View {
                     Task {
                         if await library.add(parcel) { dismiss() } else { adding = false; library.problem = "These couldn't be saved. Is the iPhone full?" }
                     }
-                } label: { Group { if adding { MoonWait() } else { Text("Add to my library").font(.headline) } }.frame(minWidth: 200, minHeight: 28) }
+                } label: { Group { if adding { MoonWait() } else { Text("Add to my library").font(.app(.headline)) } }.frame(minWidth: 200, minHeight: 28) }
                     .buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large).disabled(adding)
             }
         }

@@ -50,11 +50,12 @@ struct FaceList: View {
             if search.isEmpty {
                 Section {
                     if let same { row(nil, same) }
+                    ForEach(Faces.picks.prefix(2), id: \.self) { row($0, $0) }
                     ForEach(Handout.Letters.allCases, id: \.self) { row($0.rawValue, Faces.name($0.rawValue)) }
-                    ForEach(Faces.picks, id: \.self) { row($0, $0) }
+                    ForEach(Faces.picks.dropFirst(2), id: \.self) { row($0, $0) }
                 }
             }
-            Section(search.isEmpty ? "Every font on this iPhone" : "") {
+            Section(named: search.isEmpty ? "Every font on this iPhone" : "") {
                 ForEach(Faces.all.filter { search.isEmpty ? !Faces.picks.contains($0) : $0.localizedStandardContains(search) }, id: \.self) { row($0, $0) }
             }
         }

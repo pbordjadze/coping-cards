@@ -44,7 +44,7 @@ struct DiagramTile: View {
         let paper = look?.ground.color ?? .white
         let n = diagram.start, tall = diagram.height(n)
         Tile(title: diagram.rawValue) {
-            Canvas { c, size in diagram.draw(c, size, n, look?.accent.color ?? Craft.plum, on: paper, look: look, dyes: look?.dyes()) }.aspectRatio(1 / tall, contentMode: .fit).padding(16)
+            Canvas { c, size in diagram.draw(c, size, n, look?.accent.color ?? Craft.leaf, on: paper, look: look, dyes: look?.dyes()) }.aspectRatio(1 / tall, contentMode: .fit).padding(16)
                 .frame(maxWidth: .infinity, maxHeight: .infinity).background(paper)
         }
         .frame(width: 132)

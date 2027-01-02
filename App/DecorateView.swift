@@ -32,7 +32,7 @@ struct DecorateView: View {
                 if failed { ContentUnavailableView("This card's photo couldn't be opened", systemImage: "photo.badge.exclamationmark") } else {
                     if widgets {
                         widgetFaces
-                        if library[id]?.long == true { Text("There's a lot on this card, so its words will be small. The large widget reads best.").font(.subheadline).foregroundStyle(Theme.quiet) }
+                        if library[id]?.long == true { Text("There's a lot on this card, so its words will be small. The large widget reads best.").font(.app(.subheadline)).foregroundStyle(Theme.quiet) }
                     } else { phones }
                     if let kit {
                         choices(kit)
@@ -75,7 +75,7 @@ struct DecorateView: View {
         return Button { if on { if wanted.count > 1 { wanted.remove(spot) } } else { wanted.insert(spot) } } label: {
             VStack(spacing: 10) {
                 Phone(picture: picture, clock: spot == .lock).opacity(on ? 1 : 0.4)
-                Label(name, systemImage: on ? "checkmark.circle.fill" : "circle").font(.subheadline.weight(.semibold))
+                Label(name, systemImage: on ? "checkmark.circle.fill" : "circle").font(.app(.subheadline, .semibold))
             }
         }
         .buttonStyle(Pressable())
@@ -124,7 +124,7 @@ struct DecorateView: View {
                     ForEach(faces, id: \.face) { w in
                         VStack(spacing: 8) {
                             Image(uiImage: w.image).resizable().scaledToFit().frame(height: 130).clipShape(.rect(cornerRadius: 20)).shadow(color: .black.opacity(0.12), radius: 4, y: 2)
-                            Text(["card": "The whole card", "words": "Its words", "sticker": "Its pictures", "pattern": "Its pattern"][w.face.rawValue] ?? "").font(.subheadline).foregroundStyle(Theme.quiet)
+                            Text(["card": "The whole card", "words": "Its words", "sticker": "Its pictures", "pattern": "Its pattern"][w.face.rawValue] ?? "").font(.app(.subheadline)).foregroundStyle(Theme.quiet)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -217,7 +217,7 @@ struct StepsView: View {
                     ForEach(Array(steps.enumerated()), id: \.offset) { i, words in
                         HStack(alignment: .firstTextBaseline, spacing: 14) { Text("\(i + 1)").font(.display(.title2)).foregroundStyle(.tint).frame(width: 22); Text(words) }.accessibilityElement(children: .combine)
                     }
-                    if !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(Theme.quiet) }
+                    if !note.isEmpty { Text(note).font(.app(.subheadline)).foregroundStyle(Theme.quiet) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(24)

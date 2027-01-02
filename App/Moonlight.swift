@@ -73,7 +73,7 @@ struct Moon: View {
     var waning = false
     var body: some View {
         ZStack {
-            Circle().fill(Theme.midnight)
+            Circle().fill(Theme.deep)
             MoonPhase(full: full, waning: waning).fill(LinearGradient(colors: [Theme.goldLight, Theme.gold], startPoint: .topLeading, endPoint: .bottomTrailing)).padding(1.5)
             Circle().strokeBorder(Theme.gold.opacity(0.55), lineWidth: 1)
         }
@@ -103,7 +103,7 @@ struct MoonWait: View {
                 let along = t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.8) / 2.8
                 Moon(full: still ? 0.3 : 0.06 + 0.94 * (0.5 - 0.5 * cos(along * 2 * .pi)), waning: !still && along > 0.5).frame(width: 34, height: 34)
             }
-            if !words.isEmpty { Text(words).font(.subheadline).foregroundStyle(Theme.quiet) }
+            if !words.isEmpty { Text(words).font(.app(.subheadline)).foregroundStyle(Theme.quiet) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(words.isEmpty ? "Working" : words)
@@ -147,9 +147,9 @@ private struct NightSketch: View, Animatable {
     /// What is under a line, down to the card's foot; the next area is laid over it.
     private static func under(_ line: Path) -> Path { var p = line; p.addLine(to: CGPoint(x: 300, y: 190)); p.addLine(to: CGPoint(x: 0, y: 190)); p.closeSubpath(); return p }
     private static let areas = [
-        Area(number: "1", at: CGPoint(x: 112, y: 32), paint: Color(red: 0.18, green: 0.25, blue: 0.44), shape: Path(CGRect(origin: .zero, size: size)), from: 0, long: 0.4),
-        Area(number: "4", at: CGPoint(x: 168, y: 112), paint: Color(red: 0.482, green: 0.247, blue: 0.494), shape: under(mountains), from: 0.3, long: 0.35),
-        Area(number: "2", at: CGPoint(x: 150, y: 173), paint: Color(red: 0.31, green: 0.40, blue: 0.57), shape: under(shore), from: 0.55, long: 0.3),
+        Area(number: "1", at: CGPoint(x: 112, y: 32), paint: Color(red: 0.161, green: 0.157, blue: 0.188), shape: Path(CGRect(origin: .zero, size: size)), from: 0, long: 0.4),
+        Area(number: "4", at: CGPoint(x: 168, y: 112), paint: Craft.leaf, shape: under(mountains), from: 0.3, long: 0.35),
+        Area(number: "2", at: CGPoint(x: 150, y: 173), paint: Theme.deep, shape: under(shore), from: 0.55, long: 0.3),
     ]
     private static let moon = Crescent.path(in: CGRect(x: 212, y: 24, width: 50, height: 50))
     private static let stars = [CGRect(x: 44, y: 24, width: 22, height: 22), CGRect(x: 142, y: 44, width: 13, height: 13), CGRect(x: 276, y: 78, width: 9, height: 9)].map { Sparkle(pinch: 0.1).path(in: $0) }
@@ -192,7 +192,7 @@ private struct NightSketch: View, Animatable {
         for area in Self.areas {
             var layer = c
             layer.opacity = 1 - area.amount(painted)
-            layer.draw(Text(verbatim: area.number).font(.system(size: 20, weight: .heavy, design: .serif)).foregroundStyle(Theme.quiet), at: area.at)
+            layer.draw(Text(verbatim: area.number).font(.avenir(20, .heavy)).foregroundStyle(Theme.quiet), at: area.at)
         }
     }
 }

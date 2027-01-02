@@ -28,7 +28,7 @@ struct StepFace: View {
     var set: StepSet
 
     private var look: PageLook { self.set.look }
-    private func font(_ size: CGFloat, _ weight: Font.Weight? = nil) -> Font { Faces.member(look.titleFace, weight ?? look.titleWeight, false).map { .custom($0, fixedSize: size) } ?? .system(size: size, weight: .semibold) }
+    private func font(_ size: CGFloat, _ weight: Font.Weight? = nil) -> Font { Faces.member(look.titleFace, weight ?? look.titleWeight, false).map { .custom($0, fixedSize: size) } ?? .avenir(size, .semibold) }
 
     var body: some View {
         let step = exercise.steps[place]

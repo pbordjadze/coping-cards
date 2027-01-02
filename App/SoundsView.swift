@@ -118,10 +118,10 @@ struct SoundsView: View {
                 Menu {
                     Picker("Stop after", selection: $sounds.minutes) { ForEach([15, 30, 60, 120, 0], id: \.self) { Text(long($0)).tag($0) } }
                 } label: {
-                    Label { if let e = sounds.ends { Text("Stops at \(e.formatted(date: .omitted, time: .shortened))") } else { Text(sounds.minutes == 0 ? "Plays until you stop it" : "Stops after \(long(sounds.minutes))") } } icon: { Image(systemName: "moon.zzz") }.font(.callout)
+                    Label { if let e = sounds.ends { Text("Stops at \(e.formatted(date: .omitted, time: .shortened))") } else { Text(sounds.minutes == 0 ? "Plays until you stop it" : "Stops after \(long(sounds.minutes))") } } icon: { Image(systemName: "moon.zzz") }.font(.app(.callout))
                 }
                 .tint(ink)
-                Button { sounds.playing ? sounds.stop() : sounds.play() } label: { Label(sounds.playing ? "Stop" : "Play", systemImage: sounds.playing ? "stop.fill" : "play.fill").font(.headline).frame(minWidth: 180).padding(.vertical, 4) }
+                Button { sounds.playing ? sounds.stop() : sounds.play() } label: { Label(sounds.playing ? "Stop" : "Play", systemImage: sounds.playing ? "stop.fill" : "play.fill").font(.app(.headline)).frame(minWidth: 180).padding(.vertical, 4) }
                     .buttonStyle(.glassProminent).tint(Theme.signature).controlSize(.large)
             }
             .frame(maxWidth: .infinity).padding(.vertical, 14)

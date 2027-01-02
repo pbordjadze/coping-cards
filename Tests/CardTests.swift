@@ -416,6 +416,15 @@ final class CardTests: XCTestCase {
         XCTAssertNil(CopingCards.Faces.member("Not A Font", .regular, false))
     }
 
+    /// Every weight the app's words ask for is a font the iPhone has, and a new page starts in it.
+    @MainActor func testTheAppsLettersAreAvenir() {
+        for weight in [Font.Weight.regular, .medium, .semibold, .bold, .heavy, .black] {
+            XCTAssertEqual(UIFont(name: Lettering.name(weight), size: 17)?.familyName, "Avenir")
+        }
+        XCTAssertEqual(CopingCards.Handout().text, "Avenir")
+        XCTAssertEqual(CopingCards.Handout().wearing(.ink).wearing(nil).text, "Avenir")
+    }
+
     @MainActor func testALongHandoutRunsOntoMorePages() throws {
         var h = Handout(title: "Long")
         h.blocks = (0..<30).map { Block(kind: .lines, text: "Question \($0)", rows: 3) }

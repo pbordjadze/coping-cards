@@ -12,7 +12,7 @@ struct AffirmationFace: View {
     var size: CGFloat = 20
 
     private var font: Font {
-        look.flatMap { Faces.member($0.titleFace, .semibold, false) }.map { .custom($0, fixedSize: size) } ?? .system(size: size, weight: .semibold, design: .serif)
+        look.flatMap { Faces.member($0.titleFace, .semibold, false) }.map { .custom($0, fixedSize: size) } ?? .avenir(size, .semibold)
     }
 
     var body: some View {

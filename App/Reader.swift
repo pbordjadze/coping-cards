@@ -38,10 +38,10 @@ struct Reader: View {
         .background { Theme.paper.ignoresSafeArea() }
         .overlay(alignment: .top) {
             HStack {
-                Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).font(.headline).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
+                Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).font(.app(.headline)).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
                 Spacer()
                 if open.leaves.count > 1 {
-                    Text("\(n + 1) of \(open.leaves.count)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Color.primary).padding(.horizontal, 16).padding(.vertical, 10).glassEffect()
+                    Text("\(n + 1) of \(open.leaves.count)").font(.app(.subheadline, .semibold)).monospacedDigit().foregroundStyle(Color.primary).padding(.horizontal, 16).padding(.vertical, 10).glassEffect()
                         .accessibilityAdjustableAction { way in
                             let to = way == .increment ? n + 1 : n - 1
                             if open.leaves.indices.contains(to) { withAnimation { place = open.leaves[to].id } }

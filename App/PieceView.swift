@@ -20,9 +20,9 @@ struct PieceView: View {
                     Section { Picker("Divider", selection: $block.mark.or(.line)) { ForEach(Block.Mark.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented) }
                 }
                 if block.kind.hasWords { words }
-                if block.kind != .space, !block.kind.isPicture { Section("Color") { Swatches(color: $block.color, own: block.kind == .words ? dress.ink : dress.accent) } }
+                if block.kind != .space, !block.kind.isPicture { Section(named: "Color") { Swatches(color: $block.color, own: block.kind == .words ? dress.ink : dress.accent) } }
                 if block.kind != .space, block.kind != .divider {
-                    Section { Picker("Behind it", selection: $block.frame.or(.bare)) { ForEach(Block.Frame.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented) } header: { Text("Behind it") }
+                    Section { Picker("Behind it", selection: $block.frame.or(.bare)) { ForEach(Block.Frame.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented) } header: { Text("Behind it").font(.sectionName) }
                 }
                 Section {
                     Button("Duplicate", systemImage: "plus.square.on.square") { duplicate(); dismiss() }
@@ -46,7 +46,7 @@ struct PieceView: View {
         Section {
             Picker("Diagram", selection: $block.diagram.or(.venn)) { ForEach(Diagram.allCases) { Text($0.rawValue).tag($0) } }
             if let parts = block.diagram?.parts { Stepper("Parts: \(block.diagram?.count(block.rows) ?? 0)", value: Binding { block.diagram?.count(block.rows) ?? 0 } set: { block.rows = $0 }, in: parts) }
-        } footer: { Text("Tap a part to type in it. One left empty prints blank, to write in by hand.") }
+        } footer: { Text("Tap a part to type in it. One left empty prints blank, to write in by hand.").font(.app(.footnote)) }
     }
 
     private var columns: some View {
@@ -57,7 +57,7 @@ struct PieceView: View {
     }
 
     private var words: some View {
-        Section("Words") {
+        Section(named: "Words") {
             NavigationLink { FaceList(face: $block.face, same: "Same as the page") } label: { LabeledContent("Font", value: block.face.map(Faces.name) ?? "Same as the page") }
             Stepper("Size: \(Int((block.size ?? 1) * 100))%", value: $block.size.or(1), in: 0.6...3, step: 0.1)
             HStack(spacing: 14) {
@@ -90,7 +90,7 @@ struct Swatches: View {
     /// What it is when nothing is chosen.
     var own: Color
     private static let few: [(name: String, tint: Tint)] = [
-        ("Plum", Tint(0.482, 0.247, 0.494)), ("Blue", Tint(0.07, 0.22, 0.58)), ("Berry", Tint(0.64, 0.08, 0.29)), ("Teal", Tint(0.10, 0.42, 0.47)), ("Green", Tint(0.24, 0.45, 0.16)),
+        ("Leaf", Tint(0.302, 0.431, 0.122)), ("Plum", Tint(0.482, 0.247, 0.494)), ("Blue", Tint(0.07, 0.22, 0.58)), ("Berry", Tint(0.64, 0.08, 0.29)), ("Teal", Tint(0.10, 0.42, 0.47)), ("Green", Tint(0.24, 0.45, 0.16)),
         ("Orange", Tint(0.78, 0.36, 0.07)), ("Purple", Tint(0.38, 0.22, 0.60)), ("Black", Tint(0, 0, 0)),
     ]
 

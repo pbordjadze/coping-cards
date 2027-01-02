@@ -1,25 +1,25 @@
 import SwiftUI
 import UIKit
 
-/// The look, which is Paint by Moonlight's: iOS's own controls on cool paper by day and on night, New York for titles and
-/// numbers, plum for what matters, gold for moons and stars. Pictures lead and words stay few. The blue gem is for favorites.
+/// The look: iOS's own controls, Avenir for every word (`Lettering`), and a few colours, each measured from one lamplit corner
+/// of house plants: its wall, its leaves, its lamp and its pots. Pictures lead and words stay few. The blue gem is for favorites.
 enum Theme {
-    /// Behind everything.
-    static let paper = adaptive(0xF2F1F4, 0x141117)
-    /// Cards and grouped rows, on the paper.
-    static let surface = adaptive(0xFFFFFF, 0x1F1B23)
-    /// Links, icons and choices: plum by day and, as plum is too dark to read at night, gold then.
-    static let accent = adaptive(0x7B3F7E, 0xC9A24A)
+    /// Behind everything: the wall in the light, and the black mantel by night.
+    static let paper = adaptive(0xEBE8E1, 0x0D0D10)
+    /// Cards and grouped rows, on the paper: the white pots, and the grey one by night.
+    static let surface = adaptive(0xF8F8F8, 0x292830)
+    /// Links, icons and choices: a round leaf half in shade and, as that is too dark to read at night, one in full light then.
+    static let accent = adaptive(0x4D6E1F, 0x91C156)
     /// Under the white words of the one main button on a screen, by day and by night.
-    static let signature = adaptive(0x7B3F7E, 0x7B3F7E)
-    /// The only colours of the moon and the stars.
-    static let gold = adaptive(0xC9A24A, 0xC9A24A), goldLight = adaptive(0xEDD089, 0xEDD089)
-    /// Around a star that says something: gold alone is faint on day's paper.
-    static let goldEdge = adaptive(0x8C6B22, 0xC9A24A)
-    /// The sky behind them.
-    static let midnight = adaptive(0x2F3F70, 0x2F3F70)
-    /// Lines drawn and not yet painted.
-    static let outline = adaptive(0x8E8693, 0x6E6874)
+    static let signature = adaptive(0x4D6E1F, 0x4D6E1F)
+    /// The only colours of the moon and the stars: the lamp's rim.
+    static let gold = adaptive(0xCCA567, 0xCCA567), goldLight = adaptive(0xF4CE8E, 0xF4CE8E)
+    /// Around a star that says something, as gold alone is faint on day's paper: the lamp's straw in shade.
+    static let goldEdge = adaptive(0x8E744F, 0xCCA567)
+    /// The night behind them: the darkest leaves.
+    static let deep = adaptive(0x2A3D0F, 0x2A3D0F)
+    /// Lines drawn and not yet painted: the wall in shade, and the lamp's dark band.
+    static let outline = adaptive(0x938D85, 0x7E6855)
     static let quiet = Color.primary.opacity(0.7)
     static let corner: CGFloat = 20
 
@@ -27,22 +27,6 @@ enum Theme {
         func made(_ v: Int) -> UIColor { UIColor(red: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
         return Color(UIColor { $0.userInterfaceStyle == .dark ? made(night) : made(day) })
     }
-
-    static func styleTitles() {
-        let bar = UINavigationBar.appearance()
-        bar.largeTitleTextAttributes = [.font: serif(.largeTitle, 34, .bold)]
-        bar.titleTextAttributes = [.font: serif(.headline, 17, .semibold)]
-    }
-
-    private static func serif(_ style: UIFont.TextStyle, _ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
-        let plain = UIFont.systemFont(ofSize: size, weight: weight)
-        return UIFontMetrics(forTextStyle: style).scaledFont(for: plain.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: size) } ?? plain)
-    }
-}
-
-extension Font {
-    /// New York, for titles.
-    static func display(_ style: Font.TextStyle, weight: Font.Weight = .bold) -> Font { .system(style, design: .serif, weight: weight) }
 }
 
 /// A gentle give under the finger.
@@ -74,7 +58,7 @@ struct Tile<Picture: View>: View {
                 .background { RoundedRectangle(cornerRadius: corner, style: .continuous).fill(Theme.surface).shadow(color: .black.opacity(0.08), radius: 14, y: 7) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.display(.headline, weight: .semibold)).foregroundStyle(.primary).lineLimit(2)
-                if !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(Theme.quiet).lineLimit(1) }
+                if !note.isEmpty { Text(note).font(.app(.subheadline)).foregroundStyle(Theme.quiet).lineLimit(1) }
             }
             .multilineTextAlignment(.leading)
             .padding(.horizontal, 4)
@@ -98,14 +82,14 @@ struct FootLabel: View {
     var words: String
     var wide: Bool
     init(_ words: String, wide: Bool = false) { self.words = words; self.wide = wide }
-    var body: some View { Text(words).font(.headline).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, wide ? 8 : 0).padding(.vertical, 4) }
+    var body: some View { Text(words).font(.app(.headline)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, wide ? 8 : 0).padding(.vertical, 4) }
 }
 
 /// The words on a screen's one main button, which keeps one size and one place: the foot of the screen.
 struct MainLabel: View {
     var words: String
     init(_ words: String) { self.words = words }
-    var body: some View { Text(words).font(.headline).lineLimit(1).minimumScaleFactor(0.7).frame(minWidth: 200).padding(.vertical, 4) }
+    var body: some View { Text(words).font(.app(.headline)).lineLimit(1).minimumScaleFactor(0.7).frame(minWidth: 200).padding(.vertical, 4) }
 }
 
 struct TabTitle: View {

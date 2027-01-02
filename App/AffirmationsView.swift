@@ -30,20 +30,20 @@ struct AffirmationsView: View {
                 .buttonStyle(Pressable())
                 .disabled(words.isEmpty)
                 .accessibilityHint("Shows the next one")
-            } footer: { if !words.isEmpty { Text("Tap for the next one").frame(maxWidth: .infinity) } }
+            } footer: { if !words.isEmpty { Text("Tap for the next one").font(.app(.footnote)).frame(maxWidth: .infinity) } }
             .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
-            Section("Look") {
+            Section(named: "Look") {
                 LookRow(look: Binding { look } set: { all.look = $0?.rawValue }) {}
                     .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 0))
             }
-            Section("Yours") {
+            Section(named: "Yours") {
                 ForEach(all.own) { Text($0.text) }.onDelete { all.own.remove(atOffsets: $0) }
                 HStack {
                     TextField("Write your own", text: $new).focused($writing).submitLabel(.done).onSubmit(add)
                     if !new.isEmpty { Button("Add", action: add).fontWeight(.semibold).buttonStyle(.borderless) }
                 }
             }
-            Section("Ready-made") {
+            Section(named: "Ready-made") {
                 ForEach(Affirmations.ready.indices, id: \.self) { i in
                     Toggle(Affirmations.ready[i], isOn: Binding { !all.hidden.contains(i) } set: { if $0 { all.hidden.remove(i) } else { all.hidden.insert(i) } })
                 }
