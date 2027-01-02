@@ -1,0 +1,18 @@
+name: Live wallpaper
+on:
+  push:
+    paths: ['tools/livewallpaper/**', '.github/workflows/livewallpaper.yml']
+permissions: { contents: read }
+concurrency: { group: 'livewallpaper-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  verify:
+    # Photos' own loader is only on a Mac; this takes one for about a minute
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          swiftc -swift-version 5 -o "$RUNNER_TEMP/verify" tools/livewallpaper/main.swift
+          ditto -x -k tools/livewallpaper/moonlit-lake.zip "$RUNNER_TEMP/out"
+          cd "$RUNNER_TEMP/out/Moonlit lake.pvt"
+          "$RUNNER_TEMP/verify" "Moonlit lake.JPG" "Moonlit lake.MOV"

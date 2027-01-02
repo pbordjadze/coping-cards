@@ -76,6 +76,8 @@ online for its QR code.
   unchanged, fetched at one commit by `ci/moonlight.sh` (run it before `xcodegen generate`) and built as a framework;
   `Painting.swift` is all this app sees of it, and `Seams.swift` answers what that code asks of its app. The picture is drawn
   in code: `tools/moonlight/lake.py`, and `make.sh` turns it into the painting.
+- `tools/livewallpaper/`: the moonlit lake as a moving Lock Screen, a Live Photo made without a Mac. `night.py` draws it,
+  `pack.py` pairs the still with its film, and says what the Lock Screen is known to take. A test, not in the app.
 - `App/Online.swift` puts cards at cards.beauregardhotel.org; the first ones stay at paulbordjadze.com/cards, where their
   printed codes point. `App/CodeView.swift` reads a printed QR code from either and brings its card in.
 - `project.yml` makes the Xcode project: `xcodegen generate`, then open `CopingCards.xcodeproj`.
