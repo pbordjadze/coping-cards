@@ -71,6 +71,12 @@ struct Meditation: Decodable, Identifiable, Hashable {
 
         /// When each shape starts to fill.
         var moments: [Double] { (0..<breaths).flatMap { b in (0..<each).map { after + Double(b) * every + Double($0) * 0.8 } } }
+
+        /// What to do now, this far into the line: in for four seconds, and out while the shapes fill.
+        func breath(at t: Double) -> String {
+            if breaths == 1 { return "Tap it, or just watch" }
+            return t >= after && (t - after).truncatingRemainder(dividingBy: every) < every - 4 ? "and slowly out" : "Breathe in"
+        }
     }
 
     /// What the guide's own unseen finger does to the toy, as the line begins: the same few moves suit any toy.

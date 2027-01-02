@@ -8,7 +8,7 @@
   "id": "lake",
   "name": "Moonlit lake",
   "hint": "Pick a paint, then tap its numbers",
-  "shows": "A crescent moon over a lake, with hills, reeds and a small boat",
+  "shows": "A crescent moon over a lake, with hills, reeds and a small sailboat",
   "dark": true,
   "painting": true
  },
@@ -17,17 +17,17 @@
   {"say": "This page is as bright as day. Together we'll bring the evening in.", "rest": 4},
   {"say": "You can tap the shapes as we go. Or only watch, and they'll fill on their own.", "rest": 5},
   {"say": "Breathe in. And as you breathe out, let the color spread.", "rest": 2},
-  {"say": "Number 1 is the night sky, far from the moon.", "lasts": 31, "paint": {"number": 1, "each": 3, "after": 4, "every": 10, "breaths": 3}},
-  {"say": "Number 2, a little softer. In, and slowly out.", "lasts": 31, "paint": {"number": 2, "each": 4, "after": 4, "every": 10, "breaths": 3}},
+  {"say": "Number 1 is the night sky, far from the moon.", "lasts": 31, "paint": {"number": 1, "each": 4, "after": 4, "every": 10, "breaths": 3}},
+  {"say": "Number 2 is the same night, a little softer.", "lasts": 31, "paint": {"number": 2, "each": 4, "after": 4, "every": 10, "breaths": 3}},
   {"say": "Number 4 is clouds, and the air around the moon.", "lasts": 31, "paint": {"number": 4, "each": 1, "after": 4, "every": 10, "breaths": 3}},
   {"say": "Number 5 is the moon's glow. There's no rush.", "lasts": 31, "paint": {"number": 5, "each": 2, "after": 4, "every": 10, "breaths": 3}},
   {"say": "Number 8, the hills going quiet in the dark.", "lasts": 31, "paint": {"number": 8, "each": 4, "after": 4, "every": 10, "breaths": 3}},
-  {"say": "Number 9 is the shore beside you, and a boat at rest.", "lasts": 21, "paint": {"number": 9, "each": 1, "after": 4, "every": 10, "breaths": 2}},
+  {"say": "Number 9 is the shore beside you, and a boat at rest.", "lasts": 31, "paint": {"number": 9, "each": 1, "after": 4, "every": 10, "breaths": 3}},
   {"say": "Number 7 is the water. If your mind wanders, that's what minds do.", "lasts": 31, "paint": {"number": 7, "each": 4, "after": 4, "every": 10, "breaths": 3}},
-  {"say": "Number 10, small ripples. In, and slowly out.", "lasts": 31, "paint": {"number": 10, "each": 4, "after": 4, "every": 10, "breaths": 3}},
-  {"say": "Number 3 is light: stars, a lantern, the moon on the water.", "lasts": 41, "paint": {"number": 3, "each": 3, "after": 4, "every": 10, "breaths": 4}},
+  {"say": "Number 10 is ripples, coming and going.", "lasts": 31, "paint": {"number": 10, "each": 4, "after": 4, "every": 10, "breaths": 3}},
+  {"say": "Number 3 is light: stars, a sail, the moon on the water.", "lasts": 41, "paint": {"number": 3, "each": 3, "after": 4, "every": 10, "breaths": 4}},
   {"say": "Last, the moon. It's yours to fill, whenever you like.", "lasts": 26, "paint": {"number": 6, "each": 1, "after": 18, "every": 10, "breaths": 1}},
   {"say": "Evening came, one breath at a time.", "rest": 6},
-  {"say": "Look for as long as you like. This slower breath can go with you.", "rest": 7}
+  {"say": "This slower breath can go with you, wherever you are.", "rest": 7}
  ]
 }

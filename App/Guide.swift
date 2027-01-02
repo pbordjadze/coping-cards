@@ -12,6 +12,8 @@ extension Meditation {
     var state = State.ready
     private(set) var place = 0
     private(set) var line: Meditation.Line?
+    /// Under a line that paints: in, or out.
+    private(set) var breath: String?
     var paused = false { didSet { if paused != oldValue { turned() } } }
 
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -39,6 +41,7 @@ extension Meditation {
     /// One line from first word to last of its quiet. False when it was stopped.
     private func lead(_ l: Meditation.Line, _ i: Int) async -> Bool {
         line = l
+        breath = l.paint?.breath(at: 0)
         place = i
         if UIAccessibility.isVoiceOverRunning {
             // VoiceOver reads it, once it has said what the button did
@@ -61,6 +64,8 @@ extension Meditation {
             last = now
             if paused { continue }
             t += d
+            let b = l.paint?.breath(at: t)
+            if b != breath { breath = b }
             while let m = moments.first, t >= m { moments.removeFirst(); play?.painting?.leadOn() }
             if l.paint != nil, play?.painting?.isComplete == true { end = min(end, t + 4) }
             if t >= end { return true }

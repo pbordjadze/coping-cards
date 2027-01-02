@@ -44,7 +44,7 @@ import simd
         guard let template = await Background.run({ try? Template(encoded: Data(contentsOf: file)) }) else { return nil }
         // making the canvas ready takes a while, and would hold up the screen
         _ = await RenderContext.ready()
-        return await MoonlightPainting(.make(template: template, nicknameVersion: 2), shows)
+        return await MoonlightPainting(.make(template: template, nicknameSeed: 24, nicknameVersion: 2), shows)
     }
 
     private init(_ session: PaintingSession, _ shows: String) {

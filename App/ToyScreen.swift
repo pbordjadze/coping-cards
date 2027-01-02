@@ -52,7 +52,13 @@ struct ToyScreen: View {
             if !toy.isPainting {
                 ToyView(toy: toy, play: play).accessibilityLabel(toy.shows)
             } else if let p = play.painting {
-                MoonlightCanvas(p, top: safe.top + 59, bottom: safe.bottom + words + 38).allowsHitTesting(guide.state != .ready).transition(.opacity)
+                MoonlightCanvas(p, top: safe.top + 59, bottom: safe.bottom + words + 38).allowsHitTesting(guide.state != .ready).accessibilityHidden(guide.state == .ready).transition(.opacity)
+            }
+            if toy.isPainting, guide.state == .ready {
+                // what it will be, where the page will lie, until the page opens, as bright as day
+                Image(toy.id + "-whole").resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(16).padding(.top, safe.top + 59).padding(.bottom, safe.bottom + words + 38)
+                    .background(Color(red: 0.078, green: 0.067, blue: 0.09)).accessibilityLabel(toy.shows).transition(.opacity)
             }
             if play.broken { ContentUnavailableView("This couldn't start", systemImage: "exclamationmark.triangle", description: Text("Close it and try again.")).foregroundStyle(.white) }
         }
@@ -69,13 +75,13 @@ struct ToyScreen: View {
                     }
                     if !toy.isPainting { Button("About this", systemImage: "info") { guide.paused = true; play.tell("rules") } }
                 }
-                .labelStyle(.iconOnly).font(.headline).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
+                .labelStyle(RoundIcon()).font(.headline).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
             }
             .padding(.horizontal, 20).padding(.top, 8)
         }
         .background(alignment: .bottom) {
             if toy.isPainting, let l = meditation.lines.filter({ $0.paint != nil }).max(by: { $0.say.count < $1.say.count }) {
-                said(l.say, large: true, in: l.paint?.number).dynamicTypeSize(...DynamicTypeSize.accessibility1).padding(.horizontal, 24).hidden()
+                said(l.say, large: true, in: l.paint?.number, breath: "Breathe in").dynamicTypeSize(...DynamicTypeSize.accessibility1).padding(.horizontal, 24).hidden()
                     .onGeometryChange(for: Double.self) { $0.size.height } action: { words = $0 }
             }
         }
@@ -122,7 +128,7 @@ struct ToyScreen: View {
             VStack(spacing: 14) {
                 Text(meditation.title).font(.display(.title)).accessibilityAddTraits(.isHeader)
                 Text(meditation.about).fixedSize(horizontal: false, vertical: true)
-                Text("About \(meditation.minutes) minutes").font(.subheadline).foregroundStyle(.secondary)
+                Text("About \(meditation.minutes) minutes").font(.subheadline).opacity(0.8)
                 Button { begin() } label: { MainLabel("Begin") }.mainButton()
                 Button(toy.isPainting ? "Just paint" : "Just play") { play.painting?.begin(led: false); guide.state = .free }.padding(.vertical, 6)
             }
@@ -132,17 +138,23 @@ struct ToyScreen: View {
             .glassEffect(in: .rect(cornerRadius: 30))
             .disabled(toy.isPainting && play.painting == nil)
         case .leading:
-            if let line = guide.line { said(line.say, large: true, in: line.paint?.number).id(guide.place).opacity(guide.paused ? 0.6 : 1) }
+            if let line = guide.line { said(line.say, large: true, in: line.paint?.number, breath: guide.breath).id(guide.place).opacity(guide.paused ? 0.6 : 1) }
         case .free:
             if let p = play.painting {
-                if p.isComplete { PaintedFoot { guide.state = .ready; p.begin(led: false) } } else { PaintRow(painting: p, hint: toy.hint) }
+                if p.isComplete { PaintedFoot { guide.state = .ready; p.begin(led: false) } done: { dismiss() } } else { PaintRow(painting: p, hint: toy.hint) }
             } else if let line = play.words?.caption ?? (play.touched ? nil : toy.hint) { said(line, large: false) }
         }
     }
 
-    private func said(_ line: String, large: Bool, in number: Int? = nil) -> some View {
+    private func said(_ line: String, large: Bool, in number: Int? = nil, breath: String? = nil) -> some View {
         VStack(spacing: 10) {
-            if let number, let p = play.painting?.paints.first(where: { $0.id == number }) { PaintDot(paint: p, wide: 34).accessibilityHidden(true) }
+            if let number, let p = play.painting?.paints.first(where: { $0.id == number }) {
+                HStack(spacing: 10) {
+                    PaintDot(paint: p, wide: 34)
+                    if let breath { Text(breath).font(.callout).opacity(0.85).id(breath).transition(.opacity) }
+                }
+                .animation(.easeInOut(duration: 0.8), value: breath).accessibilityHidden(true)
+            }
             Text(line).font(large ? .display(.title3, weight: .medium) : .callout).multilineTextAlignment(.center)
         }
             .padding(.horizontal, large ? 22 : 16).padding(.vertical, large ? 16 : 10)
@@ -185,6 +197,11 @@ struct ToyScreen: View {
     }
 }
 
+/// Just the picture, in a button as large as the ones beside it.
+private struct RoundIcon: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.icon.frame(width: 22, height: 22) }
+}
+
 /// A paint, with its number on it as on the page.
 private struct PaintDot: View {
     var paint: MoonlightPainting.Paint
@@ -196,47 +213,48 @@ private struct PaintDot: View {
     }
 }
 
-/// The paints with something left to fill. The one in hand says its name.
+/// The paints. The one in hand says its name, and one with nothing left to fill steps back.
 private struct PaintRow: View {
     var painting: MoonlightPainting
     var hint: String
     var body: some View {
         VStack(spacing: 8) {
             Text(painting.isStarted ? painting.paints.first { $0.id == painting.number }?.name ?? " " : hint).font(.callout).contentTransition(.opacity)
-            ScrollViewReader { all in
-                ScrollView(.horizontal) {
-                    HStack(spacing: 6) {
-                        ForEach(painting.paints.filter { painting.left($0.id) > 0 }) { p in
-                            let held = p.id == painting.number
-                            Button { painting.choose(p.id) } label: {
-                                PaintDot(paint: p, wide: 42).padding(4).overlay { if held { Circle().strokeBorder(.white, lineWidth: 2.5) } }
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("\(p.id), \(p.name)").accessibilityValue("\(painting.left(p.id)) left").accessibilityAddTraits(held ? .isSelected : [])
-                        }
+            // all of them in sight, in two rows
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(50), spacing: 10), count: 5), spacing: 4) {
+                ForEach(painting.paints) { p in
+                    let held = p.id == painting.number, left = painting.left(p.id)
+                    Button { painting.choose(p.id) } label: {
+                        PaintDot(paint: p, wide: 42).padding(4).overlay { if held { Circle().strokeBorder(.white, lineWidth: 2.5) } }
                     }
-                    .padding(.horizontal, 14)
+                    .buttonStyle(.plain).disabled(left == 0).opacity(left == 0 ? 0.25 : 1)
+                    .accessibilityLabel("\(p.id), \(p.name)").accessibilityValue(left == 0 ? "Done" : "\(left) left").accessibilityAddTraits(held ? .isSelected : [])
                 }
-                .scrollIndicators(.hidden)
-                .onChange(of: painting.number) { withAnimation { all.scrollTo(painting.number, anchor: .center) } }
             }
         }
+        .padding(.horizontal, 18)
         .padding(.vertical, 12)
         .glassEffect(in: .rect(cornerRadius: 28))
-        .clipShape(.rect(cornerRadius: 28))
         .animation(.easeInOut(duration: 0.3), value: painting.number)
     }
 }
 
-/// Under a finished painting: once more, and, small, where the painting is from.
+/// Under a finished painting: a last word, the way out, once more, and, small, where the painting is from.
 private struct PaintedFoot: View {
     var again: () -> Void
+    var done: () -> Void
+    init(again: @escaping () -> Void, done: @escaping () -> Void) { self.again = again; self.done = done }
     private static let app = URL(string: "https://apps.apple.com/us/app/paint-by-moonlight/id6823199793")!
     var body: some View {
-        VStack(spacing: 12) {
-            Button("Start over", action: again).buttonStyle(.glass).controlSize(.large)
-            Link("Painted with Paint by Moonlight", destination: Self.app).font(.footnote).foregroundStyle(.white.opacity(0.75)).padding(.vertical, 8)
-                .accessibilityHint("Opens the App Store")
+        VStack(spacing: 10) {
+            Text("It's evening. Stay as long as you like.").font(.display(.title3, weight: .medium)).multilineTextAlignment(.center)
+            Button(action: done) { MainLabel("Done") }.mainButton()
+            HStack(spacing: 0) {
+                Button("Paint it again", action: again).padding(.vertical, 8)
+                Spacer(minLength: 12)
+                Link("Painted with Paint by Moonlight", destination: Self.app).foregroundStyle(.white.opacity(0.75)).padding(.vertical, 8).accessibilityHint("Opens the App Store")
+            }
+            .font(.footnote)
         }
     }
 }

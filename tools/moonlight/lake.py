@@ -94,14 +94,14 @@ def draw():
     def cloud(name, cx, cy, r, h):
         p.shape(name, curve([(cx - r, cy), (cx - r * 0.55, cy - h * 0.55), (cx - r * 0.1, cy - h * 0.35), (cx + r * 0.3, cy - h * 0.8), (cx + r * 0.72, cy - h * 0.3), (cx + r, cy), (cx + r * 0.5, cy + h * 0.28), (cx, cy + h * 0.2), (cx - r * 0.5, cy + h * 0.32)], closed=True))
     cloud("near sky", 190, 330, 330, 86)
-    cloud("glow", 60, 400, 250, 58)
+    cloud("glow", 20, 446, 236, 62)
     cloud("near sky", 1060, 660, 300, 80)
     cloud("glow", 470, 640, 250, 62)
     cloud("near sky", 300, 715, 240, 50)
     cloud("near sky", 1090, 130, 240, 62)
     # the moon: a crescent, and the rest of it waiting
     p.disc("near sky", x, y, 142)
-    lit = [(142 * math.sin(a), -142 * math.cos(a)) for a in np.linspace(math.radians(-14), math.radians(214), 60)]
+    lit = [(142 * math.sin(a), -142 * math.cos(a)) for a in np.linspace(math.radians(-14), math.radians(214), 240)]
     (ax, ay), (bx, by) = lit[0], lit[-1]
     inner = []
     for t in np.linspace(0, 1, 40):  # the edge of the dark, bulging toward the lit side
@@ -121,25 +121,25 @@ def draw():
     for name, cx, cy, r, h in (
         ("ripples", 170, 1000, 260, 44), ("ripples", 1110, 1010, 200, 44), ("hills", 430, 1075, 230, 46),
         ("ripples", 60, 1130, 230, 52), ("ripples", 1120, 1140, 210, 56), ("hills", 1060, 1235, 260, 58),
-        ("ripples", 330, 1215, 270, 60), ("hills", 60, 1290, 250, 62), ("ripples", 1110, 1345, 250, 64),
+        ("ripples", 150, 1225, 260, 62), ("hills", 60, 1310, 200, 62), ("ripples", 1110, 1345, 250, 64),
         ("ripples", 380, 1390, 250, 66), ("hills", 1000, 1465, 250, 64),
     ):
         p.lens(name, cx, cy, r, h)
     # the moon's path on the water, widening as it nears
-    for i, (cy, r, h) in enumerate(((975, 62, 34), (1030, 96, 40), (1095, 84, 44), (1165, 124, 50), (1245, 108, 54), (1330, 158, 62), (1425, 140, 64))):
-        p.lens("moonlight" if i % 2 == 0 else "glow", x + (-16, 14, -8, 18, -20, 8, -4)[i], cy, r, h)
-    # a boat with no one in it, at rest
-    p.lens("hills", 330, 1322, 170, 40)
-    p.shape("shore", curve([(185, 1252), (330, 1276), (478, 1246), (436, 1318), (330, 1332), (226, 1320)], closed=True))
-    p.shape("moonlight", curve([(318, 1262), (330, 1196), (366, 1196), (378, 1262), (348, 1274)], closed=True))
+    for i, (cy, r, h) in enumerate(((976, 66, 36), (1030, 118, 42), (1094, 74, 44), (1164, 156, 50), (1244, 98, 56), (1330, 196, 62), (1424, 128, 66))):
+        p.lens("moonlight" if i % 2 == 0 else "glow", x + (-6, 22, -34, 10, 40, -18, 30)[i], cy, r, h)
+    # a small boat at rest, its sail lit
+    p.lens("hills", 385, 1338, 190, 46)
+    p.shape("shore", curve([(245, 1262), (390, 1284), (538, 1256), (496, 1328), (390, 1342), (286, 1330)], closed=True))
+    p.shape("moonlight", curve([(372, 1262), (384, 1180), (376, 1098)]) + curve([(376, 1098), (450, 1170), (492, 1256)]) + [(430, 1266)])
     # the near bank and its reeds
     p.below("shore", [(-9, 1500), (160, 1470), (360, 1545), (600, 1580), (840, 1545), (1040, 1490), (W + 9, 1465)])
     p.below("hills", [(-9, 1600), (200, 1572), (420, 1625), (640, 1650), (880, 1625), (1080, 1585), (W + 9, 1570)])
-    for bx, by, tx, ty, w in ((95, 1560, 60, 1150, 17), (150, 1560, 190, 1290, 15), (1050, 1560, 1010, 1215, 16), (1120, 1560, 1140, 1060, 18)):
+    for bx, by, tx, ty, w in ((128, 1560, 112, 1150, 17), (212, 1560, 204, 1365, 15), (965, 1580, 925, 1235, 16), (1050, 1560, 1062, 1070, 18)):
         mx, my = (bx + tx) / 2 + (tx - bx) * 0.1, (by + ty) / 2
         p.shape("shore", curve([(bx - w * 0.8, by), (mx - w * 0.5, my), (tx - 4, ty)]) + curve([(tx + 4, ty), (mx + w * 0.5, my), (bx + w * 0.8, by)]))
         p.disc("shore", tx + (bx - tx) * 0.12, ty + 92, w * 0.95, 58)
-    for bx, by, tx, ty in ((60, 1540, -10, 1330), (200, 1540, 300, 1400)):
+    for bx, by, tx, ty in ((270, 1570, 345, 1452),):
         p.shape("shore", curve([(bx - 15, by), ((bx + tx) / 2 - 11, (by + ty) / 2 - 30), (tx, ty)]) + curve([(tx, ty), ((bx + tx) / 2 + 13, (by + ty) / 2 - 8), (bx + 15, by)]))
     return np.asarray(p.image)
 
@@ -151,8 +151,8 @@ def settle(a):
     return votes.argmax(2)
 
 
-def absorb(a, least=2600):
-    """Scraps too small to paint join the neighbor they touch most."""
+def absorb(a, least=4600):
+    """Scraps too small for a finger join the neighbor they touch most. What is lit may be smaller: it is easy to see."""
     while True:
         seen = np.zeros((H, W), bool)
         scraps = 0
@@ -171,7 +171,7 @@ def absorb(a, least=2600):
                         elif not seen[q]:
                             seen[q] = True
                             heap.append(q)
-            if len(area) < least:
+            if len(area) < (1500 if NAMES[color] == "moonlight" else least):
                 ys, xs = zip(*area)
                 a[list(ys), list(xs)] = max(touch, key=touch.get)
                 scraps += 1
