@@ -36,6 +36,8 @@ struct PieceView: View {
         .tint(Theme.accent)
         .presentationDetents([.medium, .large])
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+        // the page's colours would come through the system's glass
+        .presentationBackground(Theme.paper)
     }
 
     private var rowsName: String { switch block.kind { case .table: "Rows: \(block.rows)"; case .space: "Height: \(block.rows)"; default: "Lines: \(block.rows)" } }
