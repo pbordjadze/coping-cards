@@ -45,7 +45,22 @@ extension Library {
     }
 
     /// Typed cards from before they had a picture, or whose last words weren't drawn in time.
-    func pressTheRest() async { await settle(handouts.filter(\.isCard).map { .handout($0.id) }) }
+    func pressTheRest() async {
+        await redrawOnce()
+        await settle(handouts.filter(\.isCard).map { .handout($0.id) })
+    }
+
+    /// After the app's own tape and colour change, the typed cards that wear them are drawn again, once, so that a card's
+    /// picture on a widget matches its page. Raise `palette` with the next change.
+    private func redrawOnce() async {
+        let palette = 2, key = "typedCardsPalette"
+        guard UserDefaults.standard.integer(forKey: key) < palette else { return }
+        for h in handouts where h.isCard && h.style == nil && h.tape == .moonlight && self[h.id] != nil {
+            press(h.id)
+            await pressing[h.id]?.value
+        }
+        UserDefaults.standard.set(palette, forKey: key)
+    }
 }
 
 extension Handout {

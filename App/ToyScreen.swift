@@ -62,7 +62,7 @@ struct ToyScreen: View {
                     .padding(16).padding(.top, safe.top + 59).padding(.bottom, safe.bottom + words + 38)
                     .background(Color(red: 0.051, green: 0.051, blue: 0.063)).accessibilityLabel(toy.shows).transition(.opacity)
             }
-            if play.broken { ContentUnavailableView("This couldn't start", systemImage: "exclamationmark.triangle", description: Text("Close it and try again.").font(.app(.subheadline))).foregroundStyle(.white) }
+            if play.broken { Nothing("This couldn't start", "exclamationmark.triangle", "Close it and try again.").foregroundStyle(.white) }
         }
         .ignoresSafeArea()
         .overlay(alignment: .top) {

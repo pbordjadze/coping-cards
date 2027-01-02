@@ -90,7 +90,7 @@ struct ScanView: View {
                     // once put together and saved, the blank sheet's place is no longer known
                     if !(art.shots.isEmpty && s.wrappedValue.quad == Art.whole) { artButton(.blank, s.wrappedValue.evened ? "Even the light again" : "Even the light", "sun.max") }
                 } header: { Text("For paintings, foil and gems").font(.sectionName) } footer: {
-                    Text("Shine: take the card again from a little to one side. Light: put a blank white sheet where the card is and take that, from the same place.")
+                    Text("Shine: take the card again from a little to one side. Light: put a blank white sheet where the card is and take that, from the same place.").font(.app(.footnote))
                 }
                 .disabled(art.busy || clean == nil)
                 Section {

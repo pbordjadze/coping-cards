@@ -121,7 +121,7 @@ struct CodePage: View {
             if busy { MoonWait().frame(maxWidth: .infinity) }
             if let told { Text(told).font(.app(.callout)) }
         } footer: {
-            Text("A QR code opens the card from a page online. Anyone with the code can see it, so leave out names and anything private.")
+            Text("A QR code opens the card from a page online. Anyone with the code can see it, so leave out names and anything private.").font(.app(.footnote))
         }
     }
 

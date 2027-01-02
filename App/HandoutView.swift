@@ -450,7 +450,7 @@ struct DressView: View {
                     LookRow(look: Binding { handout.style } set: { if $0 != handout.style { handout = handout.wearing($0) } }) {}
                         .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 0))
                 }
-                Section(library.scanned.isEmpty ? "Tape" : "Tape, or match a card") {
+                Section(named: library.scanned.isEmpty ? "Tape" : "Tape, or match a card") {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 14) {
                                 choice(nil) { Image(systemName: "circle.slash").font(.title2).foregroundStyle(.secondary) }.accessibilityLabel("Plain")

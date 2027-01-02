@@ -18,8 +18,8 @@ enum Theme {
     static let goldEdge = adaptive(0x8E744F, 0xCCA567)
     /// The night behind them: the darkest leaves.
     static let deep = adaptive(0x2A3D0F, 0x2A3D0F)
-    /// Lines drawn and not yet painted: the wall in shade, and the lamp's dark band.
-    static let outline = adaptive(0x938D85, 0x7E6855)
+    /// Lines drawn and not yet painted: the wall in shade, a little darker so it shows, and the lamp's dark band.
+    static let outline = adaptive(0x827C74, 0x7E6855)
     static let quiet = Color.primary.opacity(0.7)
     static let corner: CGFloat = 20
 
@@ -90,6 +90,15 @@ struct MainLabel: View {
     var words: String
     init(_ words: String) { self.words = words }
     var body: some View { Text(words).font(.app(.headline)).lineLimit(1).minimumScaleFactor(0.7).frame(minWidth: 200).padding(.vertical, 4) }
+}
+
+/// Where there is nothing to show, and why. The system's own, in the app's letters.
+struct Nothing: View {
+    var title: String, icon: String, words: String
+    init(_ title: String, _ icon: String, _ words: String = "") { self.title = title; self.icon = icon; self.words = words }
+    var body: some View {
+        ContentUnavailableView { Label { Text(title).font(.display(.title2)) } icon: { Image(systemName: icon) } } description: { if !words.isEmpty { Text(words).font(.app(.subheadline)) } }
+    }
 }
 
 struct TabTitle: View {

@@ -85,7 +85,7 @@ targets:
   CardWidgets:
     type: app-extension
     platform: iOS
-    sources: [Widgets, Shared, App/Craft.swift, App/Moonlight.swift, App/Theme.swift, App/Looks.swift, App/LookArt.swift, App/LookParts.swift, App/LookSteps.swift, App/StepFace.swift, App/FaceFinder.swift, App/AffirmationFace.swift]
+    sources: [Widgets, Shared, App/Craft.swift, App/Moonlight.swift, App/Theme.swift, App/Looks.swift, App/LookArt.swift, App/LookParts.swift, App/LookSteps.swift, App/StepFace.swift, App/FaceFinder.swift, App/AffirmationFace.swift, App/Lettering.swift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.pbordjadze.copingcards.widgets
@@ -121,6 +121,7 @@ targets:
       - App/StepFace.swift
       - App/FaceFinder.swift
       - App/AffirmationFace.swift
+      - App/Lettering.swift
     dependencies:
       - target: CopingCards
       - target: PaintByMoonlight

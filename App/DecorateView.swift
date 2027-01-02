@@ -29,7 +29,7 @@ struct DecorateView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                if failed { ContentUnavailableView("This card's photo couldn't be opened", systemImage: "photo.badge.exclamationmark") } else {
+                if failed { Nothing("This card's photo couldn't be opened", "photo.badge.exclamationmark") } else {
                     if widgets {
                         widgetFaces
                         if library[id]?.long == true { Text("There's a lot on this card, so its words will be small. The large widget reads best.").font(.app(.subheadline)).foregroundStyle(Theme.quiet) }

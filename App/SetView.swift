@@ -146,7 +146,7 @@ struct PickView: View {
                 }
                 .padding(20)
             }
-            .overlay { if library.cards.isEmpty, cardsOnly || library.handouts.isEmpty { ContentUnavailableView("Your library is empty", systemImage: "square.grid.2x2", description: Text("Scan a card or make a handout first.").font(.app(.subheadline))) } }
+            .overlay { if library.cards.isEmpty, cardsOnly || library.handouts.isEmpty { Nothing("Your library is empty", "square.grid.2x2", "Scan a card or make a handout first.") } }
             .background(Theme.paper)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -206,7 +206,7 @@ struct SendList: View {
                 if codes { NavigationLink(value: UseView.Next.code) { Choice(title: "As a QR code", note: "They scan it, and the card opens on their phone", icon: "qrcode") } }
                 if !prints { NavigationLink(value: UseView.Next.print) { Choice(title: "Print", icon: "printer") } }
                 if prints { Button { if let pdf { printOut(pdf, name) } } label: { Choice(title: "Print", icon: "printer") }.disabled(pdf == nil) }
-            } footer: { if ready, pictures.isEmpty, pdf == nil { Text("These couldn't be made. Is the iPhone full?") } else if pack != nil { Text(tools ? "The cards and handouts go; the tools stay in the app. In a group text, everyone sees each other's number." : "In a group text, everyone sees each other's number.") } }
+            } footer: { if ready, pictures.isEmpty, pdf == nil { Text("These couldn't be made. Is the iPhone full?").font(.app(.footnote)) } else if pack != nil { Text(tools ? "The cards and handouts go; the tools stay in the app. In a group text, everyone sees each other's number." : "In a group text, everyone sees each other's number.").font(.app(.footnote)) } }
             if !ready { MoonWait(words: "Getting it ready").frame(maxWidth: .infinity).listRowBackground(Color.clear) }
         }
         .animation(.settle, value: ready)

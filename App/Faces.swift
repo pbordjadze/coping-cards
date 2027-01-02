@@ -67,7 +67,7 @@ struct FaceList: View {
     private func row(_ value: String?, _ name: String) -> some View {
         Button { face = value; dismiss() } label: {
             HStack {
-                Text(name).font(value.map { Faces.font($0, 20) } ?? .body).foregroundStyle(Color.primary)
+                Text(name).font(value.map { Faces.font($0, 20) } ?? .app(.body)).foregroundStyle(Color.primary)
                 Spacer()
                 if face == value { Image(systemName: "checkmark").foregroundStyle(.tint) }
             }

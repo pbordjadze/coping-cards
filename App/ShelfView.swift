@@ -118,7 +118,7 @@ struct ShelfView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 40)
         }
-        .overlay { if !wanted.isEmpty, made.isEmpty, packs.isEmpty, starters.isEmpty, clients.isEmpty { ContentUnavailableView.search(text: wanted) } }
+        .overlay { if !wanted.isEmpty, made.isEmpty, packs.isEmpty, starters.isEmpty, clients.isEmpty { Nothing("No results for “\(wanted)”", "magnifyingglass", "Check the spelling or try a new search.") } }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
         .animation(.settle, value: library.cards.map(\.id))
         .animation(.settle, value: library.handouts.map(\.id))

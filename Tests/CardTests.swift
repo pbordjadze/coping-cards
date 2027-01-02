@@ -403,6 +403,7 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(h.text, "Plain")
         XCTAssertEqual(h.blocks.first?.text, "Hi")
         XCTAssertEqual(h.tape, .waves)
+        XCTAssertEqual(try JSONDecoder().decode(CopingCards.Handout.self, from: Data(old.replacingOccurrences(of: "Plain", with: "Book").utf8)).text, "Book")
         // and one from a newer build than this
         let newer = old.replacingOccurrences(of: "waves", with: "comets")
         XCTAssertEqual(try JSONDecoder().decode(CopingCards.Handout.self, from: Data(newer.utf8)).tape, .moonlight)
