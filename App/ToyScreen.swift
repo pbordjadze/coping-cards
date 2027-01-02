@@ -77,7 +77,7 @@ struct ToyScreen: View {
                     }
                     if !toy.isPainting { Button("About this", systemImage: "info") { guide.paused = true; play.tell("rules") } }
                 }
-                .labelStyle(RoundIcon()).font(.headline).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
+                .labelStyle(RoundIcon(dark: toy.dark)).font(.headline).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
             }
             .padding(.horizontal, 20).padding(.top, 8)
         }
@@ -130,9 +130,9 @@ struct ToyScreen: View {
             VStack(spacing: 14) {
                 Text(meditation.title).font(.display(.title)).accessibilityAddTraits(.isHeader)
                 Text(meditation.about).fixedSize(horizontal: false, vertical: true)
-                Text("About \(meditation.minutes) minutes").font(.subheadline).opacity(0.8)
+                Text("About \(meditation.minutes) minutes").font(.subheadline).opacity(0.9)
                 Button { begin() } label: { MainLabel("Begin") }.mainButton()
-                Button(toy.isPainting ? "Just paint" : "Just play") { play.painting?.begin(led: false); play.view?.letGo(); guide.state = .free }.padding(.vertical, 6)
+                Button(toy.isPainting ? "Just paint" : "Just play") { play.painting?.begin(led: false); play.view?.letGo(); guide.state = .free }.padding(.vertical, 6).foregroundStyle(toy.dark ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
             }
             .multilineTextAlignment(.center)
             .padding(22)
@@ -201,7 +201,12 @@ struct ToyScreen: View {
 
 /// Just the picture, in a button as large as the ones beside it.
 private struct RoundIcon: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.icon.frame(width: 22, height: 22) }
+    /// White on a shade of its own, to be seen over whatever is moving behind it.
+    var dark = false
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.icon.frame(width: 22, height: 22).foregroundStyle(dark ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
+            .background { if dark { Circle().fill(.black.opacity(0.38)).padding(-14) } }
+    }
 }
 
 /// A paint, with its number on it as on the page.
